@@ -1,7 +1,7 @@
 # Build the portal binary.
 # The builder runs on the *build* platform and cross-compiles to the target
 # arch via GOARCH (pure Go, CGO_ENABLED=0), so multi-arch builds need no QEMU.
-FROM --platform=$BUILDPLATFORM golang:1.27.4@sha256:3102e2c7eeee6e16de01ca3f35c56434696f70702a30b3d564b0244560981bb0 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
