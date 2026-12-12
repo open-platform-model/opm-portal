@@ -154,22 +154,20 @@ checkboxes). Two invariants hold at every section boundary; they replace any siz
 change itself.
 
 - Every merge leaves `main` releasable: a section MUST end green under the validation gates and
-  MUST close with a commit task naming its Conventional Commit
-- Work survives a session boundary: the commit task is the pause point, leaving checked boxes and
-  a clean tree for the next session to resume from
-- A change SHOULD cut into at most about five sections; one PR per change with one commit per
-  section is the default
-- Section 1 is a spike whenever the design carries an unverified assumption
+  MUST close with its code commit naming its Conventional Commit
+- Work survives a session boundary: the code commit of a section is the pause point, leaving checked
+  boxes and a clean tree for the next session to resume from
+- One PR per change with one commit per section is the default
+- Settle an unverified assumption before the change is proposed, never in a spike section.
 
 #### Execution Gate
 
 Before beginning any implementation, the request MUST be evaluated against the
 mergeable-sections principle.
 
-If the request cannot be cut into sections that each end green and leave `main` releasable, or
-needs more than about five, the required response is:
+If the request cannot be cut into sections that each end green and leave `main` releasable, the required response is:
 
-> "🛑 **Scope Warning**: This request does not cut into a handful of mergeable sections. I suggest we split it into the following changes: [list 2-3 changes, each a few sections that leave main releasable]. Should we start with the first?"
+> "🛑 **Scope Warning**: This request does not cut into mergeable sections. I suggest we split it into the following changes: [list 2-3 changes, each a few sections that leave main releasable]. Should we start with the first?"
 
 ---
 
