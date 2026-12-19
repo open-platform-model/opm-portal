@@ -80,6 +80,11 @@ raw, with no explanation and no error. Explanations SHALL NOT cite enhancement d
 - **WHEN** the explanation for `ProvidesMismatch` is requested
 - **THEN** a meaning and a next step are returned
 
+#### Scenario: Platform refused for a core major mismatch
+
+- **WHEN** the explanation for `CoreMajorMismatch` is requested
+- **THEN** a meaning and a next step are returned
+
 #### Scenario: Unknown reason
 
 - **WHEN** the explanation for a reason the controller does not write is requested
