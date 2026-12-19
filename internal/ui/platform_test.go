@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
@@ -281,6 +283,64 @@ func TestPlatformStatusBlockCountsItsReasons(t *testing.T) {
 	quiet := platformStatusBlock(platformWith(v1.AccessOK, regs[3:]))
 	if len(quiet.Reasons) != 0 || quiet.None != "Nothing refused or unfulfilled" {
 		t.Errorf("a clean Platform shows reasons %v", quiet.Reasons)
+	}
+}
+
+// f1PlatformReady is F1 with the Platform's Ready condition set to status,
+// reason and message, as the controller would write it.
+func f1PlatformReady(t *testing.T, status, reason, message string) []*unstructured.Unstructured {
+	t.Helper()
+	objs := apitest.F1(t)
+	found := false
+	for _, o := range objs {
+		if o.GetKind() != "Platform" {
+			continue
+		}
+		conds, _, err := unstructured.NestedSlice(o.Object, "status", "conditions")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range conds {
+			if m, ok := c.(map[string]any); ok && m["type"] == conditionReady {
+				m["status"], m["reason"], m["message"] = status, reason, message
+				found = true
+			}
+		}
+		if err := unstructured.SetNestedSlice(o.Object, conds, "status", "conditions"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !found {
+		t.Fatal("the F1 capture has no Platform Ready condition")
+	}
+	return objs
+}
+
+// TestPlatformExplainsACoreMajorMismatch: a Platform the controller
+// refuses for a core major mismatch shows the reason in its status block,
+// linking to the Ready condition, and that condition carries the meaning
+// and the next step the portal gives for the reason.
+func TestPlatformExplainsACoreMajorMismatch(t *testing.T) {
+	// Scenario: A Platform refused for a core major mismatch
+	// Fails when: the status block does not show CoreMajorMismatch as a link to #cond-Ready, or the Ready condition it links to lacks the meaning or the next step of CoreMajorMismatch.
+	objs := f1PlatformReady(t, "False", "CoreMajorMismatch",
+		"catalog opmodel.dev/catalogs/opm@v4 is built on opmodel.dev/core@v1, the controller on opmodel.dev/core@v2")
+	main := mainOf(newSite(t, objs, apitest.AllowAll).get(t, "/").body)
+
+	status := between(main, `id="platform-status"`, "</section>")
+	if link := `<a href="#cond-Ready" class="hue-degraded"><span class="mono">CoreMajorMismatch</span></a>`; !strings.Contains(status, link) {
+		t.Errorf("the status block lacks %s:\n%s", link, status)
+	}
+
+	ready := between(main, `id="cond-Ready"`, "</li>")
+	for _, want := range []string{
+		`<span class="cond-reason">CoreMajorMismatch</span>`,
+		`<p class="cond-meaning">A catalog or the platform module is built on another opmodel.dev/core major than the controller, so the controller refuses the platform.</p>`,
+		`<p class="cond-next"><span class="label">Next step</span> Pin a version of the module the message names that is built on the controller&#39;s core major, in spec.registry.</p>`,
+	} {
+		if !strings.Contains(ready, want) {
+			t.Errorf("the Ready condition lacks %s:\n%s", want, ready)
+		}
 	}
 }
 

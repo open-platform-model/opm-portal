@@ -1,0 +1,225 @@
+passes:
+- number: 1
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 96136fc128c31612030072e8ec3acd2ea3668749
+  to: e213e96c81b8e196631b2be00bb276590dd19bda
+  at: '2026-12-19T19:56:50Z'
+  ran:
+  - verify_rules
+  - decisions
+  - unasked
+  - smell
+  - test
+  - check
+  - docs
+  - openspec
+  - test_lock
+  - retired_name
+  - removed_link
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - code_review
+  notes:
+  - 'openspec/verify.md: Task Hygiene applied to tasks 1.1-1.5, no delivery-operation
+    task; the Checks section is empty and names no skill; Issue ids is a report-numbering
+    rule with nothing to check in the diff'
+  - 'All nine decisions kept: row text, BuildFailed unchanged, layout, copy commit
+    addab6af, spec scenario, health-only scope, one slice test-then-row, tracking
+    line.'
+  - Each added behaviour (reason row, copied list entry and comment, new test, ROADMAP
+    entry) maps to tasks 1.1, 1.2, 1.4 and the CoreMajorMismatch scenario
+  - One table row and one test; no code smell or CWE weakness in the row; one test-duplication
+    lead.
+  - task test passed
+  - task check:commit passed
+  - Read ROADMAP.md, README.md, GLOSSARY.md, docs/DESIGN.md, docs/site/ and openspec/specs/;
+    ROADMAP row 93 matches the open PR 93.
+  - 5/5 tasks done; 1 MODIFIED requirement, 4 scenarios covered by tests; design.md
+    absent (optional), Design Adherence not applicable; 1 warning on the web-ui main
+    spec
+  - no offence, no uncommitted test file
+  - 'findings.py docs refused: findings: the change portal-major-reason holds no design'
+  - 'findings.py docs refused: findings: the change portal-major-reason holds no design'
+  - one test added, TestExplain_CoreMajorMismatch, with a Scenario line
+  - one test added, with its own Fails when line
+  - no dependency file changed
+  - no past record in build-report.md
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+- number: 2
+  kind: full
+  base: main
+  rules: openspec/verify.md
+  from: 96136fc128c31612030072e8ec3acd2ea3668749
+  to: a618fee2c593c95f68998b7ae70868042050a052
+  at: '2026-12-19T20:12:03Z'
+  ran:
+  - verify_rules
+  - unasked
+  - decisions
+  - test
+  - check
+  - docs
+  - test_lock
+  - openspec
+  - retired_name
+  - removed_link
+  - smell
+  - scenario_line
+  - fails_when_line
+  - libraries
+  - past_commits
+  - code_review
+  notes:
+  - 'openspec/verify.md: Task Hygiene applied to tasks 1.1-1.5 (unchanged since pass
+    1), no delivery-operation task; the Checks section is empty and names no skill;
+    Issue ids is a report-numbering rule with nothing to check in the diff'
+  - 'Each added behaviour maps to the change: CoreMajorMismatch row (task 1.2, health-evaluation
+    scenario), copied list entry and addab6af comment (task 1.1), TestExplain_CoreMajorMismatch
+    (task 1.1), TestPlatformExplainsACoreMajorMismatch and its f1PlatformReady helper
+    (web-ui scenario A Platform refused for a core major mismatch), ROADMAP Last updated
+    and row 93 (task 1.4); the Scenario and Fails when lines on the existing test
+    add no behaviour'
+  - 'All nine decisions kept (row text, BuildFailed unchanged, layout after BuildFailed,
+    copy comment addab6af, health spec scenario, health-only code scope, health.Explain
+    seam, one slice test-then-row, tracking line); owner verify answer kept: web-ui
+    delta lists CoreMajorMismatch, guarded by TestPlatformExplainsACoreMajorMismatch;
+    no Changed in the build section.'
+  - Read ROADMAP.md, README.md, GLOSSARY.md, docs/DESIGN.md, docs/site/ and openspec/specs/
+    (health-evaluation and web-ui with their deltas applied); ROADMAP row 93 matches
+    the open draft PR 93; F2 fixed by the web-ui delta; no sentence made false.
+  - '5/5 tasks done; 2 MODIFIED requirements (health-evaluation, web-ui), 6 scenarios
+    covered (new: TestExplain_CoreMajorMismatch, TestPlatformExplainsACoreMajorMismatch);
+    design.md absent, Design Adherence not applicable; web-ui delta now lists CoreMajorMismatch
+    (F3 fixed); no main spec in openspec/specs/ made false or incomplete'
+  - 'findings.py docs exited 2: findings: the change portal-major-reason holds no
+    design'
+  - 'findings.py docs exited 2: findings: the change portal-major-reason holds no
+    design'
+  - Read reasons.go, reasons_test.go, platform_test.go in full and the helpers they
+    call (apitest.F1, newSite, mainOf, between, hostileF1); the reasons row is static
+    text rendered by html/template, no CWE weakness; the pass-1 lead F1 (debt D1)
+    still stands and is not recorded again; one new test lead on the UI test, one
+    outside test smell.
+  - two tests added, both with a Scenario line first
+  - two tests added, each with its own Fails when line
+  - no dependency file changed
+  - build-report.md at HEAD holds no past record
+  - 'Project rules: i2c.yaml repo.rules.written_standards, repo.rules.decision_records'
+findings:
+- id: F1
+  pass: 1
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Test Code Duplication / Duplicate Assert: TestExplain_CoreMajorMismatch
+    repeats the row-exists and non-empty-Meaning asserts that TestExplain_EveryControllerReasonHasARow
+    already makes for CoreMajorMismatch, and copies the shape of TestExplain_KnownAndUnknown
+    ("e, ok := Explain(...); if !ok ... e.Meaning == \"\" ... e.NextStep == \"\"");
+    only the NextStep check is new, so a table of reasons that must carry a next step
+    would cover it without a test per reason.'
+  where: internal/health/reasons_test.go:71
+  introduced_by: 85e5e7a
+  type: test
+  route: null
+  outcome: null
+  debt: D1
+- id: F2
+  pass: 1
+  check: docs
+  kind: finding
+  cites: internal/health/reasons.go adds the CoreMajorMismatch row; proposal.md says
+    the Platform page shows it as a Ready reason
+  why: The main web-ui spec lists the Platform Ready reasons that the status block
+    shows as BuildFailed, GenerateFailed, ContractCollisions, OverSubscribedContracts
+    and ComparablePredicates, and omits CoreMajorMismatch, which this change explains
+    as a Platform Ready=False reason on the status block; the delta spec does not
+    modify this requirement.
+  where: openspec/specs/web-ui/spec.md:1405
+  introduced_by: e15c03d
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F3
+  pass: 1
+  check: openspec
+  kind: finding
+  cites: 'web-ui: The status block names why Ready is not True'
+  why: 'WARNING: the main web-ui requirement lists the Platform Ready reasons the
+    status block shows (BuildFailed, GenerateFailed, ContractCollisions, OverSubscribedContracts,
+    ComparablePredicates), the change adds CoreMajorMismatch as a new Platform Ready
+    reason that the Platform page shows, and the change holds no web-ui delta, so
+    that list is now incomplete.'
+  where: openspec/specs/web-ui/spec.md:1405
+  introduced_by: e15c03d
+  type: docs
+  route: test-first
+  outcome: fixed
+  debt: null
+- id: F4
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.proposal: State whether this is MAJOR/MINOR/PATCH
+    per SemVer as it would be after 1.0, and note how the 0.x line ships it'
+  why: The proposal states SemVer PATCH but does not note how the 0.x line ships it,
+    which the proposal rules require.
+  where: openspec/changes/portal-major-reason/proposal.md:22
+  introduced_by: b37c42c
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F5
+  pass: 1
+  check: code_review
+  kind: finding
+  cites: 'openspec/config.yaml rules.tasks: The last section updates ROADMAP.md (the
+    change moves to done or in review, with what it uncovered under next)'
+  why: The ROADMAP update moves the change to done but puts nothing it uncovered under
+    Next in V1, although the build found the web-ui requirement that lists the Platform
+    Ready reasons now misses CoreMajorMismatch.
+  where: ROADMAP.md:67
+  introduced_by: e15c03d
+  type: docs
+  route: fix
+  outcome: fixed
+  debt: null
+- id: F6
+  pass: 2
+  check: smell
+  kind: lead
+  cites: null
+  why: 'Possible Sensitive Equality / Test Code Duplication: TestPlatformExplainsACoreMajorMismatch
+    pins the full Meaning and NextStep sentences of the CoreMajorMismatch row (`<p
+    class="cond-meaning">A catalog or the platform module is built on another opmodel.dev/core
+    major ...</p>`, with the escaped next step), a second copy of the text in internal/health/reasons.go,
+    so a rewording of the row fails a UI test whose aim is the wiring; building the
+    want from health.Explain("CoreMajorMismatch") through html.EscapeString would
+    keep one home for the text.'
+  where: internal/ui/platform_test.go:338
+  introduced_by: baddce2
+  type: test
+  route: null
+  outcome: null
+  debt: D2
+- id: F7
+  pass: 2
+  check: smell
+  kind: outside
+  cites: null
+  why: 'Possible Conditional Test Logic / weak assertion in TestPlatformStatusBlockCountsItsReasons,
+    not touched by the change: `if !strings.Contains(b.Summary, "3 claims active")
+    && !strings.Contains(b.Summary, "2 claims active")` accepts either count over
+    a fixed set of registrations, so the test does not pin which count the summary
+    gives.'
+  where: internal/ui/platform_test.go:280
+  introduced_by: null
+  type: test
+  route: null
+  outcome: null
+  debt: D3
