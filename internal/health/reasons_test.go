@@ -15,13 +15,13 @@ import (
 
 // controllerConditionReasons is a copy of the reasons opm-controller writes into
 // conditions, from internal/status/conditions.go (constants ending in Reason)
-// at opm-controller main 7ed45c3. The controller keeps them in an internal
+// at opm-controller main addab6af. The controller keeps them in an internal
 // package, so they cannot be imported. Update this list with the table.
 var controllerConditionReasons = []string{
 	"Suspended", "ResolutionFailed", "RenderFailed", "SkewRefused", "DuplicateIdentities",
 	"ApplyFailed", "PruneFailed", "ImpersonationFailed", "DeletionSAMissing",
 	"ReconciliationSucceeded", "DriftDetected", "ManagedExternally", "SelfManagementRefused",
-	"Generated", "GenerateFailed", "BuildFailed",
+	"Generated", "GenerateFailed", "BuildFailed", "CoreMajorMismatch",
 	"ContractCollisions", "OverSubscribedContracts", "ComparablePredicates",
 	"UnfulfilledContracts", "ContractsFulfilled", "NoContractsDefined",
 	"SourceNotReady", "FetchFailed", "PathNotFound", "InstanceFileNotFound", "UnsupportedKind",
@@ -47,6 +47,8 @@ var controllerLiteralReasons = []string{"Progressing", "ModuleResolved"}
 var controllerEventOnlyReasons = []string{"Applied", "Pruned", "Resumed", "NoOp", "RenderWarning", "OrphanedOnDeletion", "ClaimsKept"}
 
 func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
+	// Scenario: Controller adds a reason
+	// Fails when: a reason in the copied controller lists has no row, or a row names no controller reason, and the suite passes without naming it.
 	want := map[string]bool{}
 	for _, r := range append(append([]string{}, controllerConditionReasons...), controllerLiteralReasons...) {
 		want[r] = true
@@ -63,6 +65,21 @@ func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 		if !want[r] {
 			t.Errorf("explanation for %q names no controller condition reason", r)
 		}
+	}
+}
+
+func TestExplain_CoreMajorMismatch(t *testing.T) {
+	// Scenario: Platform refused for a core major mismatch
+	// Fails when: Explain has no row for CoreMajorMismatch, or its row has an empty meaning or an empty next step.
+	e, ok := Explain("CoreMajorMismatch")
+	if !ok {
+		t.Fatal("CoreMajorMismatch has no explanation")
+	}
+	if e.Meaning == "" {
+		t.Error("CoreMajorMismatch has an empty meaning")
+	}
+	if e.NextStep == "" {
+		t.Error("CoreMajorMismatch has an empty next step")
 	}
 }
 
