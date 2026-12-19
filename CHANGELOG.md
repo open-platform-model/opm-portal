@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.1](https://github.com/open-platform-model/opm-portal/compare/v0.1.0...v0.1.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** bump go to 1.27.4 ([#83](https://github.com/open-platform-model/opm-portal/issues/83)) ([0930ab2](https://github.com/open-platform-model/opm-portal/commit/0930ab256e0e947e41c35e04c0b412da867c3793))
+* **deps:** patch GO-2026-7052 in x/net and the Go toolchain ([#88](https://github.com/open-platform-model/opm-portal/issues/88)) ([b8ab91c](https://github.com/open-platform-model/opm-portal/commit/b8ab91c5f7e44bf48a1523c0a6ad2aefe54e9eb8))
+* **deps:** require Go 1.27.3 and bump fluxcd/cli-utils to 1.4.0 ([#69](https://github.com/open-platform-model/opm-portal/issues/69)) ([d2c9afa](https://github.com/open-platform-model/opm-portal/commit/d2c9afae0b17d2e97d1520bd008c47c6046b326a))
+* **health:** explain the CoreMajorMismatch platform reason ([#93](https://github.com/open-platform-model/opm-portal/issues/93)) ([a3087af](https://github.com/open-platform-model/opm-portal/commit/a3087afb27d435abddd4bd7c4e2b7a39b34f2bdf))
+
 ## 0.1.0 (2026-10-21)
 
 
