@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "outcome": "reviewed",
+    "source": "autonomy",
+    "criteria": [],
+    "reason": "The run is at autonomy run, so the plan was shown. The wording of the new row is an agent choice that no owner answer settled.",
+    "result": "approve",
+    "comments": [],
+    "datetime": "2026-12-19T19:44:42Z"
+  }
+}
