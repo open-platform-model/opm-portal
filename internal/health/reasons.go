@@ -155,6 +155,10 @@ var reasonExplanations = map[string]Explanation{
 		Meaning:  "The platform module did not build: a catalog did not resolve, or its contracts could not be read.",
 		NextStep: "Check the catalog versions in the registry subscriptions and that the registry is reachable.",
 	},
+	"CoreMajorMismatch": {
+		Meaning:  "A catalog or the platform module is built on another opmodel.dev/core major than the controller, so the controller refuses the platform.",
+		NextStep: "Pin a version of the module the message names that is built on the controller's core major, in spec.registry.",
+	},
 	"ContractCollisions": {
 		Meaning:  "More than one enabled catalog defines the same contract.",
 		NextStep: "Disable all but one of the registry entries the message names.",
