@@ -63,3 +63,20 @@ No doc changed. The docs writer found no doc that lists the reasons one by one o
 | --- | --- |
 | Set-up | 131.5 |
 | Whole suite and docs | 3.4 |
+
+## Fix round
+
+Round 1, after verify pass 1. Base: main.
+
+- F2 and F3 (docs, openspec): the web-ui requirement "The status block names why Ready is not True" left `CoreMajorMismatch` out of its list of Platform `Ready` reasons. Route: owner, then test first. The owner chose to add it in this change. The web-ui delta and a guard test ride `baddce2`. The guard test, `TestPlatformExplainsACoreMajorMismatch`, guards the scenario "A Platform refused for a core major mismatch". It failed on its assertions when the row was removed, and when the status block stopped showing the Ready reason. Outcome: fixed.
+- F4 (code_review): the proposal did not say how the 0.x line ships the change. Route: fix. Fixed in `6f722b7`.
+- F5 (code_review): the ROADMAP update named nothing that the change uncovered. Route: fix. With the web-ui gap fixed in this change, nothing is left for later, so the row of PR 93 names the web-ui list too. Fixed in `6f722b7`.
+- `6f722b7` also lists the web-ui delta under Modified Capabilities in the proposal, and its Impact line names the new test in `internal/ui`.
+- Lead D1 (smell): `TestExplain_CoreMajorMismatch` repeats two checks of `TestExplain_EveryControllerReasonHasARow`. It stays in the debt log.
+
+Commits: `baddce2` test(ui): cover the CoreMajorMismatch reason on the platform status block; `6f722b7` chore(openspec): note the 0.x release and the web-ui reason list.
+
+Questions to the owner: one, on the web-ui list (answer: add it in this change).
+
+Project rules: i2c.yaml repo.rules.commit, repo.rules.release, AGENTS.md ## Text rules
+Check command: `task check:commit`, passed at `6f722b7`.
