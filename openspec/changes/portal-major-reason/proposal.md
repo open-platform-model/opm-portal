@@ -20,6 +20,7 @@ Part of https://github.com/open-platform-model/.github/issues/46
 - The `BuildFailed` row stays as it is: its text never named a core major mismatch.
 
 SemVer: PATCH. The table only gains a row. No field, path or meaning of the read API changes.
+On the 0.x line it ships as `fix(health)`, a patch release.
 
 ## User stories
 
@@ -36,12 +37,15 @@ None.
 
 - `health-evaluation`: the requirement that every controller condition reason has an explanation
   gains a scenario for `CoreMajorMismatch`.
+- `web-ui`: the requirement that the status block names why Ready is not True lists
+  `CoreMajorMismatch` among the Platform `Ready` reasons, with a scenario for it.
 
 ## Impact
 
 - Packages: `internal/health` only. `internal/api` and `internal/ui` take the meaning and the next
   step from `health.Explain`, so the Platform page and the `meaning` and `nextStep` fields of a
-  Platform condition show the new row with no other edit.
+  Platform condition show the new row with no other code edit. A test in `internal/ui` proves the
+  status block shows the reason with its meaning and next step.
 - API resources and UI pages: no new resource, field or page.
 - Principle V: the change reads no new kind and reads as no new identity.
 - Portal decisions: none changes, and `docs/DESIGN.md` gets no edit.
