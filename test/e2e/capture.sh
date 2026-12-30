@@ -6,8 +6,9 @@
 # Writes the four OPM kinds, the objects their inventories name, the ReplicaSets and Pods
 # labelled with an instance name, the events of the fixture namespaces, and meta.yaml. Never
 # reads a Secret. Strips managedFields, the last-applied annotation (a client-side apply copies
-# every value into it) and every ModuleInstance's and ModulePackage's spec.values, so the
-# capture holds only what the portal itself may serve. check-capture.sh runs last.
+# every value into it) and the settings of every ModuleInstance and ModulePackage (spec.values, and
+# values in each entry of status.revisions), so the capture holds only what the portal itself may
+# serve. check-capture.sh runs last.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -31,7 +32,7 @@ STRIP='
     del(.metadata.managedFields)
     | del(.metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])
     | with(select((.metadata.annotations | length) == 0); del(.metadata.annotations))
-    | with(select(.kind == "ModuleInstance" or .kind == "ModulePackage"); del(.spec.values))
+    | with(select(.kind == "ModuleInstance" or .kind == "ModulePackage"); del(.spec.values) | del(.status.revisions[]?.values))
     | with(select(.kind == "CustomResourceDefinition"); del(.spec.versions[].schema))
   )
   | .items |= map(select(.kind != "Secret"))

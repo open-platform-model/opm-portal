@@ -3,9 +3,9 @@
 # dump.sh: write what a failed e2e run needs to be read afterwards into a directory (first
 # argument, default .e2e/dump/<cluster>): the OPM objects, the Pods, the events and the
 # controller's log of the fixture cluster, and the log of the portal Pod e2e:pod deploys (with its
-# launch token blanked). Never reads Secrets; strips spec.values, managed
-# fields and the last-applied annotation as the capture does. Best effort: a read that fails is
-# noted in errors.txt and the dump goes on.
+# launch token blanked). Never reads Secrets; strips spec.values, the values of earlier versions in
+# status.revisions, managed fields and the last-applied annotation as the capture does. Best
+# effort: a read that fails is noted in errors.txt and the dump goes on.
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -16,7 +16,7 @@ STRIP='
   .items |= map(
     del(.metadata.managedFields)
     | del(.metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])
-    | with(select(.kind == "ModuleInstance" or .kind == "ModulePackage"); del(.spec.values))
+    | with(select(.kind == "ModuleInstance" or .kind == "ModulePackage"); del(.spec.values) | del(.status.revisions[]?.values))
   )
   | .items |= map(select(.kind != "Secret"))
 '
