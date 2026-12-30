@@ -151,6 +151,62 @@ expect fail package-values-in-nested-list f1/modulepackages.yaml <<'EOF'
       spec: {values: {a: b}}
 EOF
 
+# names <name> <text>...: the refusal of case <name> names each text.
+names() {
+  local name=$1 text
+  shift
+  for text in "$@"; do
+    if ! grep -qF -- "$text" "$SCRATCH/$name.err"; then
+      failures=$((failures + 1))
+      echo "FAIL $name: the refusal does not name $text" >&2
+    fi
+  done
+}
+
+# Only the second entry holds settings, so a check that looks at the first alone misses it.
+expect fail instance-earlier-values f1/moduleinstances.yaml <<'EOF'
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: opmodel.dev/v1alpha1
+    kind: ModuleInstance
+    metadata: {name: web, namespace: shop}
+    status:
+      revisions:
+        - {revision: 1, module: {path: opmodel.dev/modules/web_app@v1, version: v1.1.0}, restore: TooLarge}
+        - {revision: 2, module: {path: opmodel.dev/modules/web_app@v1, version: v1.2.0}, values: {password: hunter2}}
+EOF
+names instance-earlier-values f1/moduleinstances.yaml "ModuleInstance shop/web"
+
+expect fail package-earlier-values f1/modulepackages.yaml <<'EOF'
+apiVersion: opmodel.dev/v1alpha1
+kind: ModulePackage
+metadata: {name: p, namespace: pkg}
+status: {revisions: [{revision: 1, values: {a: b}}]}
+EOF
+names package-earlier-values f1/modulepackages.yaml "ModulePackage pkg/p"
+
+expect pass earlier-versions-without-values f1/moduleinstances.yaml <<'EOF'
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: opmodel.dev/v1alpha1
+    kind: ModuleInstance
+    metadata: {name: web, namespace: shop}
+    status: {revisions: [{revision: 1, module: {version: v1.1.0}}, {revision: 2, module: {version: v1.2.0}}]}
+  - apiVersion: opmodel.dev/v1alpha1
+    kind: ModuleInstance
+    metadata: {name: new, namespace: shop}
+    status: {revisions: []}
+EOF
+
+expect pass other-kind-with-revisions f1/objects.yaml <<'EOF'
+apiVersion: example.com/v1
+kind: Thing
+metadata: {name: t, namespace: default}
+status: {revisions: [{values: {a: b}}]}
+EOF
+
 expect fail managed-fields f1/mf.yaml <<'EOF'
 apiVersion: v1
 kind: ConfigMap

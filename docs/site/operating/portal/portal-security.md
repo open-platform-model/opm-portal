@@ -53,7 +53,7 @@ The portal sends `get`, `list` and `watch` requests, and refuses any other verb 
 
 The portal never reads a Secret, in any mode. An inventory entry that names a Secret shows as withheld, and does not make the instance's health partial.
 
-The portal does not show an instance's or a package's `spec.values`, and removes the `kubectl.kubernetes.io/last-applied-configuration` annotation from every object it serves, because a client-side apply copies the full values into it. Values are hidden as a whole because nothing in the stored values marks which of them are secret: the marks live in the module's schema.
+The portal does not show an instance's or a package's `spec.values`. It does not show the settings of earlier versions either: when an instance records them in `status.revisions`, the portal shows each version without its `values`. It also removes the `kubectl.kubernetes.io/last-applied-configuration` annotation from every object it serves, because a client-side apply copies the full values into it. Values are hidden as a whole because nothing in the stored values marks which of them are secret: the marks live in the module's schema.
 
 Hiding the values does not hide what they became. A value a module renders into an object that is not a Secret, such as a ConfigMap entry or a container's environment variable, is readable to anyone who may read that object, in the portal as with `kubectl`. To keep a value out of reach, the module has to render it into a Secret.
 
@@ -90,7 +90,7 @@ The portal reads as you. If `kubectl auth can-i` says no, the portal shows the r
 - The portal refuses to listen on any address other than loopback, refuses a request without the session cookie or after the session ends, and refuses a request whose `Host` is not its own address and port.
 - The portal refuses any verb other than `get`, `list` and `watch`, any read of `secrets`, and any `exec`, `attach`, `portforward` or `proxy` subresource, before a request is sent.
 - The API server decides every SelfSubjectAccessReview, from your RBAC.
-- The portal's read model drops `spec.values` and the last-applied annotation before it stores an object, so no response can carry them.
+- The portal's read model drops `spec.values`, the `values` in `status.revisions` and the last-applied annotation before it stores an object, so no response can carry them.
 - Nothing stops a module from rendering a value into a ConfigMap or an environment variable. That is the module author's choice.
 
 > [!NOTE]

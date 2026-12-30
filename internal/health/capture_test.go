@@ -45,7 +45,7 @@ func find(t *testing.T, objs []*unstructured.Unstructured, kind, name string) *u
 }
 
 // TestCaptureHoldsNoSecrets guards the testdata: no Secret objects, no
-// instance values and no last-applied annotation may be committed.
+// instance values, today's or an earlier version's, and no last-applied annotation may be committed.
 func TestCaptureHoldsNoSecrets(t *testing.T) {
 	entries, err := os.ReadDir("testdata")
 	if err != nil {
@@ -61,6 +61,18 @@ func TestCaptureHoldsNoSecrets(t *testing.T) {
 			}
 			if _, found, _ := unstructured.NestedFieldNoCopy(o.Object, "spec", "values"); found {
 				t.Errorf("%s: %s %s keeps spec.values", e.Name(), o.GetKind(), o.GetName())
+			}
+			if o.GroupVersionKind().Group != "opmodel.dev" {
+				continue
+			}
+			revisions, _, err := unstructured.NestedSlice(o.Object, "status", "revisions")
+			if err != nil {
+				t.Errorf("%s: %s %s: %v", e.Name(), o.GetKind(), o.GetName(), err)
+			}
+			for _, r := range revisions {
+				if entry, ok := r.(map[string]any); !ok || entry["values"] != nil {
+					t.Errorf("%s: %s %s keeps the values of an earlier version", e.Name(), o.GetKind(), o.GetName())
+				}
 			}
 		}
 	}

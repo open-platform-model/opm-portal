@@ -665,9 +665,10 @@ it shows no instance's `spec.values`: users supply plain values that unification
 only inside the module's schema, and modules still take plain-string passwords, so no marker in the
 stored values identifies what to hide. The `kubectl.kubernetes.io/last-applied-configuration`
 annotation is stripped from every object the portal serves, because a client-side apply copies the
-full values into it. Hiding `spec.values` does not hide what the values became: a value a module
-renders into a non-Secret object is shown in that object's YAML view to any user whose RBAC lets
-them read it, exactly as `kubectl` would show it. Keeping a value out of reach means rendering it
+full values into it. The settings of earlier versions, which a ModuleInstance can record in
+`status.revisions`, are the same settings of another day and are hidden too. Hiding `spec.values`
+does not hide what the values became: a value a module renders into a non-Secret object is shown in
+that object's YAML view to any user whose RBAC lets them read it, exactly as `kubectl` would show it. Keeping a value out of reach means rendering it
 into a Secret. The controller's embedded kernel does not redact secret paths in the text it writes,
 so in-cluster the portal shows the reason of every condition, history entry, registration verdict
 and event the controller writes, and never the controller's message text; local mode shows that text
@@ -692,6 +693,9 @@ is shown in both modes.
   other controllers' event notes and the kstatus health messages of rendered workloads are shown.
   This holds until the kernel redacts that text.
 - R6: In local mode, condition, event and history messages are shown verbatim.
+- R7: No API document, YAML view or page in V1 contains the `values` of an entry of an instance's
+  or package's `status.revisions`. The other fields of an entry, such as the module version and the
+  times, are shown in the YAML view. A list or an entry of another form is left out whole.
 
 **Alternatives considered:**
 

@@ -613,8 +613,9 @@ type GraphEdge struct {
 
 // Object is one object an inventory reaches, as the cluster serves it,
 // without managed fields, the last-applied annotation or, on a
-// ModuleInstance or ModulePackage, spec.values. It is the only document
-// that carries a raw object; a YAML view renders it.
+// ModuleInstance or ModulePackage, spec.values and the values of each entry
+// of status.revisions. It is the only document that carries a raw object; a
+// YAML view renders it.
 type Object struct {
 	TypeMeta
 	Ref    ObjectRef      `json:"ref"`

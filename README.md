@@ -98,7 +98,8 @@ hour. Pages update live over one stream per browser tab, and need no script to r
 live updates do).
 
 The YAML view shows an object as the cluster serves it, without managed fields, the
-`kubectl.kubernetes.io/last-applied-configuration` annotation or an instance's `spec.values`.
+`kubectl.kubernetes.io/last-applied-configuration` annotation or an instance's settings: neither
+`spec.values` nor the `values` of an earlier version in `status.revisions`.
 **A value a module rendered into a non-Secret object (a ConfigMap entry, a container's
 environment) is visible there to anyone who may read that object, as it is in `kubectl`.** Keep
 a value out of reach by rendering it into a Secret; the portal never reads Secrets.
@@ -109,7 +110,8 @@ What it does with your access:
   SelfSubjectReview) and refuses to start for an empty or anonymous user. Before every read it asks
   whether you may make it (a SelfSubjectAccessReview), and shows what you may not read as
   forbidden instead of reading it. Those two reviews are the only objects it creates; the API
-  server stores neither. It never reads a Secret and never shows an instance's `spec.values`.
+  server stores neither. It never reads a Secret and never shows an instance's `spec.values`
+  or the settings of its earlier versions.
   A value that became part of another object, such as a ConfigMap entry or a container's
   environment, shows to anyone who may read that object, as it does in `kubectl`.
 - **Listens on loopback only** and answers only requests addressed to `127.0.0.1:<port>`,
