@@ -72,6 +72,7 @@
 // No Secret is read at any tier: an inventory entry naming one is withheld.
 // Every object loses its managed fields and the last-applied annotation
 // before it is stored, and ModuleInstances and ModulePackages lose
-// spec.values. Views are portal-shaped values: none carries a raw custom
-// resource, its status or an annotation map.
+// spec.values and the values of each entry of status.revisions. Views are
+// portal-shaped values: none carries a raw custom resource, its status or an
+// annotation map.
 package readmodel
