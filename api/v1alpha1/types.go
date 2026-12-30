@@ -262,6 +262,13 @@ type SourceArtifact struct {
 	Digest   string `json:"digest,omitempty"`
 }
 
+// EffectivePrune is status.prune of a ModulePackage: the value that counts,
+// and what decided it.
+type EffectivePrune struct {
+	Value bool   `json:"value"`
+	From  string `json:"from"`
+}
+
 // PackageSummary is one ModulePackage in a list.
 type PackageSummary struct {
 	Ref    ObjectRef `json:"ref"`
@@ -279,11 +286,14 @@ type PackageSummary struct {
 	Path      string      `json:"path,omitempty"`
 	// Prune is spec.prune as written; absent when the package does not set
 	// it, never a default.
-	Prune          *bool      `json:"prune,omitempty"`
-	Reconcile      Reconcile  `json:"reconcile"`
-	Health         Health     `json:"health"`
-	InventoryCount int64      `json:"inventoryCount"`
-	LastAppliedAt  *time.Time `json:"lastAppliedAt,omitempty"`
+	Prune *bool `json:"prune,omitempty"`
+	// EffectivePrune is the prune decision the controller reports; absent
+	// when it reports none.
+	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
+	Reconcile      Reconcile       `json:"reconcile"`
+	Health         Health          `json:"health"`
+	InventoryCount int64           `json:"inventoryCount"`
+	LastAppliedAt  *time.Time      `json:"lastAppliedAt,omitempty"`
 	// ProviderOf are the TransformerRegistrations the package's inventory
 	// holds; absent when it holds none.
 	ProviderOf []ProviderClaim `json:"providerOf,omitempty"`

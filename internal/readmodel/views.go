@@ -204,6 +204,13 @@ type SourceArtifact struct {
 	Digest   string
 }
 
+// EffectivePrune is status.prune of a ModulePackage as the controller wrote
+// it: the value that counts, and what decided it.
+type EffectivePrune struct {
+	Value bool
+	From  string
+}
+
 // PackageItem is one ModulePackage in a list.
 type PackageItem struct {
 	Ref    ObjectRef
@@ -220,7 +227,10 @@ type PackageItem struct {
 	Path      string
 	// Prune is spec.prune as written; nil when the package does not set it,
 	// never a default.
-	Prune          *bool
+	Prune *bool
+	// EffectivePrune is the prune decision the controller reports; nil when
+	// it reports none.
+	EffectivePrune *EffectivePrune
 	Applied        health.Applied
 	Health         health.Summary
 	InventoryCount int64
