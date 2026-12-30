@@ -14,7 +14,7 @@
       <dt>Source</dt><dd class="mono">{{.Source.Kind}} {{$v.Identity.SourceNamespace}}/{{.Source.Name}}</dd>
       {{with .Path}}<dt>Path</dt><dd class="mono">{{.}}</dd>{{end}}
       <dt>Interval</dt><dd>{{with $v.Identity.Interval}}{{.}}{{else}}<span class="muted">not set</span>{{end}}</dd>
-      <dt>Prune</dt><dd>{{with $v.Identity.Prune}}{{.}}{{else}}<span class="muted">not set</span>{{end}}</dd>
+      <dt>{{template "tip" $v.Identity.PruneTip}}</dt><dd>{{with $v.Identity.Prune}}{{.}}{{with $v.Identity.PruneNote}} <span class="muted">· {{.}}</span>{{end}}{{else}}<span class="muted">not set</span>{{end}}</dd>
       <dt>Revision</dt><dd>{{with .SourceArtifact}}{{with .Revision}}<span class="mono">{{template "breakable" .}}</span>{{else}}<span class="muted">not recorded</span>{{end}}{{else}}<span class="muted">not recorded</span>{{end}}</dd>
       <dt>Depends on</dt><dd>{{if .DependsOn}}{{range .DependsOn}}<a class="mono chip" href="/packages/{{if .Namespace}}{{.Namespace}}{{else}}{{$v.Namespace}}{{end}}/{{.Name}}">{{.Name}}</a> {{end}}{{else}}<span class="muted">nothing</span>{{end}}</dd>
       {{end}}

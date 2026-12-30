@@ -221,6 +221,9 @@ func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
 		LastAppliedAt:  timePtr(it.LastAppliedAt),
 		ProviderOf:     providerClaims(it.ProviderOf),
 	}
+	if e := it.EffectivePrune; e != nil {
+		out.EffectivePrune = &v1.EffectivePrune{Value: e.Value, From: e.From}
+	}
 	if a := it.SourceArtifact; a != nil {
 		out.SourceArtifact = &v1.SourceArtifact{Revision: a.Revision, Digest: a.Digest}
 	}

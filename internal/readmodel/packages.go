@@ -95,6 +95,7 @@ func packageItem(u *unstructured.Unstructured) PackageItem {
 		DependsOn:      dependsOn(u),
 		Path:           str(u.Object, "spec", "path"),
 		Prune:          pruneOf(u),
+		EffectivePrune: effectivePruneOf(u),
 		Applied:        health.ReadApplied(u),
 		InventoryCount: inventoryCount(u, inventory(u)),
 		LastAppliedAt:  timestamp(u.Object, "status", "lastAppliedAt"),
@@ -108,6 +109,18 @@ func pruneOf(u *unstructured.Unstructured) *bool {
 		return nil
 	}
 	return &v
+}
+
+// effectivePruneOf reads the decision of status.prune, or nil when the
+// controller reports none. Both fields are required in the controller's schema,
+// so half a report is of a form the portal does not know and counts as none.
+func effectivePruneOf(u *unstructured.Unstructured) *EffectivePrune {
+	value, found := boolean(u.Object, "status", "prune", "value")
+	from := str(u.Object, "status", "prune", "from")
+	if !found || from == "" {
+		return nil
+	}
+	return &EffectivePrune{Value: value, From: from}
 }
 
 // dependsOn reads spec.dependsOn as written.

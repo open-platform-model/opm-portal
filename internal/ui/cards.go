@@ -693,13 +693,16 @@ type ownerIdentity struct {
 	Owner           string
 	Interval        string // "every 1 min", or "" when not set
 	Prune           string // "on", "off" or "" when not set
+	PruneNote       string // what decided Prune, or "" when nobody reported it
 	OwnerTip        tipData
+	PruneTip        tipData
 	ApplierTip      tipData
 }
 
 const (
 	ownerTipText   = "Who manages this object. controller: the OPM controller reconciles it. cli: the opm CLI applied it and the controller leaves it alone."
 	applierTipText = "The ServiceAccount the controller acts as when it creates and updates this module's objects, so its RBAC limits what the module can change. If none is set, the controller uses its own ServiceAccount."
+	pruneTipText   = "Whether the controller deletes this package's objects when the package is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces and CRDs always stay."
 )
 
 func identityOf(v *ownerView) ownerIdentity {
@@ -733,12 +736,48 @@ func identityOf(v *ownerView) ownerIdentity {
 		if p.Interval != "" {
 			id.Interval = "every " + humanInterval(p.Interval)
 		}
-		if p.Prune != nil {
-			id.Prune = "off"
-			if *p.Prune {
-				id.Prune = "on"
-			}
-		}
+		id.PruneTip = tipData{ID: "tip-prune", Trigger: "Prune", Text: pruneTipText}
+		id.Prune, id.PruneNote = pruneWords("package", p.Ref.Namespace, p.Prune, p.EffectivePrune)
 	}
 	return id
+}
+
+// pruneWords words the prune line of an object: the value that counts, and what
+// decided it. kind names the object in a sentence, namespace is its own, spec
+// is its spec.prune and decided what the controller reported. Without a report
+// the line is spec.prune alone, "" when not set. The object's own word is added
+// only when it is the other one, since that is what surprises.
+func pruneWords(kind, namespace string, spec *bool, decided *v1.EffectivePrune) (value, note string) {
+	if decided == nil {
+		if spec == nil {
+			return "", ""
+		}
+		return onOff(*spec), ""
+	}
+	differs := spec != nil && *spec != decided.Value
+	switch decided.From {
+	case v1.PruneFromSpec:
+		note = "decided by this " + kind
+		if differs {
+			// The object was changed, and the controller has not looked yet.
+			return onOff(decided.Value), note + ", which now says " + onOff(*spec)
+		}
+	case v1.PruneFromNamespace:
+		note = "decided by the namespace " + namespace
+	case v1.PruneFromDefault:
+		note = "the default of the controller"
+	default:
+		note = "decided by " + decided.From + " (unknown)"
+	}
+	if differs {
+		note += ", this " + kind + " says " + onOff(*spec)
+	}
+	return onOff(decided.Value), note
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }

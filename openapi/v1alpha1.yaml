@@ -902,6 +902,8 @@ components:
         prune:
           description: "spec.prune as written; absent when the package does not set it, never a default."
           type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -916,6 +918,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProviderClaim'
+    EffectivePrune:
+      type: object
+      description: "Whether the controller deletes the objects, and what decided it, as the controller reported it in status.prune. Absent when it reported none, as an older controller does; prune then says what the package itself sets."
+      required: [value, from]
+      properties:
+        value:
+          description: "true: the controller deletes the objects when the package is deleted, and those a new version no longer has."
+          type: boolean
+        from:
+          description: "Spec: spec.prune. Namespace: the annotation opmodel.dev/prune on the package's namespace. Default: the controller's own default."
+          x-extensible-enum: [Spec, Namespace, Default]
+          type: string
     SourceArtifact:
       type: object
       description: "What a ModulePackage's last reconcile fetched, as the controller recorded it in status.source. The fetch URL is not served."
@@ -996,6 +1010,8 @@ components:
         prune:
           description: "spec.prune as written; absent when the package does not set it, never a default."
           type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:

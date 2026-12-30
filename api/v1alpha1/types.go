@@ -262,6 +262,14 @@ type SourceArtifact struct {
 	Digest   string `json:"digest,omitempty"`
 }
 
+// The values of EffectivePrune.From the portal knows. Any other is served as
+// the controller wrote it.
+const (
+	PruneFromSpec      = "Spec"
+	PruneFromNamespace = "Namespace"
+	PruneFromDefault   = "Default"
+)
+
 // EffectivePrune is status.prune of a ModulePackage: the value that counts,
 // and what decided it.
 type EffectivePrune struct {
