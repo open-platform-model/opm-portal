@@ -1,0 +1,43 @@
+## Context
+
+The controller (opm-controller PR 537, `api/v1alpha1/common_types.go`, `PruneStatus`) writes
+`status.prune` on a ModulePackage: `value`, a boolean, `from`, one of `Spec`, `Namespace` and
+`Default`, and a `message` only for a value of the annotation that is not allowed. A "no" wins,
+wherever it is set, so `spec.prune: true` and a reported `false` can stand side by side.
+
+## Decisions
+
+### Show the report, never work it out
+The portal MUST take the value from `status.prune` only. The controller alone knows its launch
+parameter, and a second copy of its rule could disagree with it. The report can be older than a
+change of the package for a moment. Reading the namespace instead was the other option: it needs a
+new read and still misses the parameter.
+
+### An incomplete report is no report
+The read model serves `effectivePrune` only when `value` is a boolean and `from` is a non-empty
+string. Both are required in the controller's schema, so half a report is of a form that the portal
+does not know, and the page falls back to `spec.prune`.
+
+### `from` is open
+A word that the portal does not know is served as written, and the page shows it with "(unknown)".
+
+### The page names the package's own word only when it differs
+Always naming both would repeat the same word on nearly every page. When `from` is `Spec` and
+`spec.prune` says something else, the package was changed and the controller has not looked yet, so
+the line reads "which now says".
+
+## Interface
+
+```go
+// EffectivePrune is status.prune of a package.
+type EffectivePrune struct {
+	Value bool   `json:"value"`
+	From  string `json:"from"`
+}
+```
+
+```json
+{"kind": "Package", "prune": true, "effectivePrune": {"value": false, "from": "Namespace"}}
+```
+
+No new request, error case or grant: the field rides the documents that carry `prune`.
