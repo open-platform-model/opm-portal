@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -57,16 +58,38 @@ func (r *rawObject) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// lockedBuffer takes log lines from the read model's goroutines while a test
+// reads them.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
 // TestNoDocumentHoldsAnEarlierSetting: no resource that shows the instance,
-// and no log line written while serving them, holds a setting, in both modes.
+// and no log line the API or the read model writes meanwhile, holds a setting,
+// in both modes. The read model logs through slog's default logger.
 func TestNoDocumentHoldsAnEarlierSetting(t *testing.T) {
 	modes := map[string][]func(*Config){"local": nil, "in-cluster": {inCluster}}
 	for name, opts := range modes {
 		t.Run(name, func(t *testing.T) {
-			var logged bytes.Buffer
-			opts = append(opts, func(c *Config) {
-				c.Logger = slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
-			})
+			var logged lockedBuffer
+			logger := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			before := slog.Default()
+			slog.SetDefault(logger)
+			t.Cleanup(func() { slog.SetDefault(before) })
+			opts = append(opts, func(c *Config) { c.Logger = logger })
 			e := newEnv(t, readmodeltest.WithRevisions(t, loadF1(t)), readmodeltest.AllowAll, opts...)
 			for _, path := range []string{
 				base,

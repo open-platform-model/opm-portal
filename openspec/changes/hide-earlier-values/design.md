@@ -15,8 +15,9 @@ no setting. Removing the whole list would hide a fact that `spec.values` does no
 which module version runs. Rejected: removing `status.revisions` whole.
 
 **Remove what has another form.** When `status.revisions` is not a list, or an entry is not an
-object, the portal cannot tell where the settings are, so it removes that part whole. The
-CustomResourceDefinition refuses such a form today.
+object, the portal cannot tell where the settings are, so it removes that part whole. The capture
+and dump scripts remove only `values`: they run on the fixture cluster, whose
+CustomResourceDefinition will declare a list of objects and so refuse another form.
 
 **One rule for ModuleInstance and ModulePackage.** Only a ModuleInstance gets the list. The rule for
 `spec.values` covers both kinds already, and one rule for both cannot fall behind.

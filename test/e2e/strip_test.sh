@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # strip_test.sh: run capture.sh and dump.sh over a made-up cluster and fail unless what they write
-# holds no setting of an app, neither today's nor one of an earlier version, and keeps the rest.
+# leaves out the settings an app's record holds: today's, those of earlier versions and the last-applied
+# copy, and keeps the rest.
 # Needs yq and jq. Never contacts a cluster: the scripts run from a copy in a scratch directory,
 # with a stand-in for kubectl first on PATH and a kubeconfig that names nothing.
 set -euo pipefail
@@ -19,7 +20,10 @@ kind: List
 items:
   - apiVersion: opmodel.dev/v1alpha1
     kind: ModuleInstance
-    metadata: {name: shop, namespace: default}
+    metadata:
+      name: shop
+      namespace: default
+      annotations: {kubectl.kubernetes.io/last-applied-configuration: '{"spec":{"values":{"password":"s3cr3t-copy"}}}'}
     spec: {prune: true, values: {password: s3cr3t-today}}
     status:
       phase: p
