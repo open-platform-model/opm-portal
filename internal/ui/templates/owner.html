@@ -14,10 +14,12 @@
       <dt>Source</dt><dd class="mono">{{.Source.Kind}} {{$v.Identity.SourceNamespace}}/{{.Source.Name}}</dd>
       {{with .Path}}<dt>Path</dt><dd class="mono">{{.}}</dd>{{end}}
       <dt>Interval</dt><dd>{{with $v.Identity.Interval}}{{.}}{{else}}<span class="muted">not set</span>{{end}}</dd>
-      <dt>{{template "tip" $v.Identity.PruneTip}}</dt><dd>{{with $v.Identity.Prune}}{{.}}{{with $v.Identity.PruneNote}} <span class="muted">· {{.}}</span>{{end}}{{else}}<span class="muted">not set</span>{{end}}</dd>
+      {{template "prune-fact" $v.Identity.Prune}}
       <dt>Revision</dt><dd>{{with .SourceArtifact}}{{with .Revision}}<span class="mono">{{template "breakable" .}}</span>{{else}}<span class="muted">not recorded</span>{{end}}{{else}}<span class="muted">not recorded</span>{{end}}</dd>
       <dt>Depends on</dt><dd>{{if .DependsOn}}{{range .DependsOn}}<a class="mono chip" href="/packages/{{if .Namespace}}{{.Namespace}}{{else}}{{$v.Namespace}}{{end}}/{{.Name}}">{{.Name}}</a> {{end}}{{else}}<span class="muted">nothing</span>{{end}}</dd>
       {{end}}
+      {{- if .Instance}}{{with .Identity.Prune}}
+      {{template "prune-fact" .}}{{end}}{{end}}
       <dt>Objects</dt><dd>{{with .Instance}}{{.InventoryCount}}{{end}}{{with .Package}}{{.InventoryCount}}{{end}}</dd>
       <dt>Last applied</dt><dd>{{with .Instance}}{{template "time" .LastAppliedAt}}{{end}}{{with .Package}}{{template "time" .LastAppliedAt}}{{end}}</dd>
     </dl>
@@ -208,3 +210,7 @@
   {{if .Panel}}{{template "panel-body" .Panel}}{{else if .GraphProblem}}{{template "problem-region" .GraphProblem}}{{else}}<p class="muted">The graph has no node to show details for.</p>{{end}}
 </aside>
 {{end}}
+
+{{define "prune-fact" -}}
+<dt>{{template "tip" .Tip}}</dt><dd>{{with .Value}}{{.}}{{else}}<span class="muted">not set</span>{{end}}{{with .Note}} <span class="muted">· {{.}}</span>{{end}}{{with .Message}}<p class="cond-message">{{.}}</p>{{end}}</dd>
+{{- end}}

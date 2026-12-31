@@ -692,17 +692,14 @@ type ownerIdentity struct {
 	SourceNamespace string
 	Owner           string
 	Interval        string // "every 1 min", or "" when not set
-	Prune           string // "on", "off" or "" when not set
-	PruneNote       string // what decided Prune, or "" when nobody reported it
+	Prune           *pruneFact
 	OwnerTip        tipData
-	PruneTip        tipData
 	ApplierTip      tipData
 }
 
 const (
 	ownerTipText   = "Who manages this object. controller: the OPM controller reconciles it. cli: the opm CLI applied it and the controller leaves it alone."
 	applierTipText = "The ServiceAccount the controller acts as when it creates and updates this module's objects, so its RBAC limits what the module can change. If none is set, the controller uses its own ServiceAccount."
-	pruneTipText   = "Whether the controller deletes this package's objects when the package is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces and CRDs always stay."
 )
 
 func identityOf(v *ownerView) ownerIdentity {
@@ -725,6 +722,9 @@ func identityOf(v *ownerView) ownerIdentity {
 			// written and never named as the controller.
 			id.Owner = v.Instance.Owner + " (unknown)"
 		}
+		if e := v.Instance.EffectivePrune; e != nil {
+			id.Prune = newPruneFact("instance", v.Instance.Ref.Namespace, v.Instance.Prune, e)
+		}
 	case v.Package != nil:
 		p := v.Package
 		id.Owner = "the " + ownerController
@@ -736,10 +736,28 @@ func identityOf(v *ownerView) ownerIdentity {
 		if p.Interval != "" {
 			id.Interval = "every " + humanInterval(p.Interval)
 		}
-		id.PruneTip = tipData{ID: "tip-prune", Trigger: "Prune", Text: pruneTipText}
-		id.Prune, id.PruneNote = pruneWords("package", p.Ref.Namespace, p.Prune, p.EffectivePrune)
+		id.Prune = newPruneFact("package", p.Ref.Namespace, p.Prune, p.EffectivePrune)
 	}
 	return id
+}
+
+// pruneFact is the prune line of an identity card. A package always has one;
+// an instance has one only when the controller reported its decision.
+type pruneFact struct {
+	Tip     tipData
+	Value   string // "on", "off" or "" when not set
+	Note    string // what decided Value, or "" when nobody reported it
+	Message string // the controller's, about a wrong value of the annotation
+}
+
+func newPruneFact(kind, namespace string, spec *bool, decided *v1.EffectivePrune) *pruneFact {
+	f := pruneFact{Tip: tipData{ID: "tip-prune", Trigger: "Prune", Text: "Whether the controller deletes this " + kind + "'s objects when the " + kind +
+		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces and CRDs always stay."}}
+	f.Value, f.Note = pruneWords(kind, namespace, spec, decided)
+	if decided != nil {
+		f.Message = decided.Message
+	}
+	return &f
 }
 
 // pruneWords words the prune line of an object: the value that counts, and

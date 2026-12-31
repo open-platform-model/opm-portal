@@ -28,8 +28,8 @@ difference means that the package was changed and the controller has not looked 
 "now". This chooses words only: the value stays the reported one.
 
 ### An instance shows the line only when the controller decided
-The controller writes no decision for an instance that the CLI owns, but one from before a move to the
-CLI can stay in the status. The read model therefore serves none when the owner is `cli`. The page of
+The controller writes no decision for an instance that the CLI owns, and clears the last one after a
+move to the CLI. Until it has looked, that one still stands in the status. The read model therefore serves none when the owner is `cli`. The page of
 an instance never showed `spec.prune`, so without a decision it stays as it was, while the page of a
 package falls back to `spec.prune`.
 

@@ -120,7 +120,7 @@ func effectivePruneOf(u *unstructured.Unstructured) *EffectivePrune {
 	if !found || from == "" {
 		return nil
 	}
-	return &EffectivePrune{Value: value, From: from}
+	return &EffectivePrune{Value: value, From: from, Message: str(u.Object, "status", "prune", "message")}
 }
 
 // dependsOn reads spec.dependsOn as written.
