@@ -6,13 +6,13 @@ The site is the portal's UI over the F1 capture. Checks, each printing one line,
 first failure:
 
 1. A stored Dark theme is applied before first paint on a light system: by DOMContentLoaded the
-   root already carries data-theme="dark", set by the head script before the stylesheet link.
+   root already carries data-mode="dark", set by the head script before the stylesheet link.
    The dark background is checked once the stylesheet is applied and a frame has painted: two
    animation frames after `load`. At DOMContentLoaded WebKit may not have applied a head
    stylesheet yet (it reports a transparent body), but it does not paint before that stylesheet is
    in, so the earlier reading says nothing about what was painted. At `load` itself WebKit can
    still report the body as transparent for a stylesheet of about 55 KB or more, with the root's
-   custom properties already resolved (measured: portal.css of main plus 6.7 KB of comment failed
+   custom properties already resolved (measured: old.css of main plus 6.7 KB of comment failed
    5 of 8 runs; main alone failed 0 of 14), so the load-time reading is kept in the output only.
 2. A stored Installed filter opens filtered on a full load: /installed becomes
    /installed?kind=package and lists only packages. A MutationObserver records each document
@@ -61,7 +61,7 @@ RECORD = (
     "  sessionStorage.setItem('rec', JSON.stringify(log)); });"
     " mo.observe(document, {childList: true, subtree: true});"
     " document.addEventListener('DOMContentLoaded', () => {"
-    "  window.__theme = document.documentElement.getAttribute('data-theme'); });"
+    "  window.__theme = document.documentElement.getAttribute('data-mode'); });"
     " window.addEventListener('load', () => {"
     "  window.__bg = getComputedStyle(document.body).backgroundColor;"
     "  requestAnimationFrame(() => requestAnimationFrame(() => {"
@@ -98,7 +98,7 @@ def run(p, engine, base, context):
             page.wait_for_timeout(100)
         theme, bg, painted = page.evaluate("[window.__theme, window.__bg, window.__painted]")
         if not check(engine, theme == "dark" and painted == DARK_BG,
-                     f"data-theme={theme!r} at DOMContentLoaded, background={painted!r} two frames after load "
+                     f"data-mode={theme!r} at DOMContentLoaded, background={painted!r} two frames after load "
                      f"({bg!r} at load)"):
             return False
 
@@ -162,7 +162,7 @@ def run(p, engine, base, context):
         blocked.goto(base + "/installed")
         blocked.locator("details.theme > summary").click()
         blocked.locator('[data-theme-choice="dark"]').click()
-        theme = blocked.evaluate("document.documentElement.getAttribute('data-theme')")
+        theme = blocked.evaluate("document.documentElement.getAttribute('data-mode')")
         rows = blocked.locator("#list tbody tr").count()
         if not check(engine, theme == "dark" and rows > 0, f"storage throwing: {rows} rows, theme {theme!r} after picking Dark"):
             return False

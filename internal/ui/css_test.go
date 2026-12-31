@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// This file holds the structure of static/portal.css that the flat look and
+// This file holds the structure of static/old.css that the flat look and
 // the tokens of portal:D19 depend on: every tone and kind token in all three
 // theme blocks, no page grid or glow, no shadow or corner mark on a panel, no
 // entrance animation, and no text drawn in a border token on its fill.
@@ -24,7 +24,7 @@ type cssRuleOf struct {
 }
 
 // parseCSS returns the flat rules of css, those inside a media query
-// included. It reads only what portal.css holds: no nested rules.
+// included. It reads only what old.css holds: no nested rules.
 func parseCSS(css string) []cssRuleOf {
 	css = cssComment.ReplaceAllString(css, "")
 	matches := cssRule.FindAllStringSubmatch(css, -1)
@@ -99,7 +99,7 @@ func TestPortalCSSHoldsEveryToneAndKindToken(t *testing.T) {
 	for _, theme := range []string{"light", "dark", "dark-chosen"} {
 		for _, token := range want {
 			if _, ok := blocks[theme][token]; !ok {
-				t.Errorf("token %s is missing from the %s block of portal.css", token, theme)
+				t.Errorf("token %s is missing from the %s block of old.css", token, theme)
 			}
 		}
 	}
@@ -132,7 +132,7 @@ func flatProblems(rules []cssRuleOf) []string {
 			}
 		}
 		if r.selector == ".panel::after" || r.selector == "h2::before" {
-			bad = append(bad, "portal.css has a rule for "+r.selector+"; panels carry no corner mark and headings no marker")
+			bad = append(bad, "old.css has a rule for "+r.selector+"; panels carry no corner mark and headings no marker")
 		}
 		if v, ok := r.decls["box-shadow"]; ok && !shadowAllowed[r.selector] {
 			bad = append(bad, r.selector+" sets box-shadow: "+v+"; panels, cards and blocks are flat")
@@ -169,14 +169,14 @@ func TestPortalCSSIsFlat(t *testing.T) {
 		t.Error(line)
 	}
 	if strings.Contains(css, "--shadow") {
-		t.Error("portal.css still names --shadow, which the flat look removed")
+		t.Error("old.css still names --shadow, which the flat look removed")
 	}
 	if strings.Contains(css, "@keyframes rise") {
-		t.Error("portal.css has @keyframes rise; nothing animates in on page load")
+		t.Error("old.css has @keyframes rise; nothing animates in on page load")
 	}
 	for _, r := range rules {
 		if strings.Contains(r.selector, ".reveal") {
-			t.Errorf("portal.css has a rule on .reveal (%s); the entrance animation is gone", r.selector)
+			t.Errorf("old.css has a rule on .reveal (%s); the entrance animation is gone", r.selector)
 		}
 	}
 }
@@ -278,7 +278,7 @@ func TestPortalCSSMapsEveryStateClassToAHue(t *testing.T) {
 		t.Helper()
 		d, ok := ruleFor(rules, class)
 		if !ok {
-			t.Errorf("portal.css has no rule for %s, so its badge takes no hue", class)
+			t.Errorf("old.css has no rule for %s, so its badge takes no hue", class)
 			return
 		}
 		for variable, want := range map[string]string{
@@ -315,7 +315,7 @@ func TestPortalCSSDrawsOneBadgeShape(t *testing.T) {
 	for _, r := range rules {
 		for _, s := range selectorList(r.selector) {
 			if s == ".applied::before" || s == ".health .dot" || s == ".health-partial .dot" {
-				t.Errorf("portal.css still has a rule for %s; the badges carry no stamp prefix or dot", s)
+				t.Errorf("old.css still has a rule for %s; the badges carry no stamp prefix or dot", s)
 			}
 		}
 	}
@@ -340,7 +340,7 @@ func TestPortalCSSDrawsUnderlineTabs(t *testing.T) {
 	rules := parseCSS(readPortalCSS(t))
 	cur, ok := ruleFor(rules, `.tabs a[aria-current="page"]`)
 	if !ok {
-		t.Fatal("portal.css has no rule for the current tab")
+		t.Fatal("old.css has no rule for the current tab")
 	}
 	if cur["border-bottom"] != "3px solid var(--accent)" || cur["color"] != "var(--ink)" {
 		t.Errorf("the current tab draws %v, want a 3px accent underline in ink", cur)
@@ -354,7 +354,7 @@ func TestPortalCSSDrawsUnderlineTabs(t *testing.T) {
 		t.Errorf("a large tab draws %v, want 18px and 48px", large)
 	}
 	if _, ok := ruleFor(rules, ".vh"); !ok {
-		t.Error("portal.css has no .vh utility for the tab regions' headings")
+		t.Error("old.css has no .vh utility for the tab regions' headings")
 	}
 }
 
@@ -462,7 +462,7 @@ func TestPortalCSSHidesAnEmptyTabCount(t *testing.T) {
 func TestPortalCSSHasNoPulse(t *testing.T) {
 	css := readPortalCSS(t)
 	if strings.Contains(css, "pulse") {
-		t.Error("portal.css still names pulse; the live dot is steady")
+		t.Error("old.css still names pulse; the live dot is steady")
 	}
 }
 
@@ -470,7 +470,7 @@ func TestPortalCSSDrawsTheStateBlock(t *testing.T) {
 	rules := parseCSS(readPortalCSS(t))
 	d, ok := ruleFor(rules, ".state-block")
 	if !ok {
-		t.Fatal("portal.css has no .state-block rule")
+		t.Fatal("old.css has no .state-block rule")
 	}
 	for prop, want := range map[string]string{"border": "2px solid var(--c)", "background": "var(--c-tint)", "border-radius": "12px"} {
 		if d[prop] != want {

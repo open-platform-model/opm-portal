@@ -132,7 +132,7 @@ func TestThePrefsScriptRunsBeforeTheStylesheet(t *testing.T) {
 	head := between(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/").body, "<head>", "</head>")
 	spec := strings.Index(head, `<meta name="opm-portal-filters"`)
 	prefs := strings.Index(head, `<script src="/static/prefs.js"></script>`)
-	css := strings.Index(head, `<link rel="stylesheet" href="/static/portal.css">`)
+	css := strings.Index(head, `<link rel="stylesheet" href="/static/old.css">`)
 	if spec < 0 || prefs < 0 || css < 0 || spec > prefs || prefs > css {
 		t.Errorf("head order: filters %d, prefs.js %d, stylesheet %d; want them in that order:\n%s", spec, prefs, css, head)
 	}

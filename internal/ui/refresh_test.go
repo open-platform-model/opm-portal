@@ -186,7 +186,7 @@ func TestNodeLinesFitTheirBox(t *testing.T) {
 // as neutral information, in the banner as in the informational condition
 // tone, never in a state color.
 func TestContractsBannerIsNeutral(t *testing.T) {
-	css, err := os.ReadFile("static/portal.css")
+	css, err := os.ReadFile("static/old.css")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -122,7 +122,7 @@ func TestGraphNodeFillAndOutlineCarryHealth(t *testing.T) {
 		t.Errorf(".node-stamp fill %q, want the applied token", stamp["fill"])
 	}
 	if _, ok := ruleFor(rules, ".node-rail"); ok {
-		t.Error("portal.css still styles .node-rail")
+		t.Error("old.css still styles .node-rail")
 	}
 }
 

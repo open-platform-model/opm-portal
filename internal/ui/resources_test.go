@@ -451,7 +451,7 @@ func TestResourcesCSSHidesAClosedGroupWithoutScript(t *testing.T) {
 			return
 		}
 	}
-	t.Error("portal.css has no rule hiding the members of a closed group")
+	t.Error("old.css has no rule hiding the members of a closed group")
 }
 
 // TestYAMLTabOpensOnTheSelectedObject (4.6): after a graph click or a

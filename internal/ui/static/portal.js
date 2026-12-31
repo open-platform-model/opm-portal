@@ -31,7 +31,7 @@
   var themeNames = { light: "Light", dark: "Dark", system: "System" };
 
   function markTheme() {
-    var cur = document.documentElement.getAttribute("data-theme") || "system";
+    var cur = document.documentElement.getAttribute("data-mode") || "system";
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-theme-choice") === cur ? "true" : "false");
     });
@@ -59,9 +59,9 @@
     if (prefs) {
       prefs.setTheme(choice);
     } else if (choice === "light" || choice === "dark") {
-      document.documentElement.setAttribute("data-theme", choice);
+      document.documentElement.setAttribute("data-mode", choice);
     } else {
-      document.documentElement.removeAttribute("data-theme");
+      document.documentElement.removeAttribute("data-mode");
     }
     markTheme();
     var menu = b.closest("details");

@@ -3,7 +3,7 @@
 Usage: python3 tip.py <browser> <site URL> <tip markup>
 
 The site is the portal's UI over the F1 capture. No page shows a tip yet, so the script opens / and
-inserts the markup of the golden fragment-tip.html in a paragraph at the top of #main, with the real portal.css and
+inserts the markup of the golden fragment-tip.html in a paragraph at the top of #main, with the real old.css and
 portal.js loaded. The follow-on change that puts a tip on a page adds a case on that page.
 Checks (WCAG 2.2 1.4.13, portal:D19), each printing one line, exiting 1 on the first failure:
 

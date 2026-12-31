@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// This file holds the color tokens of static/portal.css to WCAG 2.2 AA
+// This file holds the color tokens of static/old.css to WCAG 2.2 AA
 // (1.4.3 text, 1.4.11 control boundaries) without a browser. It reads the
 // hex values of the light block and the two dark blocks, and checks the pairs
 // in contrastPairs in both themes. It cannot see translucent layers or the
@@ -31,7 +31,7 @@ type contrastPair struct {
 
 // pendingPair is a pair that fails today and that a named replacement pair
 // closes. The test logs it, and fails when the replacement tokens exist in
-// portal.css, so the change that adds them has to move the replacement pair
+// old.css, so the change that adds them has to move the replacement pair
 // into contrastPairs and delete the entry.
 type pendingPair struct {
 	contrastPair
@@ -45,7 +45,7 @@ const (
 
 var contrastPairs = buildContrastPairs()
 
-// tones are the status tones of portal.css. Each has a border token
+// tones are the status tones of old.css. Each has a border token
 // (--<tone>), a text ink (--<tone>-ink), a badge background (--<tone>-bg) and
 // a block tint (--<tone>-tint); locked has the same four, with the ink and the
 // tint named in lockedTokens.
@@ -152,13 +152,13 @@ func buildContrastPairs() []contrastPair {
 // that closes it.
 var contrastPending = []pendingPair{}
 
-// The three blocks of portal.css that define the color tokens, by the text
+// The three blocks of old.css that define the color tokens, by the text
 // that opens each: the dark block under the OS preference sits inside a
 // media query, so it is indented.
 var themeBlocks = []struct{ theme, opening string }{
 	{"light", "\n:root {"},
-	{"dark", "\n  :root:not([data-theme=\"light\"]) {"},
-	{"dark-chosen", "\n:root[data-theme=\"dark\"] {"},
+	{"dark", "\n  :root:not([data-mode=\"light\"]) {"},
+	{"dark-chosen", "\n:root[data-mode=\"dark\"] {"},
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -171,7 +171,7 @@ func tokenBlocks(css string) (map[string]map[string]string, error) {
 	for _, b := range themeBlocks {
 		open := strings.Index(css, b.opening)
 		if open < 0 {
-			return nil, fmt.Errorf("the %s block %q is not in portal.css", b.theme, strings.TrimSpace(b.opening))
+			return nil, fmt.Errorf("the %s block %q is not in old.css", b.theme, strings.TrimSpace(b.opening))
 		}
 		body := css[open:]
 		end := strings.Index(body, "}")
@@ -233,7 +233,7 @@ func contrastRatio(a, b [3]float64) float64 {
 
 func readPortalCSS(t *testing.T) string {
 	t.Helper()
-	css, err := os.ReadFile("static/portal.css")
+	css, err := os.ReadFile("static/old.css")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestContrastDarkBlocksAgree(t *testing.T) {
 }
 
 // TestContrastPending logs the known failures. It fails when a pending pair
-// passes, or when the pair that closes it now exists in portal.css: the
+// passes, or when the pair that closes it now exists in old.css: the
 // change that adds the replacement tokens moves the replacement pair into
 // contrastPairs and deletes the entry.
 func TestContrastPending(t *testing.T) {
@@ -350,7 +350,7 @@ func TestContrastPending(t *testing.T) {
 		_, hasFg := blocks[theme][p.closedByFg]
 		_, hasBg := blocks[theme][p.closedByBg]
 		if hasFg && hasBg {
-			t.Errorf("pending pair %q is closed by %s on %s, which now exist in portal.css: add that pair to contrastPairs and delete the entry", p.name, p.closedByFg, p.closedByBg)
+			t.Errorf("pending pair %q is closed by %s on %s, which now exist in old.css: add that pair to contrastPairs and delete the entry", p.name, p.closedByFg, p.closedByBg)
 		}
 	}
 }
@@ -358,7 +358,7 @@ func TestContrastPending(t *testing.T) {
 // TestContrastNamesWhatItCannotRead: a missing token and a value that is not
 // a six-digit hex color fail with the token's name, not a skip.
 func TestContrastNamesWhatItCannotRead(t *testing.T) {
-	css := "\n:root {\n  --muted: rgb(1 2 3);\n}\n  :root:not([data-theme=\"light\"]) {\n  --muted: #8f96a3;\n}\n:root[data-theme=\"dark\"] {\n  --muted: #8f96a3;\n}\n"
+	css := "\n:root {\n  --muted: rgb(1 2 3);\n}\n  :root:not([data-mode=\"light\"]) {\n  --muted: #8f96a3;\n}\n:root[data-mode=\"dark\"] {\n  --muted: #8f96a3;\n}\n"
 	blocks, err := tokenBlocks(css)
 	if err != nil {
 		t.Fatal(err)

@@ -105,9 +105,9 @@
 }
 
 /* Dark: under System when the OS prefers it, and whenever the browser
-   chose Dark (prefs.js sets data-theme before first paint). */
+   chose Dark (prefs.js sets data-mode before first paint). */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-mode="light"]) {
     color-scheme: dark;
     --bg: #0c0f14;
     --bg-deep: #07090c;
@@ -186,7 +186,7 @@
     --kind-package-ink: #f0c879;
   }
 }
-:root[data-theme="dark"] {
+:root[data-mode="dark"] {
   color-scheme: dark;
   --bg: #0c0f14;
   --bg-deep: #07090c;
@@ -442,7 +442,7 @@ body.is-offline .live-dot { background: var(--live-off); }
 .theme > summary:hover { background: var(--hdr-menu-hover); }
 .ti { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; display: none; }
 .ti .ti-fill { fill: currentColor; stroke: none; }
-:root:not([data-theme]) .ti-system, :root[data-theme="light"] .ti-light, :root[data-theme="dark"] .ti-dark { display: block; }
+:root:not([data-mode]) .ti-system, :root[data-mode="light"] .ti-light, :root[data-mode="dark"] .ti-dark { display: block; }
 .theme-list { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 160px; display: flex; flex-direction: column; padding: 6px; border-radius: 10px; border: 1px solid var(--hdr-line); background: var(--hdr-menu); box-shadow: 0 12px 28px -10px var(--hdr-shadow); }
 .theme-list button { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 36px; padding: 6px 12px; border-radius: 6px; background: transparent; color: var(--hdr-strong); font-weight: 400; text-align: left; }
 .theme-list button:hover { background: var(--hdr-menu-hover); color: var(--hdr-strong); }

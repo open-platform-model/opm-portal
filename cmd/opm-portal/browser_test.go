@@ -338,7 +338,7 @@ const tipFragment = "../../internal/ui/testdata/golden/fragment-tip.html"
 // kept where they were, Enter and Space toggle it, the pointer reaches the
 // box, and a tap opens, closes and is closed by a tap outside (WCAG 2.2
 // 1.4.13). No page shows a tip yet, so the script inserts the markup of the
-// golden fragment-tip.html into the Platform page, where the real portal.css
+// golden fragment-tip.html into the Platform page, where the real old.css
 // and portal.js act on it; the change that puts a tip on a page adds a case
 // on that page.
 func TestBrowserTip(t *testing.T) {
@@ -800,7 +800,7 @@ func serveLogsPage(t *testing.T) string {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", ui.PagePolicy)
 		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>logs</title>`+
-			`<link rel="stylesheet" href="/static/portal.css">`+
+			`<link rel="stylesheet" href="/static/old.css">`+
 			`<body data-stream-base="/stream"><div id="stream-events" hidden></div><main id="main" data-topics="owner:t">`+
 			`<section class="panel" id="logs" data-follow="owner:t"><h2>Logs</h2>`+picker+
 			`<div class="logs">`+panes+`</div>`+note+`</section></main>`+
