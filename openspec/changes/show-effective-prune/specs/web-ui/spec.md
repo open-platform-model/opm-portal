@@ -37,9 +37,9 @@ word as written, marked unknown. Without `effectivePrune` the line SHALL show `s
 ### Requirement: The prune line names what the package says when that differs
 
 When a package sets `spec.prune` to the other value than the decision's, the prune line SHALL add
-what the package says. Of the known sources only a "no" of the namespace overrules a package, so in
-every other case the line SHALL word it as a change that the controller has not looked at yet, also
-when the package decided and no longer sets `spec.prune`. Source: portal:D2:R2.
+what the package says. Of the known sources only a "no" of the namespace overrules a package, so with
+every other known one the line SHALL word it as a change that the controller has not looked at yet,
+also when the package decided and no longer sets `spec.prune`. Source: portal:D2:R2.
 
 #### Scenario: The namespace overrules the package
 
@@ -62,6 +62,11 @@ when the package decided and no longer sets `spec.prune`. Source: portal:D2:R2.
 - **WHEN** a package in namespace `pkg` now sets `spec.prune: false` and its decision is still `true`
   from `Namespace`
 - **THEN** the prune line reads "on · decided by the namespace pkg, this package now says off"
+
+#### Scenario: An unknown source against the package
+
+- **WHEN** the package sets `spec.prune: true` and its decision is `false` from `Cluster`
+- **THEN** the prune line reads "off · decided by Cluster (unknown), this package says on"
 
 #### Scenario: The package no longer sets prune
 
