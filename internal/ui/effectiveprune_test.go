@@ -86,7 +86,7 @@ func TestPruneLine(t *testing.T) {
 		{"the package decided off", false, decision(false, "Spec"), "off · decided by this package"},
 		{"the package changed to off", false, decision(true, "Spec"), "on · decided by this package, which now says off"},
 		{"the package changed to on", true, decision(false, "Spec"), "off · decided by this package, which now says on"},
-		{"the package no longer sets it", nil, decision(true, "Spec"), "on · decided by this package"},
+		{"the package no longer sets it", nil, decision(true, "Spec"), "on · decided by this package, which no longer sets it"},
 		{"an unknown source", nil, decision(true, "Cluster"), "on · decided by Cluster (unknown)"},
 		{"an unknown source against the package", true, decision(false, "Cluster"), "off · decided by Cluster (unknown), this package says on"},
 		{"an older controller, on", true, nil, "on"},

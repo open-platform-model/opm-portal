@@ -6,4 +6,4 @@
 - [x] 1.4 `docs/site/reference/portal/read-api.md`: a row for `effectivePrune`.
 - [x] 1.5 `ROADMAP.md`: the change and "Last updated".
 - [x] 1.6 See each value and each source on the page against a controller that reports `status.prune`, and the page against controller 1.6.0.
-- [x] 1.7 `task check`, `task api:breaking`, `task docs:bundle:check` and `task test:browser` are green.
+- [x] 1.7 `task check`, `task api:breaking`, and `task docs:bundle:check` are green. `task test:browser` fails in no test that passes on `main`.

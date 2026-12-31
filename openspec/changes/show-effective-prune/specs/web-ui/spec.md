@@ -37,7 +37,8 @@ word as written, marked unknown. Without `effectivePrune` the line SHALL show `s
 ### Requirement: The prune line names what the package says when that differs
 
 When a package sets `spec.prune` to the other value than the decision's, the prune line SHALL add
-what the package says. Source: portal:D2:R2.
+what the package says. When the package decided and no longer sets `spec.prune`, the line SHALL say
+so. Source: portal:D2:R2.
 
 #### Scenario: The namespace overrules the package
 
@@ -49,6 +50,11 @@ what the package says. Source: portal:D2:R2.
 
 - **WHEN** the package sets `spec.prune: false` and its decision is still `true` from `Spec`
 - **THEN** the prune line reads "on · decided by this package, which now says off"
+
+#### Scenario: The package no longer sets prune
+
+- **WHEN** the package sets no `spec.prune` and its decision is still `true` from `Spec`
+- **THEN** the prune line reads "on · decided by this package, which no longer sets it"
 
 ### Requirement: The word Prune on a package's card is explained
 

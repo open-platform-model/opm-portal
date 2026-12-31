@@ -758,9 +758,13 @@ func pruneWords(kind, namespace string, spec *bool, decided *v1.EffectivePrune) 
 	switch decided.From {
 	case v1.PruneFromSpec:
 		note = "decided by this " + kind
+		// Another word than the reported one, or none: the object was changed,
+		// and the controller has not looked yet.
 		if differs {
-			// The object was changed, and the controller has not looked yet.
 			return onOff(decided.Value), note + ", which now says " + onOff(*spec)
+		}
+		if spec == nil {
+			note += ", which no longer sets it"
 		}
 	case v1.PruneFromNamespace:
 		note = "decided by the namespace " + namespace

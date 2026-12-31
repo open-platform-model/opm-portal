@@ -24,7 +24,7 @@ A word that the portal does not know is served as written, and the page shows it
 ### The page names the package's own word only when it differs
 Always naming both would repeat the same word on nearly every page. When `from` is `Spec` and
 `spec.prune` says something else, the package was changed and the controller has not looked yet, so
-the line reads "which now says".
+the line reads "which now says", or "which no longer sets it".
 
 ## Interface
 
