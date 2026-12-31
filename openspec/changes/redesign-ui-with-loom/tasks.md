@@ -1,0 +1,32 @@
+## 1. The frame and Installed
+
+- [ ] 1.1 Copy the files of Loom with their checksums, and test that each is unchanged
+- [ ] 1.2 Draw the circles on the server, and hold their shapes against `state.js`
+- [ ] 1.3 Add the new frame beside the old one: side, bar, menus, light and dark, the line of a lost stream
+- [ ] 1.4 Decide the group of an app in one function
+- [ ] 1.5 Rebuild Installed: table, State filter, less used filters behind "More", chips for old links
+- [ ] 1.6 Keep the order of the rows through a live refresh
+- [ ] 1.7 Hold contrast, 390 px width and the menus in tests, and try it on the fixture cluster
+
+## 2. The page of an app
+
+- [ ] 2.1 States, sentence, tree, about, history and the details at the right
+
+## 3. The graph
+
+- [ ] 3.1 Columns by level, folding, zoom, full screen, source and spotlight
+
+## 4. Events, Logs, Conditions, Provider, and the pages for providers and catalogs
+
+- [ ] 4.1 The other tabs of an app in the new look
+- [ ] 4.2 Providers, Catalogs and one catalog, with "Used by", contents and links
+
+## 5. Home
+
+- [ ] 5.1 Home, and every old address leads on
+
+## 6. The gaps of the first version
+
+- [ ] 6.1 Packages and events of Pods follow live, reasons of the controller, issues 21, 23 and 37
+- [ ] 6.2 Remove the old frame and stylesheet
+- [ ] 6.3 `docs/DESIGN.md`, `ROADMAP.md` and `docs/site/` tell the new state
