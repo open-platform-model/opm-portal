@@ -78,10 +78,16 @@ type HistoryEntry struct {
 // InstanceItem is one ModuleInstance in a list: the controller's axis and the
 // portal's axis side by side, never merged (portal:D3:R1).
 type InstanceItem struct {
-	Ref            ObjectRef
-	UID            string
-	Module         ModuleRef
-	Owner          Owner
+	Ref    ObjectRef
+	UID    string
+	Module ModuleRef
+	Owner  Owner
+	// Prune is spec.prune as written; nil when the instance does not set it,
+	// never a default.
+	Prune *bool
+	// EffectivePrune is the prune decision the controller reports; nil when
+	// it reports none, and for an instance the CLI owns.
+	EffectivePrune *EffectivePrune
 	Applied        health.Applied
 	Health         health.Summary
 	InventoryCount int64
@@ -204,11 +210,14 @@ type SourceArtifact struct {
 	Digest   string
 }
 
-// EffectivePrune is status.prune of a ModulePackage as the controller wrote
-// it: the value that counts, and what decided it.
+// EffectivePrune is status.prune of a ModulePackage or a ModuleInstance as
+// the controller wrote it: the value that counts, and what decided it.
 type EffectivePrune struct {
 	Value bool
 	From  string
+	// Message is the controller's sentence about a value of the namespace's
+	// annotation that is not allowed; empty when it wrote none.
+	Message string
 }
 
 // PackageItem is one ModulePackage in a list.
