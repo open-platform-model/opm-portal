@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
-### Requirement: The identity card of a package says which prune value counts
+### Requirement: The identity card says which prune value counts
 
-When the read API serves `effectivePrune`, the prune line of a package's identity card SHALL read
-"on" or "off" after its `value`, and SHALL name what decided it: this package for `Spec`, the
+When the read API serves `effectivePrune`, the prune line of a package's or an instance's identity card SHALL read
+"on" or "off" after its `value`, and SHALL name what decided it: this package or this instance for `Spec`, the
 namespace by its name for `Namespace`, the default of the controller for `Default`, and any other
-word as written, marked unknown. Without `effectivePrune` the line SHALL show `spec.prune` alone, or
-"not set". Source: portal:D2:R2.
+word as written, marked unknown.
+Source: portal:D2:R2.
 
 #### Scenario: The namespace decided
 
@@ -29,23 +29,45 @@ word as written, marked unknown. Without `effectivePrune` the line SHALL show `s
 - **WHEN** the decision is `true` from `Cluster`
 - **THEN** the prune line reads "on · decided by Cluster (unknown)"
 
+#### Scenario: An instance
+
+- **WHEN** a browser opens the page of an instance that sets `spec.prune: true` and whose decision is
+  `true` from `Spec`
+- **THEN** the prune line reads "on · decided by this instance"
+
+### Requirement: Without a decision a package shows its own setting and an instance shows none
+
+Without `effectivePrune` the prune line of a package SHALL show `spec.prune` alone, or "not set", and
+the identity card of an instance SHALL have no prune line. Source: portal:D2:R2.
+
 #### Scenario: An older controller
 
 - **WHEN** a browser opens `/packages/pkg/podinfo` on the F1 capture, whose controller reports no decision
 - **THEN** the prune line reads "on" and names nothing that decided it
 
-### Requirement: The prune line names what the package says when that differs
+#### Scenario: An instance without a decision
 
-When a package sets `spec.prune` to the other value than the decision's, the prune line SHALL add
-what the package says. Of the known sources only a "no" of the namespace overrules a package, so with
+- **WHEN** a browser opens the page of an instance of an older controller, or of one that the CLI owns
+- **THEN** its identity card has no prune line
+
+### Requirement: The prune line names what the object says when that differs
+
+When a package or an instance sets `spec.prune` to the other value than the decision's, the prune line
+SHALL add what it says. Of the known sources only a "no" of the namespace overrules it, so with
 every other known one the line SHALL word it as a change that the controller has not looked at yet,
-also when the package decided and no longer sets `spec.prune`. Source: portal:D2:R2.
+also when it decided and no longer sets `spec.prune`. Source: portal:D2:R2.
 
 #### Scenario: The namespace overrules the package
 
 - **WHEN** a browser opens the page of a package in namespace `pkg` that sets `spec.prune: true` and
   whose decision is `false` from `Namespace`
 - **THEN** the prune line reads "off · decided by the namespace pkg, this package says on"
+
+#### Scenario: The namespace overrules an instance
+
+- **WHEN** an instance in namespace `default` sets `spec.prune: true` and its decision is `false` from
+  `Namespace`
+- **THEN** the prune line reads "off · decided by the namespace default, this instance says on"
 
 #### Scenario: The controller has not looked at a change yet
 
@@ -73,14 +95,30 @@ also when the package decided and no longer sets `spec.prune`. Source: portal:D2
 - **WHEN** the package sets no `spec.prune` and its decision is still `true` from `Spec`
 - **THEN** the prune line reads "on · decided by this package, which no longer sets it"
 
-### Requirement: The word Prune on a package's card is explained
+### Requirement: The page shows the message about a value that is not allowed
 
-The prune line of a package's identity card SHALL carry an explanation, reachable by pointer and
-keyboard, that says: the controller deletes the package's objects when the package is deleted, and
+When `effectivePrune` carries a `message`, the identity card SHALL show it as text below the prune line,
+on the page of a package and of an instance. Source: portal:D2:R2.
+
+#### Scenario: A typing error in the annotation
+
+- **WHEN** the decision is `false` from `Namespace` with a message that names the value "ture"
+- **THEN** the prune line shows the decision and, below it, the message as the controller wrote it, on
+  both pages
+
+#### Scenario: No message in-cluster
+
+- **WHEN** the portal runs in-cluster
+- **THEN** the prune line shows the decision and no message
+
+### Requirement: The word Prune is explained
+
+The prune line of an identity card SHALL carry an explanation, reachable by pointer and
+keyboard, that says: the controller deletes the objects of the package or instance when it is deleted, and
 those that a new version no longer has; volumes stay unless `dataPolicy` is `Delete`; Namespaces and
 CRDs always stay. Source: portal:D2:R2.
 
 #### Scenario: The explanation of Prune
 
-- **WHEN** a browser opens the page of a package
+- **WHEN** a browser opens the page of a package, or of an instance with a decision
 - **THEN** "Prune" on its identity card is a control whose description says what prune does

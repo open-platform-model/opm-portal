@@ -1,7 +1,7 @@
 ## Context
 
 The controller (opm-controller PR 537, `api/v1alpha1/common_types.go`, `PruneStatus`) writes
-`status.prune` on a ModulePackage: `value`, a boolean, `from`, one of `Spec`, `Namespace` and
+`status.prune` on a ModulePackage and a ModuleInstance: `value`, a boolean, `from`, one of `Spec`, `Namespace` and
 `Default`, and a `message` only for a value of the annotation that is not allowed. A "no" wins,
 wherever it is set, so `spec.prune: true` and a reported `false` can stand side by side.
 
@@ -27,13 +27,25 @@ namespace overrules what a package says. With `Spec`, `Default`, or a "yes" of t
 difference means that the package was changed and the controller has not looked yet, and the line says
 "now". This chooses words only: the value stays the reported one.
 
+### An instance shows the line only when the controller decided
+The controller writes no decision for an instance that the CLI owns, but one from before a move to the
+CLI can stay in the status. The read model therefore serves none when the owner is `cli`. The page of
+an instance never showed `spec.prune`, so without a decision it stays as it was, while the page of a
+package falls back to `spec.prune`.
+
+### The message is controller text
+`message` names the annotation, its value and the namespace. Local mode shows it as written. In-cluster
+mode omits it from `effectivePrune` and from the raw object, like every other message of the controller
+(portal:D8:R5). `value` and `from` stay.
+
 ## Interface
 
 ```go
-// EffectivePrune is status.prune of a package.
+// EffectivePrune is status.prune of a package or an instance.
 type EffectivePrune struct {
-	Value bool   `json:"value"`
-	From  string `json:"from"`
+	Value   bool   `json:"value"`
+	From    string `json:"from"`
+	Message string `json:"message,omitempty"`
 }
 ```
 
