@@ -22,9 +22,10 @@ does not know, and the page falls back to `spec.prune`.
 A word that the portal does not know is served as written, and the page shows it with "(unknown)".
 
 ### The page names the package's own word only when it differs
-Always naming both would repeat the same word on nearly every page. When `from` is `Spec` and
-`spec.prune` says something else, the package was changed and the controller has not looked yet, so
-the line reads "which now says", or "which no longer sets it".
+Always naming both would repeat the same word on nearly every page. A "no" wins, so only a "no" of the
+namespace overrules what a package says. With `Spec`, `Default`, or a "yes" of the namespace, a
+difference means that the package was changed and the controller has not looked yet, and the line says
+"now". This chooses words only: the value stays the reported one.
 
 ## Interface
 

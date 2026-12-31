@@ -742,11 +742,15 @@ func identityOf(v *ownerView) ownerIdentity {
 	return id
 }
 
-// pruneWords words the prune line of an object: the value that counts, and what
-// decided it. kind names the object in a sentence, namespace is its own, spec
-// is its spec.prune and decided what the controller reported. Without a report
-// the line is spec.prune alone, "" when not set. The object's own word is added
-// only when it is the other one, since that is what surprises.
+// pruneWords words the prune line of an object: the value that counts, and
+// what decided it. kind names the object in a sentence, namespace is its own,
+// spec is its spec.prune and decided what the controller reported. Without a
+// report the line is spec.prune alone, "" when not set. The object's own word is
+// added only when it is the other one, since that is what surprises.
+//
+// Of the sources the portal knows, only a no of the namespace overrules what
+// an object says. Any other difference means that the object was changed and
+// the controller has not looked yet, and the line says "now".
 func pruneWords(kind, namespace string, spec *bool, decided *v1.EffectivePrune) (value, note string) {
 	if decided == nil {
 		if spec == nil {
@@ -754,29 +758,31 @@ func pruneWords(kind, namespace string, spec *bool, decided *v1.EffectivePrune) 
 		}
 		return onOff(*spec), ""
 	}
+	value = onOff(decided.Value)
 	differs := spec != nil && *spec != decided.Value
+	says := ", this " + kind + " now says "
 	switch decided.From {
 	case v1.PruneFromSpec:
 		note = "decided by this " + kind
-		// Another word than the reported one, or none: the object was changed,
-		// and the controller has not looked yet.
-		if differs {
-			return onOff(decided.Value), note + ", which now says " + onOff(*spec)
-		}
 		if spec == nil {
 			note += ", which no longer sets it"
 		}
+		says = ", which now says "
 	case v1.PruneFromNamespace:
 		note = "decided by the namespace " + namespace
+		if !decided.Value {
+			says = ", this " + kind + " says "
+		}
 	case v1.PruneFromDefault:
 		note = "the default of the controller"
 	default:
 		note = "decided by " + decided.From + " (unknown)"
+		says = ", this " + kind + " says "
 	}
 	if differs {
-		note += ", this " + kind + " says " + onOff(*spec)
+		note += says + onOff(*spec)
 	}
-	return onOff(decided.Value), note
+	return value, note
 }
 
 func onOff(on bool) string {
