@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -295,5 +296,18 @@ func TestOwnerTopicFollowsThePruneDecision(t *testing.T) {
 				checkDecision(t, "the upsert", after["effectivePrune"], want)
 			})
 		}
+	}
+}
+
+// TestOpenAPISaysThePruneMessageIsAbsentInCluster: a client reads in the
+// document that the field, and the message in the raw object, are not served
+// in-cluster.
+func TestOpenAPISaysThePruneMessageIsAbsentInCluster(t *testing.T) {
+	schemas := loadOpenAPI(t).Components.Schemas
+	if d := schemas["EffectivePrune"].Properties["message"].Desc; !strings.Contains(d, "Absent in-cluster") {
+		t.Errorf("EffectivePrune.message does not say that it is absent in-cluster: %q", d)
+	}
+	if d := schemas["Object"].Properties["object"].Desc; !strings.Contains(d, "In-cluster") || !strings.Contains(d, "status.prune") {
+		t.Errorf("Object.object does not say that status.prune has no message in-cluster: %q", d)
 	}
 }

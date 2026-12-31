@@ -30,6 +30,7 @@ type openAPI struct {
 
 type schemaDoc struct {
 	Ref        string               `json:"$ref"`
+	Desc       string               `json:"description"`
 	Type       string               `json:"type"`
 	Format     string               `json:"format"`
 	Required   []string             `json:"required"`

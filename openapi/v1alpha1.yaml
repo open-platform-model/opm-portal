@@ -27,8 +27,8 @@ info:
     the controller wrote is absent, because the controller does not remove secret values from it:
     every condition (a registration's included), reconcile, history and registration message,
     the note of every event the controller reported (reportingController opm-controller, or none
-    on an event about an opmodel.dev object), the health message of an opmodel.dev object and
-    the messages in an opmodel.dev Object's status are left out. Reasons, states, tone, meaning,
+    on an event about an opmodel.dev object), the health message of an opmodel.dev object,
+    the message of effectivePrune and the messages in an opmodel.dev Object's status are left out. Reasons, states, tone, meaning,
     nextStep, history outcomes and provider standings stay, and so does other writers' text:
     the kubelet's and other controllers' event notes, and the health message of a rendered
     workload.
@@ -941,7 +941,7 @@ components:
           x-extensible-enum: [Spec, Namespace, Default]
           type: string
         message:
-          description: "The controller's message about a value of the annotation that is not allowed, as it wrote it. Absent when there is none, and in-cluster."
+          description: "The controller's message about a value of the annotation that is not allowed, as it wrote it, in local mode. Absent when there is none. Absent in-cluster: the controller does not remove secret values from its text."
           type: string
     SourceArtifact:
       type: object
@@ -1537,7 +1537,7 @@ components:
           $ref: '#/components/schemas/ObjectRef'
         object:
           type: object
-          description: The object as the cluster serves it, less what is never served. In-cluster, an opmodel.dev object has no message in status.conditions or status.history.
+          description: The object as the cluster serves it, less what is never served. In-cluster, an opmodel.dev object has no message in status.conditions, status.history or status.prune.
           additionalProperties: true
     TopicChange:
       type: object
