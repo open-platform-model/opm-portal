@@ -65,7 +65,7 @@ cluster state; F1 holds an accepted, active registration on a released controlle
 | 65 | Long requirements split (`split-long-requirements`): 85 requirements in 13 specs rewritten as shorter requirements; `task openspec:check` and the `Lint` job validate under `--strict` again |
 | 74 | Domain glossary (`add-glossary`): `GLOSSARY.md` gives each portal concept one word and a short definition, routed from `AGENTS.md` and `CONTEXT.md` |
 | 93 | Reason row for `CoreMajorMismatch` (`portal-major-reason`): the Platform page and the read API explain the controller's refusal of a platform built on another `opmodel.dev/core` major, with a next step; the web-ui list of Platform `Ready` reasons gains `CoreMajorMismatch` |
-| 96 | Prune decision of a package and an instance (`show-effective-prune`): the read API serves the controller's `status.prune` as `effectivePrune`, and both pages show the value that counts, what decided it and the controller's message about a wrong value of the annotation. Left open: a new F1 capture once a released controller writes `status.prune` |
+| 96 | Prune decision of a package and an instance (`show-effective-prune`): the read API serves the controller's `status.prune` as `effectivePrune`, and both pages show the value that counts, what decided it and the controller's message about a wrong value of the annotation. Left open: a new F1 capture with controller 1.8.0, the first that writes `status.prune` |
 
 
 ### Next in V1
