@@ -167,7 +167,16 @@ func instanceSummary(it readmodel.InstanceItem) v1.InstanceSummary {
 		LastAppliedAt:     timePtr(it.LastAppliedAt),
 		RenderContracts:   contracts,
 		ProviderOf:        providerClaims(it.ProviderOf),
+		Prune:             it.Prune,
+		EffectivePrune:    effectivePrune(it.EffectivePrune),
 	}
+}
+
+func effectivePrune(e *readmodel.EffectivePrune) *v1.EffectivePrune {
+	if e == nil {
+		return nil
+	}
+	return &v1.EffectivePrune{Value: e.Value, From: e.From, Message: e.Message}
 }
 
 // providerClaims carries a claim's standing and whether its providerRef
@@ -215,6 +224,7 @@ func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
 		Interval:       it.Interval,
 		Path:           it.Path,
 		Prune:          it.Prune,
+		EffectivePrune: effectivePrune(it.EffectivePrune),
 		Reconcile:      reconcile(it.Applied),
 		Health:         healthSummary(it.Health),
 		InventoryCount: it.InventoryCount,

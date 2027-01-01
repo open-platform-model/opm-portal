@@ -82,7 +82,7 @@ func (m *Model) InstanceExists(ctx context.Context, who authz.Identity, g authz.
 }
 
 func instanceItem(u *unstructured.Unstructured) InstanceItem {
-	return InstanceItem{
+	item := InstanceItem{
 		Ref:               refOf(u),
 		UID:               string(u.GetUID()),
 		Module:            ModuleRef{Path: str(u.Object, "spec", "module", "path"), Version: str(u.Object, "spec", "module", "version")},
@@ -92,5 +92,13 @@ func instanceItem(u *unstructured.Unstructured) InstanceItem {
 		InventoryRevision: inventoryRevision(u),
 		LastAppliedAt:     timestamp(u.Object, "status", "lastAppliedAt"),
 		RenderContracts:   strs(u.Object, "status", "requiredContracts"),
+		Prune:             pruneOf(u),
 	}
+	// The controller deletes nothing of an instance the CLI owns. After a
+	// move to the CLI, the last decision stands in the status until the
+	// controller has looked, and counts no more.
+	if item.Owner != OwnerCLI {
+		item.EffectivePrune = effectivePruneOf(u)
+	}
+	return item
 }

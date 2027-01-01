@@ -708,7 +708,7 @@ type ownerIdentity struct {
 	SourceNamespace string
 	Owner           string
 	Interval        string // "every 1 min", or "" when not set
-	Prune           string // "on", "off" or "" when not set
+	Prune           *pruneFact
 	OwnerTip        tipData
 	ApplierTip      tipData
 }
@@ -738,6 +738,9 @@ func identityOf(v *ownerView) ownerIdentity {
 			// written and never named as the controller.
 			id.Owner = v.Instance.Owner + " (unknown)"
 		}
+		if e := v.Instance.EffectivePrune; e != nil {
+			id.Prune = newPruneFact("instance", v.Instance.Ref.Namespace, v.Instance.Prune, e)
+		}
 	case v.Package != nil:
 		p := v.Package
 		id.Owner = "the " + ownerController
@@ -749,12 +752,82 @@ func identityOf(v *ownerView) ownerIdentity {
 		if p.Interval != "" {
 			id.Interval = "every " + humanInterval(p.Interval)
 		}
-		if p.Prune != nil {
-			id.Prune = "off"
-			if *p.Prune {
-				id.Prune = "on"
-			}
-		}
+		id.Prune = newPruneFact("package", p.Ref.Namespace, p.Prune, p.EffectivePrune)
 	}
 	return id
+}
+
+// pruneFact is the prune line of an identity card. A package always has one;
+// an instance has one only when the controller reported its decision.
+type pruneFact struct {
+	Tip     tipData
+	Value   string // "on", "off" or "" when not set
+	Note    string // what decided Value, or "" when nobody reported it
+	Message string // the controller's, about a wrong value of the annotation
+}
+
+func newPruneFact(kind, namespace string, spec *bool, decided *v1.EffectivePrune) *pruneFact {
+	// A controller that reports no decision can be one that does not know the
+	// keep annotation and deletes an object that has it.
+	stay := "Namespaces and CRDs"
+	if decided != nil {
+		stay = "Namespaces, CRDs and objects marked opmodel.dev/keep"
+	}
+	f := pruneFact{Tip: tipData{ID: "tip-prune", Trigger: "Prune", Text: "Whether the controller deletes this " + kind + "'s objects when the " + kind +
+		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. " + stay + " always stay."}}
+	f.Value, f.Note = pruneWords(kind, namespace, spec, decided)
+	if decided != nil {
+		f.Message = decided.Message
+	}
+	return &f
+}
+
+// pruneWords words the prune line of an object: the value that counts, and
+// what decided it. kind names the object in a sentence, namespace is its own,
+// spec is its spec.prune and decided what the controller reported. Without a
+// report the line is spec.prune alone, "" when not set. The object's own word is
+// added only when it is the other one, since that is what surprises.
+//
+// Of the sources the portal knows, only a no of the namespace overrules what
+// an object says. Any other difference means that the object was changed and
+// the controller has not looked yet, and the line says "now".
+func pruneWords(kind, namespace string, spec *bool, decided *v1.EffectivePrune) (value, note string) {
+	if decided == nil {
+		if spec == nil {
+			return "", ""
+		}
+		return onOff(*spec), ""
+	}
+	value = onOff(decided.Value)
+	differs := spec != nil && *spec != decided.Value
+	says := ", this " + kind + " now says "
+	switch decided.From {
+	case v1.PruneFromSpec:
+		note = "decided by this " + kind
+		if spec == nil {
+			note += ", which no longer sets it"
+		}
+		says = ", which now says "
+	case v1.PruneFromNamespace:
+		note = "decided by the namespace " + namespace
+		if !decided.Value {
+			says = ", this " + kind + " says "
+		}
+	case v1.PruneFromDefault:
+		note = "the default of the controller"
+	default:
+		note = "decided by " + decided.From + " (unknown)"
+		says = ", this " + kind + " says "
+	}
+	if differs {
+		note += says + onOff(*spec)
+	}
+	return value, note
+}
+
+func onOff(on bool) string {
+	if on {
+		return "on"
+	}
+	return "off"
 }
