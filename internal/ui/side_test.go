@@ -75,7 +75,7 @@ func TestNoNumberForWhatIsNotKnown(t *testing.T) {
 		"a reader of one namespace": newSite(t, apitest.F1(t), onlyInDefault("moduleinstances", "modulepackages")),
 		"neither list answers":      mount(t, failing(api, "/instances", "/packages")),
 	} {
-		for _, page := range []string{"/", "/installed", "/catalogs"} {
+		for _, page := range []string{"/", "/installed", "/installed?namespace=default", "/catalogs"} {
 			if n := besideHome(t, parsed(t, s.get(t, page).body)); n != nil && wordsOf(n) != "" {
 				t.Errorf("%s: %s has %q beside Home", name, page, wordsOf(n))
 			}

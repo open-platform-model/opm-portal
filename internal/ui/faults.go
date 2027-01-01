@@ -92,9 +92,7 @@ func (f *faultRow) tell(t *trouble) {
 }
 
 // maxCauses is how many apps Home reads for their cause.
-const (
-	maxCauses = 50
-)
+const maxCauses = 50
 
 // faults lists everything that is wrong, without the cause of an app: the
 // Platform, the apps in the order of Installed, and the refused claims that

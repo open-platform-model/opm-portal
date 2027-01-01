@@ -648,6 +648,7 @@ func TestAnAppWhoseDocumentCannotBeRead(t *testing.T) {
 		if headingOf(row) == "" {
 			t.Errorf("%s: the row has no heading: %s", name, wordsOf(row))
 		}
+		says(t, name, row, "could not be read, so its cause is not known")
 		saysNot(t, name, row, imageSentence, "ImagePullBackOff", "found no reason", "Back-off")
 		// The others are told as before.
 		if got := headingOf(h.need(t, packageKey)); got != "The source of the package is not ready" {
