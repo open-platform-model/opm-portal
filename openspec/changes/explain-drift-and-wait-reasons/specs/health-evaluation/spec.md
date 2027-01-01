@@ -49,8 +49,8 @@ raw, with no explanation and no error. Explanations SHALL NOT cite enhancement d
 ### Requirement: Ready=True is Applied and never Healthy
 `Ready=True` SHALL be Applied and never Healthy, and the applied state SHALL NOT be derived from
 health nor health from it. Failure counters SHALL never change either axis.
-`ContractsFulfilled=False`, `Drifted=True` and `Drifted=False` with the reason `WatchForbidden` SHALL be
-informational notes that never change the state. Any other `Drifted` SHALL be no note. Source:
+`ContractsFulfilled=False`, `Drifted=True`, `Drifted=False` with the reason `WatchForbidden` and
+`Drifted=Unknown` with the reason `DriftCheckForbidden` SHALL be informational notes that never change the state. Any other `Drifted` SHALL be no note. Source:
 portal:D3:R1/R6/R7/R8.
 
 #### Scenario: Ready instance with a broken rollout
@@ -70,6 +70,12 @@ portal:D3:R1/R6/R7/R8.
 
 - **WHEN** an instance with `Ready=True` and `Drifted=False/WatchForbidden` is read
 - **THEN** its applied state is Applied and it carries one note naming `WatchForbidden`
+
+#### Scenario: The account may not do the comparison
+
+- **WHEN** an instance with `Ready=True` and `Drifted=Unknown/DriftCheckForbidden` is read
+- **THEN** its applied state is Applied and it carries one note naming `DriftCheckForbidden`, whose
+  meaning says which account needs a right
 
 #### Scenario: Nothing differs
 

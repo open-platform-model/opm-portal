@@ -148,11 +148,11 @@ func TestReadApplied_DriftIsANote(t *testing.T) {
 	}
 }
 
-// A comparison that found nothing is a note only when the controller may not
-// watch the objects, and it never changes the state.
-func TestReadApplied_DriftedFalseIsANoteWithoutTheRightToWatch(t *testing.T) {
-	// Scenarios: The controller may not watch the objects; Nothing differs
-	// Fails when: WatchForbidden is no note, any other Drifted that is not True is one, or one of them moves the state.
+// A Drifted that is not True is a note only when a right is missing, and it
+// never changes the state.
+func TestReadApplied_AMissingRightIsANote(t *testing.T) {
+	// Scenarios: The controller may not watch the objects; The account may not do the comparison; Nothing differs
+	// Fails when: WatchForbidden or DriftCheckForbidden is no note, any other Drifted that is not True is one, or one of them moves the state.
 	ready := func() map[string]any { return cond("Ready", "True", "ReconciliationSucceeded") }
 	tests := []struct {
 		name  string
@@ -163,6 +163,8 @@ func TestReadApplied_DriftedFalseIsANoteWithoutTheRightToWatch(t *testing.T) {
 		{"may not watch", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "False", "WatchForbidden")), AppliedStateApplied, []string{"WatchForbidden"}},
 		{"may not watch, package", controllerObject("ModulePackage", nil, ready(), cond("Drifted", "False", "WatchForbidden")), AppliedStateApplied, []string{"WatchForbidden"}},
 		{"may not watch, failed", controllerObject("ModuleInstance", nil, cond("Ready", "False", "ApplyFailed"), cond("Drifted", "False", "WatchForbidden")), AppliedStateFailed, []string{"WatchForbidden"}},
+		{"may not compare", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "Unknown", "DriftCheckForbidden")), AppliedStateApplied, []string{"DriftCheckForbidden"}},
+		{"identity refused", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "Unknown", "ImpersonationFailed")), AppliedStateApplied, nil},
 		{"nothing differs", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "False", "InSync")), AppliedStateApplied, nil},
 		{"nothing compared", controllerObject("ModulePackage", nil, ready(), cond("Reconciling", "True", "DependencyNotHealthy"), cond("Drifted", "Unknown", "DependencyNotHealthy")), AppliedStateReconciling, nil},
 	}

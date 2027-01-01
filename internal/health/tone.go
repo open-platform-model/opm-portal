@@ -37,7 +37,7 @@ var conditionTones = map[string][2]Tone{
 
 // ConditionTone returns how the condition c reads.
 func ConditionTone(c Condition) Tone {
-	if editsUnwatched(c) {
+	if driftRightMissing(c) {
 		return ToneInformational
 	}
 	t, ok := conditionTones[c.Type]

@@ -123,14 +123,21 @@ func TestPackageThatWaitsExplainsEachCondition(t *testing.T) {
 // TestInstanceShowsAMissingRightAsInformation: a controller that may not watch
 // does not read like one that found nothing, and the instance stays Applied.
 func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
-	for reason, tone := range map[string]string{"WatchForbidden": "tone-informational", "InSync": "tone-normal"} {
-		t.Run(reason, func(t *testing.T) {
+	for _, c := range []struct {
+		status, reason, tone string
+		noted                bool
+	}{
+		{"False", "WatchForbidden", "tone-informational", true},
+		{"Unknown", "DriftCheckForbidden", "tone-informational", true},
+		{"False", "InSync", "tone-normal", false},
+	} {
+		t.Run(c.reason, func(t *testing.T) {
 			objs := f1Conditions(t, "ModuleInstance", "podinfo",
-				[3]string{"Ready", "True", "ReconciliationSucceeded"}, [3]string{"Drifted", "False", reason})
+				[3]string{"Ready", "True", "ReconciliationSucceeded"}, [3]string{"Drifted", c.status, c.reason})
 			main := mainOf(newSite(t, objs, apitest.AllowAll).get(t, "/instances/default/podinfo").body)
 			li := conditionItem(t, main, "Drifted")
-			if !strings.Contains(li, tone) {
-				t.Errorf("want %s:\n%s", tone, li)
+			if !strings.Contains(li, c.tone) {
+				t.Errorf("want %s:\n%s", c.tone, li)
 			}
 			if !strings.Contains(li, `<p class="cond-meaning">`) || !strings.Contains(li, `<p class="cond-next">`) {
 				t.Errorf("no meaning or no next step:\n%s", li)
@@ -139,12 +146,12 @@ func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
 			if !strings.Contains(applied, `<span class="sb-word">Applied</span>`) {
 				t.Errorf("the Applied card does not read Applied:\n%s", applied)
 			}
-			// Scenarios: The controller may not watch the objects; Nothing to note
+			// Scenarios: The controller may not watch the objects; The account may not do the comparison; Nothing to note
 			// Fails when: the card has no line with the reason and its meaning, or has one for InSync.
 			meaning := strings.TrimPrefix(between(li, `<p class="cond-meaning">`, "</p>"), `<p class="cond-meaning">`)
-			line := `<p class="sb-note">Drifted: ` + reason + ". " + meaning + "</p>"
-			if want := reason == "WatchForbidden"; strings.Contains(applied, line) != want || strings.Contains(applied, "Drifted: ") != want {
-				t.Errorf("the Applied card notes %s = %v, want %v:\n%s", reason, !want, want, applied)
+			line := `<p class="sb-note">Drifted: ` + c.reason + ". " + meaning + "</p>"
+			if strings.Contains(applied, line) != c.noted || strings.Contains(applied, "Drifted: ") != c.noted {
+				t.Errorf("want a note of %s on the Applied card = %v:\n%s", c.reason, c.noted, applied)
 			}
 		})
 	}

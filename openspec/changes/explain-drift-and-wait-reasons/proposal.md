@@ -20,6 +20,8 @@ Part of https://github.com/open-platform-model/.github/issues/57
   goes back, and that the message names what changed.
 - `Drifted=False` with `WatchForbidden` has the tone `informational` and is one of the notes of the
   applied state. Every other `Drifted=False` stays `normal`.
+- `Drifted=Unknown` with `DriftCheckForbidden`, the other missing right, has the same tone and is a note
+  too. Its sentence says what to do, because controllers before this issue write it as well.
 - The Applied card takes its sentence only from the conditions that decide the applied state. With one
   reason at two conditions it could show the wrong one.
 - The Applied card shows the notes of the applied state, each with its reason and meaning. The list of
@@ -47,8 +49,10 @@ None.
 
 ### Modified Capabilities
 
-- `health-evaluation`: an explanation can depend on the condition type, and `WatchForbidden` is a note.
-- `read-api`: the tone of `Drifted=False` with `WatchForbidden`.
+- `health-evaluation`: an explanation can depend on the condition type, and `WatchForbidden` and
+  `DriftCheckForbidden` are notes.
+- `read-api`: the tone of `Drifted=False` with `WatchForbidden` and of `Drifted=Unknown` with
+  `DriftCheckForbidden`.
 - `web-ui`: where the sentence of the Applied card comes from, and the notes on that card.
 
 ## Impact

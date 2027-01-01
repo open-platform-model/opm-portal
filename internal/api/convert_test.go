@@ -25,9 +25,9 @@ func TestConditionCarriesToneAndExplanation(t *testing.T) {
 }
 
 // podinfoDrifted reads instance default/podinfo of F1 with a Drifted condition
-// added, False with the given reason, and returns the document and that
+// added, with the given status and reason, and returns the document and that
 // condition.
-func podinfoDrifted(t *testing.T, reason string) (v1.Instance, v1.Condition) {
+func podinfoDrifted(t *testing.T, status, reason string) (v1.Instance, v1.Condition) {
 	t.Helper()
 	objs := loadF1(t)
 	obj := readmodeltest.Find(t, objs, "ModuleInstance", "podinfo")
@@ -36,7 +36,7 @@ func podinfoDrifted(t *testing.T, reason string) (v1.Instance, v1.Condition) {
 		t.Fatal(err)
 	}
 	conds = append(conds, map[string]any{
-		"type": "Drifted", "status": "False", "reason": reason, "message": "as the controller wrote it",
+		"type": "Drifted", "status": status, "reason": reason, "message": "as the controller wrote it",
 		"lastTransitionTime": "2026-10-21T16:05:00Z", "observedGeneration": int64(1),
 	})
 	if err := unstructured.SetNestedSlice(obj.Object, conds, "status", "conditions"); err != nil {
@@ -55,23 +55,27 @@ func podinfoDrifted(t *testing.T, reason string) (v1.Instance, v1.Condition) {
 	return doc, v1.Condition{}
 }
 
-func TestInstanceNotesAMissingRightToWatch(t *testing.T) {
-	// Scenario: A missing right to watch
-	// Fails when: Drifted=False/WatchForbidden is served as normal, without its explanation, or not in the notes.
-	doc, c := podinfoDrifted(t, "WatchForbidden")
-	if c.Tone != "informational" || c.Meaning == "" || c.NextStep == "" {
-		t.Errorf("tone %q, meaning %q, next step %q; want informational and both texts", c.Tone, c.Meaning, c.NextStep)
-	}
-	if n := doc.Reconcile.Notes; len(n) != 1 || n[0].Type != "Drifted" || n[0].Reason != "WatchForbidden" ||
-		n[0].Tone != "informational" || n[0].Meaning != c.Meaning {
-		t.Errorf("notes %+v; want the Drifted condition alone", n)
+func TestInstanceNotesAMissingRight(t *testing.T) {
+	// Scenarios: A missing right to watch; A missing right to compare
+	// Fails when: the condition is served with another tone, without its explanation, or not in the notes.
+	for reason, status := range map[string]string{"WatchForbidden": "False", "DriftCheckForbidden": "Unknown"} {
+		t.Run(reason, func(t *testing.T) {
+			doc, c := podinfoDrifted(t, status, reason)
+			if c.Tone != "informational" || c.Meaning == "" || c.NextStep == "" {
+				t.Errorf("tone %q, meaning %q, next step %q; want informational and both texts", c.Tone, c.Meaning, c.NextStep)
+			}
+			if n := doc.Reconcile.Notes; len(n) != 1 || n[0].Type != "Drifted" || n[0].Reason != reason ||
+				n[0].Tone != "informational" || n[0].Meaning != c.Meaning {
+				t.Errorf("notes %+v; want the Drifted condition alone", n)
+			}
+		})
 	}
 }
 
 func TestInstanceInSyncIsNoNote(t *testing.T) {
 	// Scenario: Nothing differs
 	// Fails when: Drifted=False/InSync is served with another tone than normal, or as a note.
-	doc, c := podinfoDrifted(t, "InSync")
+	doc, c := podinfoDrifted(t, "False", "InSync")
 	if c.Tone != "normal" {
 		t.Errorf("tone %q, want normal", c.Tone)
 	}

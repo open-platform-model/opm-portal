@@ -146,8 +146,8 @@ var reasonExplanations = map[string]Explanation{
 		NextStep: "If it keeps happening, check the module for an expensive or unbounded definition, or raise the controller's render timeout.",
 	},
 	"DriftCheckForbidden": {
-		Meaning:  "The API server refused the dry run that detects drift for the identity that applies this instance, so whether an object drifted is not known.",
-		NextStep: "Grant the applying ServiceAccount the permissions the message names.",
+		Meaning:  "Whether an object was changed by hand is not known: the API server refused the check. Most often the account that applies the objects may not read, create or patch one of them. Give it that right; the message of this condition names it.",
+		NextStep: "Give the account that the message names the right that it names. When it names none, an admission control such as a quota or a webhook refused the check: correct what it asks for. This report goes away at a later check.",
 	},
 	"PlatformNotReady": {
 		Meaning:  "The Platform is not ready, so nothing can be rendered against it yet.",

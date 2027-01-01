@@ -223,6 +223,8 @@ func TestExplain_TextHoldsInEveryCase(t *testing.T) {
 			[]string{"not compared", "Forbidden", "Invalid"}, []string{"stopped putting that object back"}},
 		{"an edit since the last check is not seen yet", "Drifted", "WatchForbidden",
 			[]string{"at the last check", "not seen yet"}, []string{"differs now"}},
+		{"the card shows only the meaning, so it says what to do", "Drifted", "DriftCheckForbidden",
+			[]string{"Give it that right", "admission"}, nil},
 		{"the package waited for can be missing", "Reconciling", "DependencyNotHealthy",
 			[]string{"not found", "spec.dependsOn"}, []string{"What is already installed"}},
 	} {

@@ -29,6 +29,8 @@ func TestConditionTone(t *testing.T) {
 		{"Drifted", metav1.ConditionFalse, "WatchForbidden", ToneInformational},
 		{"Drifted", metav1.ConditionTrue, "DriftUndoGivenUp", ToneInformational},
 		{"Drifted", metav1.ConditionUnknown, "DependencyNotHealthy", ToneUnknown},
+		{"Drifted", metav1.ConditionUnknown, "DriftCheckForbidden", ToneInformational},
+		{"Ready", metav1.ConditionUnknown, "DriftCheckForbidden", ToneUnknown},
 		// The reason counts at Drifted only.
 		{"Ready", metav1.ConditionFalse, "WatchForbidden", ToneAbnormal},
 		{"Active", metav1.ConditionFalse, "", ToneInformational},

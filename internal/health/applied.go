@@ -43,6 +43,7 @@ const (
 	reasonSuspended         = "Suspended"
 	reasonDependentsRemain  = "DependentsRemain"
 	reasonWatchForbidden    = "WatchForbidden"
+	reasonCheckForbidden    = "DriftCheckForbidden"
 
 	controllerGroup = "opmodel.dev"
 )
@@ -164,16 +165,19 @@ func appliedNotes(conds map[string]Condition) []Note {
 	if c, ok := conds[conditionContractsFulfilled]; ok && c.Status == metav1.ConditionFalse {
 		notes = append(notes, c)
 	}
-	if c, ok := conds[conditionDrifted]; ok && (c.Status == metav1.ConditionTrue || editsUnwatched(c)) {
+	if c, ok := conds[conditionDrifted]; ok && (c.Status == metav1.ConditionTrue || driftRightMissing(c)) {
 		notes = append(notes, c)
 	}
 	return notes
 }
 
-// editsUnwatched reports a Drifted=False that says more than "nothing differs":
-// the controller may not watch the objects, so it finds a change late.
-func editsUnwatched(c Condition) bool {
-	return c.Type == conditionDrifted && c.Status == metav1.ConditionFalse && c.Reason == reasonWatchForbidden
+// driftRightMissing reports a Drifted that is not True because a right is
+// missing: the controller may not watch the objects, so it finds a change late,
+// or the account may not do the comparison, so it finds none.
+func driftRightMissing(c Condition) bool {
+	return c.Type == conditionDrifted &&
+		(c.Status == metav1.ConditionFalse && c.Reason == reasonWatchForbidden ||
+			c.Status == metav1.ConditionUnknown && c.Reason == reasonCheckForbidden)
 }
 
 // conditions decodes status.conditions by type. A malformed entry is

@@ -28,6 +28,11 @@ colour. Source: portal:D3:R1/R7/R8.
 - **THEN** the Applied card reads Applied and shows a line that names `Drifted` and `WatchForbidden` with
   its meaning
 
+#### Scenario: The account may not do the comparison
+- **WHEN** a browser opens the page of an applied instance with `Drifted=Unknown/DriftCheckForbidden`
+- **THEN** the Applied card reads Applied and shows a line that names `Drifted` and `DriftCheckForbidden`
+  with its meaning
+
 #### Scenario: Nothing to note
 - **WHEN** a browser opens the page of an applied instance with `Drifted=False/InSync`
 - **THEN** the Applied card shows no line about `Drifted`
