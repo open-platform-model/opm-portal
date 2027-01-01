@@ -260,9 +260,9 @@ because the page no longer names these views.
   `small` for whose it is, a `.standing[data-axis]` for each state, and `a.button` "Open".
 - `section#groups` with `a.tally[data-group]` for each group, whose number stands in `b`, and a link "All <n>" to Installed.
 - `section#platform` with the facts as `dl.facts`, each `dd[data-fact]`: `state`, `type`, `controller`, `kubernetes`, `catalogs`, `providers`.
-  Below it `details#platform-conditions` with the table of the tab Conditions, and `details#platform-events` with the table of the tab Events and the field
-  `eresource`. The parameter `open=conditions` opens the first one.
-- `section#lately` with `li[data-key]`, each an `a.event` with the circle, the name, and a `small` with the word and the time.
+  Below it `details#platform-conditions` with the table of the tab Conditions, which the parameter `open=conditions` opens.
+- `section#lately` with `li[data-key]`, each an `a.event` with the circle, the name, and a `small` with the word and the time. Below it `details#platform-events` with the table of the tab Events
+  and the field `eresource`, open when the address has that parameter.
 - The side: `#nav-home` and `#bar-home`; `#nav-pages` holds `#nav-home .count` and follows the lists. What is locked has `.locked` with a lock, as on Installed.
 
 ## Research & Decisions

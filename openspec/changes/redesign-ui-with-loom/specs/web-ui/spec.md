@@ -984,7 +984,7 @@ the numbers SHALL stand for what the reader may read, and the page SHALL say so;
 
 ### Requirement: Home tells the state of the Platform
 Home SHALL show of the Platform its Controller state, its type, the versions of the controller and of Kubernetes, how many catalogs are in use, and how many claims are accepted, refused, waiting or blocked.
-The last two SHALL link to `/catalogs` and `/providers`. Its conditions and its events SHALL stand below, folded. What the reader may not read
+The last two SHALL link to `/catalogs` and `/providers`. Its conditions SHALL stand below, folded. What the reader may not read
 SHALL be locked, never zero.
 
 #### Scenario: The F1 capture
@@ -1023,7 +1023,7 @@ SHALL not be listed. Health SHALL not be told there, because nobody records when
 - **THEN** the page says that the controller recorded nothing so far
 
 ### Requirement: The events of the Platform stand on Home
-Home SHALL hold, folded, the events of the Platform and of each claim that may be read, newest first, in the form of the tab Events of
+Below "Lately" Home SHALL hold, folded, the events of the Platform and of each claim that may be read, newest first, in the form of the tab Events of
 an app, with the field Resource. The field SHALL be the parameter `eresource`, and an address that has it SHALL open the events. A feed
 that could not be read SHALL be named.
 
