@@ -58,8 +58,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 	})
 	n := findNode(g, id)
 	if n == nil {
-		held, old := v.hasObject(id)
-		d.OldRevision, d.LeftOut = old, held && !old && leavesOut(g)
+		d.withoutBox(v, g, id)
 		return d
 	}
 	d.name(n)
@@ -93,6 +92,12 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// withoutBox says why the object has no box. Without a word it is gone.
+func (d *detailsView) withoutBox(v *ownerView, g *v1.Graph, id string) {
+	held, old := v.hasObject(id)
+	d.OldRevision, d.LeftOut = old, held && !old && leavesOut(g)
 }
 
 // componentOf is the component that an object or a Pod belongs to.
