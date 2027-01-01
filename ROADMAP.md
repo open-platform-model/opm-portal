@@ -65,7 +65,7 @@ cluster state; F1 holds an accepted, active registration on a released controlle
 | 65 | Long requirements split (`split-long-requirements`): 85 requirements in 13 specs rewritten as shorter requirements; `task openspec:check` and the `Lint` job validate under `--strict` again |
 | 74 | Domain glossary (`add-glossary`): `GLOSSARY.md` gives each portal concept one word and a short definition, routed from `AGENTS.md` and `CONTEXT.md` |
 | 93 | Reason row for `CoreMajorMismatch` (`portal-major-reason`): the Platform page and the read API explain the controller's refusal of a platform built on another `opmodel.dev/core` major, with a next step; the web-ui list of Platform `Ready` reasons gains `CoreMajorMismatch` |
-| 97 | Reasons of undoing and waiting (`explain-drift-and-wait-reasons`): `JobFailed`, `DriftUndoGivenUp`, `InSync`, `WatchForbidden`, `DependencyNotHealthy` and nine older reasons get a meaning; the Applied card shows the notes of the applied state, among them a missing right to watch. To follow: a capture of these conditions, once a released controller writes them |
+| 98 | Reasons of undoing and waiting (`explain-drift-and-wait-reasons`): `JobFailed`, `DriftUndoGivenUp`, `InSync`, `WatchForbidden`, `DependencyNotHealthy`, `NotTakenOver` and nine older reasons get a meaning; the Applied card shows the notes of the applied state, among them a missing right to watch. To follow: a capture of these conditions, once a released controller writes them |
 
 
 ### Next in V1

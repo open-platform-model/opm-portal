@@ -15,8 +15,10 @@ import (
 
 // controllerConditionReasons is a copy of the reasons opm-controller writes into
 // conditions, from internal/status (constants ending in Reason) at
-// opm-controller d8f68dba. The controller keeps them in an internal package, so
-// they cannot be imported. Update this list with the table.
+// opm-controller d8f68dba, and NotTakenOver, which the controller gets after that
+// commit: until then TestControllerReasonsMatchSource names it. The controller
+// keeps them in an internal package, so they cannot be imported. Update this
+// list with the table.
 var controllerConditionReasons = []string{
 	"Suspended", "ResolutionFailed", "RenderFailed", "SkewRefused", "DuplicateIdentities",
 	"ApplyFailed", "PruneFailed", "ImpersonationFailed", "DeletionSAMissing",
@@ -34,6 +36,7 @@ var controllerConditionReasons = []string{
 	"DriftUndoGivenUp", "InSync", "WatchForbidden", "DependencyNotHealthy",
 	"DiskRefused", "WaitingForRender", "ProviderUpgradeRefused", "ProviderUpgradePending",
 	"IdentityChangeUnsettled", "ApplyRefused", "DuplicateOwner", "DeletionInProgress", "DeletionBlocked",
+	"NotTakenOver",
 }
 
 // controllerConditionTypes are the condition types the controller writes, and
@@ -131,6 +134,7 @@ func TestExplain_UndoingAndWaiting(t *testing.T) {
 		{"Drifted", "DriftUndoGivenUp"},
 		{"Drifted", "InSync"},
 		{"Drifted", "WatchForbidden"},
+		{"Ready", "NotTakenOver"},
 	} {
 		t.Run(c.reason, func(t *testing.T) {
 			e, ok := Explain(c.typ, c.reason)

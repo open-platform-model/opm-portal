@@ -114,6 +114,10 @@ var reasonExplanations = map[string]Explanation{
 		Meaning:  "The controller could not act as the ServiceAccount the spec names.",
 		NextStep: "Check that the ServiceAccount exists and that the controller may impersonate it.",
 	},
+	"NotTakenOver": {
+		Meaning:  "This instance was given from the CLI to the controller, and the controller has not taken it over: the cluster refuses the change of its objects, for example because the ServiceAccount lacks a right.",
+		NextStep: "Give the ServiceAccount the right that the message names, or remove what else refuses the change. The controller tries again by itself. To give the instance back to the CLI instead, set spec.owner to cli.",
+	},
 	"DeletionSAMissing": {
 		Meaning:  "Deletion is blocked: the ServiceAccount needed to prune the objects is gone.",
 		NextStep: "Restore the ServiceAccount, set spec.prune to false and delete again, or annotate the object with opm.dev/force-delete-orphan=true to leave the objects behind.",

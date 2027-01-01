@@ -12,6 +12,8 @@ Part of https://github.com/open-platform-model/.github/issues/57
 
 - `JobFailed`, `DriftUndoGivenUp`, `InSync`, `WatchForbidden` and `DependencyNotHealthy` get a meaning
   and a next step.
+- `NotTakenOver` gets them too: an instance was given from the CLI to the controller, and the cluster
+  refuses the change of its objects. The controller gets this reason with the same issue.
 - `DependencyNotHealthy` has two meanings. At `Reconciling` and `Ready` it says that the package waits.
   At `Drifted` it says that nothing is compared until the new version is applied.
 - The next step of `DriftDetected` says that `spec.rollout.driftCorrection` decides whether a change

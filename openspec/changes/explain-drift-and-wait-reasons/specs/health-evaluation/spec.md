@@ -29,8 +29,8 @@ raw, with no explanation and no error. Explanations SHALL NOT cite enhancement d
 
 #### Scenario: Reasons of undoing and waiting
 
-- **WHEN** the explanation for `JobFailed` at `Healthy`, or for `DriftUndoGivenUp`, `InSync` or
-  `WatchForbidden` at `Drifted`, is requested
+- **WHEN** the explanation for `JobFailed` at `Healthy`, for `NotTakenOver` at `Ready`, or for
+  `DriftUndoGivenUp`, `InSync` or `WatchForbidden` at `Drifted`, is requested
 - **THEN** a meaning and a next step are returned
 
 #### Scenario: A package waits for a healthy dependency
