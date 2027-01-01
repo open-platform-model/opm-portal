@@ -191,10 +191,16 @@ type InstanceSummary struct {
 	// Owner is controller or cli; a cli instance's reconcile state is
 	// ManagedExternally. A spec.owner value the portal does not know is
 	// served as written.
-	Owner          string    `json:"owner"`
-	Reconcile      Reconcile `json:"reconcile"`
-	Health         Health    `json:"health"`
-	InventoryCount int64     `json:"inventoryCount"`
+	Owner string `json:"owner"`
+	// Prune is spec.prune as written; absent when the instance does not set
+	// it, never a default.
+	Prune *bool `json:"prune,omitempty"`
+	// EffectivePrune is the prune decision the controller reports; absent
+	// when it reports none, and for an instance the CLI owns.
+	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
+	Reconcile      Reconcile       `json:"reconcile"`
+	Health         Health          `json:"health"`
+	InventoryCount int64           `json:"inventoryCount"`
 	// InventoryRevision is the controller's status.inventory.revision: the
 	// count of successful applies that wrote an inventory, starting at 1.
 	// Absent when the controller recorded none.
@@ -262,6 +268,25 @@ type SourceArtifact struct {
 	Digest   string `json:"digest,omitempty"`
 }
 
+// The values of EffectivePrune.From the portal knows. Any other is served as
+// the controller wrote it.
+const (
+	PruneFromSpec      = "Spec"
+	PruneFromNamespace = "Namespace"
+	PruneFromDefault   = "Default"
+)
+
+// EffectivePrune is status.prune of a ModulePackage or a ModuleInstance: the
+// value that counts, and what decided it.
+type EffectivePrune struct {
+	Value bool   `json:"value"`
+	From  string `json:"from"`
+	// Message is the controller's sentence about a value of the namespace's
+	// annotation that is not allowed. Absent when it wrote none, and
+	// in-cluster.
+	Message string `json:"message,omitempty"`
+}
+
 // PackageSummary is one ModulePackage in a list.
 type PackageSummary struct {
 	Ref    ObjectRef `json:"ref"`
@@ -279,11 +304,14 @@ type PackageSummary struct {
 	Path      string      `json:"path,omitempty"`
 	// Prune is spec.prune as written; absent when the package does not set
 	// it, never a default.
-	Prune          *bool      `json:"prune,omitempty"`
-	Reconcile      Reconcile  `json:"reconcile"`
-	Health         Health     `json:"health"`
-	InventoryCount int64      `json:"inventoryCount"`
-	LastAppliedAt  *time.Time `json:"lastAppliedAt,omitempty"`
+	Prune *bool `json:"prune,omitempty"`
+	// EffectivePrune is the prune decision the controller reports; absent
+	// when it reports none.
+	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
+	Reconcile      Reconcile       `json:"reconcile"`
+	Health         Health          `json:"health"`
+	InventoryCount int64           `json:"inventoryCount"`
+	LastAppliedAt  *time.Time      `json:"lastAppliedAt,omitempty"`
 	// ProviderOf are the TransformerRegistrations the package's inventory
 	// holds; absent when it holds none.
 	ProviderOf []ProviderClaim `json:"providerOf,omitempty"`

@@ -22,11 +22,14 @@ func TestPackageCardsOnF1(t *testing.T) {
 	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/packages/pkg/podinfo").body)
 	head := between(main, `id="owner-head"`, "</section>")
 	for _, want := range []string{`<p class="subtitle mono">from OCIRepository pkg/<wbr>podinfo-release</p>`,
-		`<dt>Interval</dt><dd>every 1 min</dd>`, `<dt>Prune</dt><dd>on</dd>`, `<dt>Revision</dt><dd><span class="muted">not recorded</span></dd>`,
+		`<dt>Interval</dt><dd>every 1 min</dd>`, `<dt>Revision</dt><dd><span class="muted">not recorded</span></dd>`,
 		`<dt>Source</dt><dd class="mono">OCIRepository pkg/podinfo-release</dd>`, `aria-describedby="tip-owner">Owner</button>`, `aria-describedby="tip-applier">Applier</button>`} {
 		if !strings.Contains(head, want) {
 			t.Errorf("identity lacks %s", want)
 		}
+	}
+	if got := pruneLine(t, head); got != "on" {
+		t.Errorf("the prune line reads %q, want on: the controller of F1 reports no decision", got)
 	}
 	if strings.Contains(head, "<dt>Module</dt>") {
 		t.Error("the identity keeps a Module row")

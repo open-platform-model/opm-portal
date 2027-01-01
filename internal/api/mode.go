@@ -26,10 +26,10 @@ func (m Mode) valid() bool { return m == ModeLocal || m == ModeInCluster }
 
 // omitControllerText returns doc without the text the controller wrote: the
 // message of every condition (a registration's included), reconcile state,
-// history entry and registration, the note of every event the controller
+// history entry, prune decision and registration, the note of every event the controller
 // reported (folding the events that leaves alike), the health message of an
-// OPM object (kstatus copies its Ready message into it), and the condition
-// and history messages in the raw status of an OPM object. Reasons, states,
+// OPM object (kstatus copies its Ready message into it), and the condition,
+// history and prune messages in the raw status of an OPM object. Reasons, states,
 // tone, meaning, next step, history outcomes and provider standings stay.
 // The controller's kernel does not redact secret values it copies into that
 // text, and the portal cannot tell a secret from other text, so in-cluster
@@ -49,18 +49,22 @@ func omitControllerText(doc any) (any, error) {
 	case v1.InstanceList:
 		for i := range d.Items {
 			omitReconcile(&d.Items[i].Reconcile)
+			omitPrune(d.Items[i].EffectivePrune)
 		}
 		return d, nil
 	case v1.Instance:
 		omitDetail(&d.Reconcile, d.Conditions, d.History, d.Components)
+		omitPrune(d.EffectivePrune)
 		return d, nil
 	case v1.PackageList:
 		for i := range d.Items {
 			omitReconcile(&d.Items[i].Reconcile)
+			omitPrune(d.Items[i].EffectivePrune)
 		}
 		return d, nil
 	case v1.Package:
 		omitDetail(&d.Reconcile, d.Conditions, d.History, d.Components)
+		omitPrune(d.EffectivePrune)
 		return d, nil
 	case v1.Platform:
 		omitPlatform(&d)
@@ -190,6 +194,14 @@ func omitReconcile(r *v1.Reconcile) {
 	omitConditions(r.Notes)
 }
 
+// omitPrune drops the message about a wrong value of the prune annotation. The
+// decision itself stays.
+func omitPrune(e *v1.EffectivePrune) {
+	if e != nil {
+		e.Message = ""
+	}
+}
+
 func omitHistory(hs []v1.HistoryEntry) {
 	for i := range hs {
 		hs[i].Message = ""
@@ -231,8 +243,8 @@ func omitGraphNode(n *v1.GraphNode) {
 }
 
 // withoutStatusMessages returns obj with the message of every entry of
-// status.conditions and status.history removed, copying what it changes so
-// the object it was given is left as it was.
+// status.conditions and status.history and of status.prune removed, copying
+// what it changes so the object it was given is left as it was.
 func withoutStatusMessages(obj map[string]any) map[string]any {
 	status, ok := obj["status"].(map[string]any)
 	if !ok {
@@ -254,6 +266,11 @@ func withoutStatusMessages(obj map[string]any) map[string]any {
 			out[i] = e
 		}
 		status[field] = out
+	}
+	if prune, ok := status["prune"].(map[string]any); ok {
+		prune = maps.Clone(prune)
+		delete(prune, "message")
+		status["prune"] = prune
 	}
 	obj = maps.Clone(obj)
 	obj["status"] = status
