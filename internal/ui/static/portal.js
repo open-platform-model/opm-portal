@@ -569,7 +569,7 @@
     body.classList.toggle("is-live", ok);
     body.classList.toggle("is-offline", !ok);
     var el = document.querySelector("#live .live-text");
-    if (el) {
+    if (el && el.textContent !== text) { // written anew, it would be read aloud again
       el.textContent = text;
     }
     sayLive();

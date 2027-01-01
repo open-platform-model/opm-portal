@@ -278,7 +278,8 @@ Found on the fixture cluster with its node paused. Three things kept a page from
   page then reads itself again: when that fails too, the red line shows, and each heartbeat tries again. When it can be read, the next heartbeat asks for that one topic again.
 
 The red line comes when the held decisions run out and the page could not be read again. That is most often within a minute after the
-cluster went away, and on Home at most about 70 seconds, because it follows the most topics and they are checked one after the other.
+cluster went away, and on Home up to about 70 seconds with two claims and 5 more for each further one: Home follows the events of each
+claim, and the topics are checked one after the other.
 
 ### Names in the markup of section 5
 
