@@ -1256,8 +1256,10 @@ func TestPodsThatMayNotBeReadAreNamed(t *testing.T) {
 		}
 	}
 	o := overviewAt(t, s, shopPage+"?expand="+url.QueryEscape(cart))
-	if got := strings.Count(wordsOf(o.main), podsNotRead); got < 2 {
-		t.Errorf("the tree says %q %d times, want it at least beside a folded component and a Deployment", podsNotRead, got)
+	for _, id := range []string{acc, deploy} {
+		if got := wordsOf(o.line(t, id).li); !strings.Contains(got, podsNotRead) {
+			t.Errorf("the line of %s says %q, want it to hold %q", id, got, podsNotRead)
+		}
 	}
 	// Who may read Pods is told nothing of the kind.
 	if g := levelAt(t, newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll), graphTab(shopPage)); strings.Contains(attr(g.box(t, acc).a, "aria-label"), podsNotRead) {
@@ -1284,9 +1286,47 @@ func TestTheDetailsOfABoxThatIsLeftOut(t *testing.T) {
 	if got := said("node", pod); strings.Contains(got, out) || strings.Contains(got, gone) {
 		t.Errorf("folded, the details of %s say %q, want the Pod", pod, got)
 	}
-	if got := said("node", "obj:_/Pod/commerce/nobody"); !strings.Contains(got, gone) {
-		t.Errorf("the details of an object that is not there say %q", got)
+	for _, open := range []string{"", "all"} {
+		if got := said("expand", open, "node", "obj:_/Pod/commerce/nobody"); !strings.Contains(got, gone) || strings.Contains(got, out) {
+			t.Errorf("with expand=%q the details of an object that is not there say %q", open, got)
+		}
 	}
+}
+
+// without makes the graph answer without the box of the object.
+func without(doc map[string]any, id string) {
+	nodes, ok := doc["nodes"].([]any)
+	if !ok {
+		return
+	}
+	doc["nodes"] = slices.DeleteFunc(nodes, func(n any) bool { return n.(map[string]any)["id"] == id })
+	edges, _ := doc["edges"].([]any)
+	doc["edges"] = slices.DeleteFunc(edges, func(e any) bool {
+		return e.(map[string]any)["from"] == id || e.(map[string]any)["to"] == id
+	})
+}
+
+// TestTheDetailsOfAnOldRevision: a ReplicaSet at zero is there and has no box.
+func TestTheDetailsOfAnOldRevision(t *testing.T) {
+	api := rewriting(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), func(_ string, doc map[string]any) {
+		without(doc, nodeReplicaSet)
+		eachMap(doc, func(m map[string]any) {
+			if ref, ok := m["ref"].(map[string]any); ok && ref["kind"] == "ReplicaSet" {
+				m["replicas"] = 0
+			}
+		})
+	})
+	_, side := detailsAt(t, mount(t, api), podinfoPage, nodeReplicaSet, "")
+	if got := wordsOf(side); !strings.Contains(got, "It is an old revision") || strings.Contains(got, "not there any more") {
+		t.Errorf("the details of a ReplicaSet at zero say %q", got)
+	}
+}
+
+// TestAFoldedClaimIsShown: the way to a refused claim does not hang on its box,
+// because the component that holds it can be folded.
+func TestAFoldedClaimIsShown(t *testing.T) {
+	api := rewriting(t, apitest.New(t, apitest.F1PackageHolder(t), apitest.AllowAll), func(_ string, doc map[string]any) { without(doc, refusedReg) })
+	checkShows(t, overviewAt(t, mount(t, api), refusedPage).troubleBy(t, "claim"), "Show the claim", refusedReg)
 }
 
 // TestWhatIsLeftOutIsReadAloud: a dashed line says to a screen reader, as its

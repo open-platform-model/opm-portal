@@ -528,10 +528,7 @@ func (d *levelDrawing) sums(n *v1.GraphNode) (boxes []graphBox, wires []wire) {
 // n. What could not be read is never part of something that is well.
 func sumStanding(n *v1.GraphNode, pods bool, state string) standing {
 	s := objectStanding(state)
-	switch {
-	case pods && n.Fold.PodsUnread && s.Circle == circleDone:
-		return objectStanding("")
-	case !pods && n.Health != nil && n.Health.Counts != nil:
+	if !pods && n.Health != nil && n.Health.Counts != nil {
 		return s.of(*n.Health.Counts)
 	}
 	return s

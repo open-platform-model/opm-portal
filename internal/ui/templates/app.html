@@ -73,6 +73,7 @@
 <aside class="panel" id="details" data-node="{{.ID}}" data-focus-key="details" tabindex="-1" aria-label="Details" data-follow="{{.Follow}}">
   <div class="panel-head">{{template "named-icon" .Icon}}<div class="grow">{{with .KindWord}}<p class="note">{{.}}</p>{{end}}<h2>{{if .Title}}{{template "breakable" .Title}}{{else}}Details{{end}}</h2></div><a class="button bare only" id="details-close" href="{{.Close}}" aria-label="Close the details" title="Close, or press Esc" data-then="{{.After}}">{{template "icon/x" 18}}</a></div>
   {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .OldRevision}}<div class="empty"><b>It is an old revision</b>The Deployment keeps it at zero Pods for a rollback, so it has no box.</div>
   {{else if .LeftOut}}<div class="empty"><b>It is not among the boxes</b>The app has more of them than the portal shows at once. Fold some components to see it.</div>
   {{else if .Missing}}<div class="empty"><b>It is not there any more</b>The app has no such object now.</div>
   {{else if .Locked}}<div class="notice" data-locked="object">{{template "icon/lock" 18}}<p>{{.LockedText}}</p></div>

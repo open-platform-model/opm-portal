@@ -45,7 +45,7 @@ func troubles(v *ownerView, g *v1.Graph, ln appLinks) []trouble {
 	}
 	for _, c := range v.ProviderOf {
 		if c.Access == v1.AccessOK && c.Verdict == verdictRefused {
-			out = append(out, claimTrouble(v, g, c, ln))
+			out = append(out, claimTrouble(v, c, ln))
 		}
 	}
 	for i := range out {
@@ -215,7 +215,7 @@ func siblingNote(c *cause) []string {
 
 // claimTrouble tells why the controller refused a claim. The words are in the
 // registration, which the Platform has.
-func claimTrouble(v *ownerView, g *v1.Graph, c v1.ProviderClaim, ln appLinks) trouble {
+func claimTrouble(v *ownerView, c v1.ProviderClaim, ln appLinks) trouble {
 	t := trouble{By: "claim", Title: claimRefused, Reason: c.Reason}
 	if reg := v.plat.registration(c.Registration); reg != nil {
 		t.Reason, t.Message = firstOf(reg.Reason, c.Reason), reg.Message
@@ -228,11 +228,9 @@ func claimTrouble(v *ownerView, g *v1.Graph, c v1.ProviderClaim, ln appLinks) tr
 	if v.Health.State == healthHealthy {
 		t.Notes = append(t.Notes, "The app itself runs.")
 	}
-	for i := range g.Nodes {
-		if n := &g.Nodes[i]; n.Ref != nil && n.Ref.Kind == kindRegistration && n.Ref.Name == c.Registration {
-			t.Show = link{Text: "Show the claim", Href: ln.node(n.ID)}
-		}
-	}
+	// By its name and not by its box: the component that holds it can be folded.
+	claim := v1.ObjectRef{Group: "opmodel.dev", Kind: kindRegistration, Name: c.Registration}
+	t.Show = link{Text: "Show the claim", Href: ln.node(objectNodeID(claim))}
 	return t
 }
 
