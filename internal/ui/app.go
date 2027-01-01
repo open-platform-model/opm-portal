@@ -8,14 +8,16 @@ import (
 	"time"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
+	"github.com/open-platform-model/opm-portal/internal/catalogs"
 )
 
 // The page of an instance or a package. The Overview has what the controller
 // says and what runs, what is wrong in a sentence, the tree of what it is made
 // of, the facts about it and its recorded runs; the tab Graph has the graph. On
-// both the details of one object open at the right.
+// both the details of one object open at the right. The other tabs are in
+// ownertabs.go and claims.go.
 
-// appView is the Overview or the Graph of one app.
+// appView is the page of one app with the tab that is open.
 type appView struct {
 	*ownerView
 	// Standings are Controller, Health and the claims the app holds.
@@ -28,6 +30,11 @@ type appView struct {
 	About   []appFact
 	Runs    []run
 	Details *detailsView
+	// Of each other tab only the one that is open is set.
+	Lines  *eventList
+	Logs   *logsTab
+	Tables []conditionTable
+	Claims *claimsView
 }
 
 // KindLine says what the app is and where, such as "Instance in default".
@@ -36,12 +43,27 @@ func (v *appView) KindLine() string { return v.Kind.Title + " in " + v.Namespace
 // Follow are the topics of the parts that show objects and their events.
 func (v *appView) Follow() string { return v.countFollow() }
 
-// HeadFollow are the topics of the head, which shows the claims too.
+// HeadFollow are the topics of the parts that show something of the Platform
+// too: the claims, and the documentation of what the app uses.
 func (v *appView) HeadFollow() string {
-	if len(v.ProviderOf) > 0 {
+	if len(v.ProviderOf) > 0 || v.plat.Read {
 		return v.Topic + " " + platformTopic
 	}
 	return v.Topic
+}
+
+// topics are the stream topics of the page.
+func (v *appView) topics() []string {
+	out := append([]string{}, strings.Fields(v.Follow())...)
+	for _, t := range strings.Fields(v.HeadFollow()) {
+		out = appendUnique(out, t)
+	}
+	if v.Claims != nil && v.Claims.Users != nil {
+		for _, t := range strings.Fields(v.Claims.Users.Follow) {
+			out = appendUnique(out, t)
+		}
+	}
+	return out
 }
 
 // NothingYet says that the app has applied nothing so far.
@@ -50,28 +72,46 @@ func (v *appView) NothingYet() bool {
 	return empty
 }
 
-// appPage makes the Overview or the Graph of the app that v holds.
+// appPage makes the tab of the app that v holds.
 func (h *Handler) appPage(r *http.Request, v *ownerView) *appView {
 	a := &appView{ownerView: v}
 	if v.Problem != nil {
 		return a
 	}
 	q := r.URL.Query()
-	var g v1.Graph
-	v.GraphProblem = h.fetchLevels(r, v.Base+"/graph", &g)
-	if v.GraphProblem == nil {
-		setCount(v.Tabs, tabResources, resourceCount(v, &g))
-	}
-	v.Events = h.events(r, v.Base+"/events", url.Values{"scope": {"all"}}, "")
+	v.Events = h.events(r, v.Base+"/events", url.Values{"scope": {"all"}})
 	v.countEvents()
-	if len(v.ProviderOf) > 0 {
+	if len(v.ProviderOf) > 0 || v.Tab == tabOverview {
 		v.plat = h.readPlatform(r)
 	}
-
 	a.Standings = append(a.Standings, controllerStanding(v.Reconcile), healthStanding(v.Health))
 	for _, c := range v.ProviderOf {
 		a.Standings = append(a.Standings, claimNamed(c))
 	}
+	switch v.Tab {
+	case tabEvents:
+		a.Lines = eventLinesOf(v, q)
+	case tabLogs:
+		a.Logs = logsOf(v, q)
+	case tabConditions:
+		a.Tables = conditionsOf(v)
+	case tabProvider:
+		a.Claims = h.claimsOf(r, v, q)
+	default:
+		h.objects(r, a, q)
+	}
+	return a
+}
+
+// objects makes the Overview or the Graph: the tabs that show the objects.
+func (h *Handler) objects(r *http.Request, a *appView, q url.Values) {
+	v := a.ownerView
+	reason := ""
+	if v.Tab == tabOverview {
+		reason = strings.TrimSpace(q.Get("reason"))
+	}
+	var g v1.Graph
+	v.GraphProblem = h.fetchLevels(r, v.Base+"/graph", &g)
 	a.Keep = keepOf(q, &g)
 	q = settled(q, &g)
 	for i := range v.Tabs {
@@ -79,19 +119,24 @@ func (h *Handler) appPage(r *http.Request, v *ownerView) *appView {
 		v.Tabs[i].Href = tabHref(v.Base, q, v.Tabs[i].Name)
 	}
 	ln := appLinks{base: v.Base, tab: v.Tab, query: q, g: &g}
-	open := q.Get("node")
 	if v.Tab == tabGraph {
 		a.Graph = graphOf(v, &g, ln, q, a.Keep)
 	} else {
 		a.Troubles = troubles(v, &g, ln)
-		a.Tree = treeOf(&g, ln)
+		if reason == "" {
+			a.Tree = treeOf(&g, ln)
+		} else {
+			a.Tree = h.treeWith(r, v, reason, ln)
+		}
+		if g.Folding != nil && g.Folding.Folds || reason != "" {
+			a.Tree.Form = reasonForm(v, r.URL.Query(), reason)
+		}
 		a.About = aboutOf(v, g.Root, ln)
 		a.Runs = pastRuns(v.History)
 	}
-	if open != "" {
+	if open := q.Get("node"); open != "" {
 		a.Details = h.details(r, v, &g, open, ln)
 	}
-	return a
 }
 
 // claimNames are the words of a claim beside its name.
@@ -132,7 +177,7 @@ const (
 // with is the page with the parameters that change puts right.
 func (l appLinks) with(change func(url.Values)) string {
 	q := url.Values{}
-	for _, k := range []string{"node", "view", "focus", "expand", "close", "showScaledDown"} {
+	for _, k := range []string{"reason", "node", "view", "focus", "expand", "close", "showScaledDown"} {
 		if vs := l.query[k]; len(vs) > 0 {
 			q[k] = append([]string(nil), vs...)
 		}
@@ -141,6 +186,9 @@ func (l appLinks) with(change func(url.Values)) string {
 		q.Set("tab", tabGraph)
 	}
 	change(q)
+	if q.Get("tab") == tabGraph {
+		q.Del("reason") // a filter of the tree
+	}
 	if len(q) == 0 {
 		return l.base
 	}
@@ -251,8 +299,16 @@ type appFact struct {
 	Time  *time.Time
 	Links []link
 	// Key is the focus key of a single link.
-	Key  string
-	List []string
+	Key string
+	// Uses are the contracts that the app uses.
+	Uses []usedContract
+}
+
+// usedContract is a contract that the app uses, with the apps that bring it
+// where a provider does.
+type usedContract struct {
+	contract
+	By []link
 }
 
 // textFact is a fact with its text, or with what stands for none.
@@ -266,7 +322,6 @@ func textFact(label, text, none string, mono bool) appFact {
 // aboutOf lists what the cluster records about the app. root is the node of
 // the app itself, whose details open at its name.
 func aboutOf(v *ownerView, root string, ln appLinks) []appFact {
-	id := identityOf(v)
 	name := appFact{Label: "Name", Text: v.Name, Mono: true}
 	if root != "" {
 		name = appFact{Label: "Name", Links: []link{{Text: v.Name, Href: ln.node(root)}}, Key: nodeKey(root)}
@@ -288,16 +343,16 @@ func aboutOf(v *ownerView, root string, ln appLinks) []appFact {
 			rev = firstOf(p.SourceArtifact.Revision, p.SourceArtifact.Digest)
 		}
 		out = append(out,
-			textFact("Source", strings.TrimPrefix(id.Subtitle, "from "), notRecorded, true),
+			textFact("Source", sourceText(p), notRecorded, true),
 			textFact("Path", p.Path, notRecorded, true),
-			textFact("Interval", id.Interval, notRecorded, false),
+			textFact("Interval", intervalText(p), notRecorded, false),
 			textFact("Prunes", yesNo(p.Prune), notRecorded, false),
 			textFact("Revision", rev, notRecorded, true),
 			dependsFact(v))
 		account, applied = p.ServiceAccountName, p.LastAppliedAt
 		managed = managedBy(ownerController)
 	}
-	as := textFact("Applied as", account, "the controller's own ServiceAccount", true)
+	as := textFact("Applied as", account, ownAccount, true)
 	if v.Instance != nil && v.Instance.Owner == ownerCLI {
 		as = appFact{Label: "Applied as", Text: "the person at the CLI", Muted: true}
 	}
@@ -305,16 +360,60 @@ func aboutOf(v *ownerView, root string, ln appLinks) []appFact {
 	if applied == nil {
 		last = appFact{Label: last.Label, Text: notRecorded, Muted: true}
 	}
-	used := appFact{Label: "Uses", List: uses}
+	used := appFact{Label: "Uses", Uses: usedContracts(uses, &v.plat)}
 	if len(uses) == 0 {
 		used = appFact{Label: used.Label, Text: notRecorded, Muted: true}
 	}
-	return append(out,
+	out = append(out,
 		appFact{Label: "Namespace", Text: v.Namespace, Mono: true},
 		appFact{Label: "Managed by", Text: managed, Mono: true},
 		as,
 		appFact{Label: "Objects", Text: itoa(v.inventoryCount())},
 		last, used)
+	if from := catalogsOf(uses, &v.plat); len(from) > 0 {
+		out = append(out, appFact{Label: plural(len(from), "Catalog", "Catalogs"), Links: from})
+	}
+	return out
+}
+
+// usedContracts are the contracts with their documentation and with the
+// providers that bring them, as far as the Platform may be read.
+func usedContracts(uses []string, plat *platformRead) []usedContract {
+	in := catalogsInUse(&plat.Doc)
+	out := make([]usedContract, 0, len(uses))
+	for _, c := range contractsOf(uses, in) {
+		out = append(out, usedContract{contract: c, By: broughtBy(&plat.Doc, c.Full)})
+	}
+	return out
+}
+
+// broughtBy are the apps whose claim provides a contract now.
+func broughtBy(p *v1.Platform, full string) []link {
+	var out []link
+	for i := range p.Registrations {
+		reg := &p.Registrations[i]
+		if bringsNothing(claimOf(reg)) != "" || !slices.Contains(reg.Provides, full) {
+			continue
+		}
+		for _, ref := range reg.HeldBy {
+			out = append(out, link{Text: ref.Name, Href: holderOf(ref).Href})
+		}
+	}
+	return out
+}
+
+// catalogsOf links the catalogs in use that hold what the app uses.
+func catalogsOf(uses []string, plat *platformRead) []link {
+	in := catalogsInUse(&plat.Doc)
+	var out []link
+	for _, full := range uses {
+		if u, ok := catalogs.Holder(full, in); ok {
+			if l := (link{Text: u.Path, Href: catalogHref(u.Path)}); !slices.Contains(out, l) {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
 }
 
 // managedBy is the name of an owner as the manifests have it. An owner that

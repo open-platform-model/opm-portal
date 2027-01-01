@@ -19,7 +19,113 @@
 {{/* pick is one filter as Loom's select: the words of what is chosen, and the
      select of the browser over them. */}}
 {{define "pick" -}}
-{{if .IsSelect}}<label class="select"><span>{{.Label}}</span><b>{{.Current}}</b>{{template "icon/chevron-down" 16}}<select id="{{.ID}}" name="{{.Name}}" aria-label="{{.Label}}">{{range .Select}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
+{{if .IsSelect}}<label class="select"><span>{{.Label}}</span><b>{{.Current}}</b>{{template "icon/chevron-down" 16}}<select id="{{.ID}}" name="{{.Name}}" aria-label="{{.Label}}">{{if .Groups}}{{range .Groups}}{{if .Label}}<optgroup label="{{.Label}}">{{template "options" .Options}}</optgroup>{{else}}{{template "options" .Options}}{{end}}{{end}}{{else}}{{template "options" .Select}}{{end}}</select></label>
 {{else}}<label class="typed"><span>{{.Label}}</span><input class="field" id="{{.ID}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}"{{with .List}} list="{{.}}"{{end}} autocomplete="off" spellcheck="false">{{if .List}}<datalist id="{{.List}}">{{range .Suggestions}}<option value="{{.}}">{{end}}</datalist>{{end}}</label>
 {{end}}
+{{- end}}
+{{define "options"}}{{range .}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Text}}</option>{{end}}{{end}}
+
+{{/* filters is the form above a list. It stays as it is when the list around it
+     is read again (data-stay), so nobody loses what they type. */}}
+{{define "filters" -}}
+<form class="filters" id="filters-{{.Filters.View.Key}}" data-stay method="get" action="{{.Action}}" role="search" aria-label="{{.Aria}}" hx-swap="outerHTML show:none" data-count="{{.ShownID}}" data-filters="{{.Filters.View.Key}}" hx-sync="this:replace" hx-replace-url="true">
+  {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  {{range .FieldsAt ""}}{{if .Search}}<label class="seek">{{template "icon/search" 18}}<span class="said">{{.Label}}</span><input class="field" id="{{.ID}}" name="{{.Name}}" type="search" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off" spellcheck="false"></label>
+  {{else}}{{template "pick" .}}{{end}}{{end}}
+  {{if .HasMore}}<details id="more-filters"{{if .MoreSet}} open{{end}}><summary class="button quiet">{{template "icon/sliders-horizontal" 18}}<span class="more">More</span><span class="less">Less</span></summary></details>{{end}}
+  {{if .Filters.Active}}<a class="button quiet fclear" href="{{.Filters.Clear}}" data-filters-explicit{{if .Remembered}} data-clear-filters="{{.Filters.View.Key}}"{{end}}>{{.ClearText}}</a>{{end}}
+  <button class="button strong apply" id="apply-{{.Filters.View.Key}}" type="submit">Apply</button>
+  {{if .HasMore}}<div class="more-fields">{{range .FieldsAt "more"}}{{template "pick" .}}{{end}}</div>{{end}}
+  {{template "chips" .Filters}}
+</form>
+{{- end}}
+
+{{/* chips are the filters that apply and have no field, and the ones that the
+     page does not know. */}}
+{{define "chips" -}}
+{{with .Chips}}<div class="chips">{{range .}}<a class="button quiet small chip" href="{{.Remove}}" title="{{.Value}}" data-filters-explicit>{{.Label}}: {{.Text}}<span class="said">, remove this filter</span>{{template "icon/x" 14}}</a>{{end}}</div>{{end}}
+{{- range .Ignored}}<p class="notice" role="note"><span>The filter <span class="mono">{{.Name}}={{.Value}}</span> has a value that this page does not know, so it is ignored. <a class="link" href="{{.Remove}}" data-filters-explicit>Dismiss</a></span></p>{{end}}
+{{- end}}
+
+{{/* app-cell is the name of an app in a list. Its link covers the whole row. */}}
+{{define "app-cell" -}}
+<th scope="row"><span class="named"><span class="type" title="{{.KindWord}}">{{if eq .Kind "package"}}{{template "icon/package" 18}}{{else}}{{template "icon/box" 18}}{{end}}</span><span class="said">{{.KindWord}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="{{.Key}}">{{.Name}}</a><small>{{.Namespace}}{{range .Claims}} <span class="claim" data-axis="claim" data-state="{{.Circle}}" title="{{.Title}}">{{.Word}}</span>{{end}}</small></span></span></th>
+{{- end}}
+
+{{/* contract is the short name of a contract, with its documentation where the
+     portal knows the page. */}}
+{{define "contract" -}}
+{{if .Page}}<a class="link out" data-docs href="{{.Page}}" target="_blank" rel="noopener noreferrer" title="{{.Sentence}}. Opens its documentation.">{{.Short}}{{template "icon/external-link" 14}}<span class="said">, documentation in a new tab</span></a>{{else}}<span title="{{.Full}}">{{.Short}}</span>{{end}}
+{{- end}}
+
+{{/* users is the list "Used by", in the form of Installed. */}}
+{{define "users" -}}
+<section class="stack users" id="users" aria-labelledby="users-h" data-follow="{{.Follow}}">
+  <h2 class="heading" id="users-h">Used by <span class="shown" id="users-shown">{{.Count}}</span></h2>
+  {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .Locked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not list module instances, so the portal cannot tell which apps use {{.What}}.</p></div>
+  {{else}}
+  {{if .Choose}}{{template "filters" .Form}}{{end}}
+  {{if .Rows}}<div class="sheet table apps">
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Controller</th><th scope="col">Health</th><th scope="col">Uses</th><th scope="col">Last applied</th></tr></thead>
+    <tbody data-keep-order>
+    {{range .Rows}}<tr data-key="{{.Key}}" data-group="{{.Group}}">
+      {{template "app-cell" .}}
+      {{range .Standings}}<td>{{template "standing" .}}</td>
+      {{end}}<td class="using" data-label="Uses" title="{{.UsesTitle}}">{{if .Many}}{{len .Uses}} contracts<span class="said">: {{.UsesTitle}}</span>{{else}}{{range .Uses}}<span class="mono line">{{.Short}}</span>{{end}}{{end}}</td>
+      <td class="when">{{if .LastApplied}}{{template "time" .LastApplied}}{{else}}not recorded{{end}}</td>
+    </tr>
+    {{end}}</tbody>
+  </table>
+  </div>
+  {{else if .Partial}}<div class="empty"><b>No app that you may read uses it</b></div>
+  {{else}}<div class="empty"><b>No app uses it yet</b></div>{{end}}
+  {{end}}
+  <p class="note users-note">Packages, and apps that the CLI applies, do not record what they use, so they cannot stand here.{{if and .Partial (not .Locked) (not .Problem)}} The list may be incomplete: you may not list the module instances of every namespace.{{end}}</p>
+</section>
+{{- end}}
+
+{{/* events is a list of events as a table. */}}
+{{define "events" -}}
+{{if .Problem}}{{template "could-not-read" .Problem}}{{else}}
+<h2 class="heading">Events <span class="shown" id="events-shown">{{.Count}}</span></h2>
+{{template "filters" .Form}}
+{{with .LeftOut}}<div class="notice" data-locked="events">{{template "icon/lock" 18}}<p>{{.}}</p></div>{{end}}
+{{if .Rows}}<div class="sheet table told">
+<table>
+  <thead><tr><th scope="col">What happened</th><th scope="col">To</th><th scope="col">Message</th><th scope="col">Times</th><th scope="col">Last</th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr data-type="{{.Type}}">
+    <td>{{if .Warning}}<span class="standing" title="A warning">{{template "circle" circle "error" 18 true}}<span>{{.Reason}}<span class="said">, {{.Type}}</span></span></span>{{else}}<span class="plainly">{{.Reason}}</span>{{end}}</td>
+    <td data-label="To">{{if .Href}}<a class="link" href="{{.Href}}" title="Only the events of this object">{{.Object}}</a>{{else}}{{.Object}}{{end}}</td>
+    <td class="says">{{with .Note}}{{.}}{{else}}<span class="muted">no message</span>{{end}}</td>
+    <td data-label="Times">{{.Count}}</td>
+    <td data-label="Last" class="muted">{{if .LastSeen}}{{template "time" .LastSeen}}{{else}}not recorded{{end}}</td>
+  </tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{else if .Form.Filters.Active}}<div class="empty"><b>Nothing matches</b><a class="link" href="{{.Form.Filters.Clear}}" data-filters-explicit>Clear the filters</a></div>
+{{else}}<div class="empty"><b>Nothing in the last hour</b>{{with .Back}}<a class="link" href="{{.}}">The history on the Overview</a> goes further back.{{end}}</div>{{end}}
+<p class="note">Kubernetes keeps events for about an hour. States never come from them.</p>
+{{end}}
+{{- end}}
+
+{{/* from says where a catalog comes from. */}}
+{{define "from" -}}
+{{.Words}}{{range $i, $a := .Apps}}{{if $i}},{{end}} {{if $a.Href}}<a class="link" href="{{$a.Href}}">{{template "breakable" $a.Text}}</a>{{else}}<span class="mono">{{template "breakable" $a.Text}}</span>{{end}}{{end}}
+{{- end}}
+
+{{define "trouble" -}}
+<article class="trouble" data-by="{{.By}}" aria-label="{{.Name}}">
+  {{template "circle" circle "error" 24 false}}
+  <div class="grow">
+    <h2{{if .Raw}} class="mono"{{end}}>{{.Heading}}</h2>
+    {{with .Message}}<p class="whole">{{.}}</p>{{end}}
+    {{if or .Notes .Since (and .Title .Reason)}}<p class="note">{{if and .Title .Reason}}<span class="mono">{{.Reason}}</span>{{if or .Notes .Since}} · {{end}}{{end}}{{range .Notes}}{{.}} {{end}}{{if .Since}}Since {{template "time" .Since}}.{{end}}</p>{{end}}
+    {{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}
+  </div>
+  <div class="row">{{if .Show.Text}}<a class="button clear" href="{{.Show.Href}}" data-then="details">{{.Show.Text}}</a>{{end}}<a class="button quiet" href="{{.Events}}">Events</a></div>
+</article>
 {{- end}}

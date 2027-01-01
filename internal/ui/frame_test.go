@@ -19,11 +19,11 @@ import (
 var framed = append([]string{
 	"/installed", "/installed?state=wrong",
 	"/instances/default/podinfo", "/instances/default/podinfo?tab=overview", "/packages/pkg/podinfo",
-	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=conditions",
+	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=conditions", "/nope",
 }, tabPages...)
 
 // inOldFrame are pages that nobody rebuilt yet.
-var inOldFrame = []string{"/", "/?tab=catalogs", "/nope"}
+var inOldFrame = []string{"/", "/?tab=catalogs"}
 
 const failedCluster = `{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`
 
@@ -470,9 +470,9 @@ func TestAMoveBetweenTheFramesLoadsThePageWhole(t *testing.T) {
 	}
 }
 
-// TestTheSignInPageIsNeverPutIntoAnotherFrame: whoever is signed out gets the
-// old frame, also at the address of a rebuilt page, and the first page after
-// the sign-in loads whole.
+// TestTheSignInPageIsNeverPutIntoAnotherFrame: the page for who is signed out
+// stands in the frame with the side, also at the address of an old page, and
+// the first page after the sign-in loads whole where the frame changes.
 func TestTheSignInPageIsNeverPutIntoAnotherFrame(t *testing.T) {
 	in := newSite(t, apitest.F1(t), apitest.AllowAll)
 	out := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -480,13 +480,13 @@ func TestTheSignInPageIsNeverPutIntoAnotherFrame(t *testing.T) {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"type":"about:blank","title":"Unauthorized","status":401,"code":"unauthenticated"}`))
 	}))
-	if got := out.get(t, "/installed", boostedFrom(t, in, "/installed")).header.Get("HX-Redirect"); got != "/installed" {
-		t.Errorf("signed out on a rebuilt page: HX-Redirect is %q", got)
+	if got := out.get(t, "/", boostedFrom(t, in, "/")).header.Get("HX-Redirect"); got != "/" {
+		t.Errorf("signed out on an old page: HX-Redirect is %q", got)
 	}
 	if res := out.get(t, "/installed"); res.status != http.StatusUnauthorized || !strings.Contains(res.body, "You are not signed in") {
 		t.Errorf("signed out: GET /installed = %d", res.status)
 	}
-	if got := in.get(t, "/installed?state=wrong", boostedFrom(t, out, "/installed")).header.Get("HX-Redirect"); got != "/installed?state=wrong" {
+	if got := in.get(t, "/?tab=catalogs", boostedFrom(t, out, "/")).header.Get("HX-Redirect"); got != "/?tab=catalogs" {
 		t.Errorf("signed in again: HX-Redirect is %q", got)
 	}
 }

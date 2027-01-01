@@ -146,6 +146,15 @@ var f1Pages = []goldenPage{
 	{"instance-cert-manager-expanded", "/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac"},
 	{"instance-web-cli-owned", "/instances/web/web?tab=graph"},
 	{"package-podinfo", "/packages/pkg/podinfo?tab=graph"},
+	{"instance-podinfo-events", "/instances/default/podinfo?tab=events"},
+	{"instance-podinfo-logs", "/instances/default/podinfo?tab=logs"},
+	{"instance-podinfo-conditions", "/instances/default/podinfo?tab=conditions"},
+	{"instance-backup-provider-provider", "/instances/default/backup-provider?tab=provider"},
+	{"providers", "/providers"},
+	{"catalogs", "/catalogs"},
+	{"catalog-opm", "/catalog?path=opmodel.dev/catalogs/opm@v4"},
+	{"catalog-opm-used-by", "/catalog?path=opmodel.dev/catalogs/opm@v4&tab=users"},
+	{"catalog-opm-events", "/catalog?path=opmodel.dev/catalogs/opm@v4&tab=events"},
 }
 
 // TestGoldenPages renders every page over the F1 capture and compares its
@@ -409,8 +418,8 @@ func TestPagesDeclareTheirTopics(t *testing.T) {
 		"/installed":                           "instances",
 		"/installed?namespace=web":             "instances", // the lists are read for every namespace (installed-23)
 		"/installed?namespace=Not_A_Label":     "instances",
-		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo",
-		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo",
+		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo platform",
+		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo platform",
 		"/instances/default/podinfo?tab=graph": "instance:default/podinfo events:instance:default/podinfo",
 		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo events:package:pkg/podinfo",
 	} {
@@ -436,7 +445,8 @@ func TestAPageFollowsOnlyWhatItsStreamHas(t *testing.T) {
 	for _, page := range framed {
 		main := findByID(parsed(t, s.get(t, page).body), "main")
 		topics := strings.Fields(attr(main, "data-topics"))
-		if len(topics) == 0 {
+		// A page that only tells something has nothing to follow.
+		if len(topics) == 0 && page != "/nope" {
 			t.Errorf("%s has no topics", page)
 		}
 		for _, n := range descendants(main, func(n *html.Node) bool { return hasAttr(n, "data-follow") }) {

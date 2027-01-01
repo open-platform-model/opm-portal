@@ -33,6 +33,8 @@ var conditionTones = map[string][2]Tone{
 	conditionReconciling:        {ToneProgressing, ToneNormal},
 	conditionDrifted:            {ToneInformational, ToneNormal},
 	conditionContractsFulfilled: {ToneNormal, ToneInformational},
+	// False is "not yet", until a rollout is past its deadline.
+	conditionHealthy: {ToneNormal, ToneProgressing},
 }
 
 // ConditionTone returns how the condition c reads.
@@ -45,6 +47,9 @@ func ConditionTone(c Condition) Tone {
 	case metav1.ConditionTrue:
 		return t[0]
 	case metav1.ConditionFalse:
+		if c.Reason == reasonDeadline {
+			return ToneAbnormal
+		}
 		return t[1]
 	case metav1.ConditionUnknown:
 	}

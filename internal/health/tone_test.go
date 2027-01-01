@@ -24,11 +24,23 @@ func TestConditionTone(t *testing.T) {
 		{"Drifted", metav1.ConditionTrue, ToneInformational},
 		{"Active", metav1.ConditionFalse, ToneInformational},
 		{"ModuleResolved", metav1.ConditionTrue, ToneNormal},
+		{"Healthy", metav1.ConditionTrue, ToneNormal},
+		{"Healthy", metav1.ConditionFalse, ToneProgressing},
+		{"Healthy", metav1.ConditionUnknown, ToneUnknown},
 		{"SomethingNew", metav1.ConditionTrue, ToneUnknown},
 	}
 	for _, c := range cases {
 		if got := ConditionTone(Condition{Type: c.typ, Status: c.status}); got != c.want {
 			t.Errorf("%s=%s: tone %q, want %q", c.typ, c.status, got, c.want)
 		}
+	}
+}
+
+// TestALateRolloutIsAFault: an app that is not healthy yet is under way, and no
+// longer when its rollout is past its deadline.
+func TestALateRolloutIsAFault(t *testing.T) {
+	c := Condition{Type: "Healthy", Status: metav1.ConditionFalse, Reason: "ProgressDeadlineExceeded"}
+	if got := ConditionTone(c); got != ToneAbnormal {
+		t.Errorf("tone %q, want %q", got, ToneAbnormal)
 	}
 }

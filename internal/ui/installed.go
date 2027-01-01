@@ -250,15 +250,18 @@ func (rd *installedReads) rows(ns string) []installedRow {
 	if rd.scoped {
 		all = slices.DeleteFunc(all, func(row installedRow) bool { return row.Namespace != ns })
 	}
-	slices.SortStableFunc(all, func(a, b installedRow) int {
-		return cmp.Or(
-			cmp.Compare(a.Group.rank(), b.Group.rank()),
-			strings.Compare(a.Namespace, b.Namespace),
-			strings.Compare(a.Name, b.Name),
-			strings.Compare(a.Kind, b.Kind),
-		)
-	})
+	slices.SortStableFunc(all, func(a, b installedRow) int { return inOrder(&a, &b) })
 	return all
+}
+
+// inOrder puts what is wrong first, and each group by namespace and name.
+func inOrder(a, b *installedRow) int {
+	return cmp.Or(
+		cmp.Compare(a.Group.rank(), b.Group.rank()),
+		strings.Compare(a.Namespace, b.Namespace),
+		strings.Compare(a.Name, b.Name),
+		strings.Compare(a.Kind, b.Kind),
+	)
 }
 
 func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
@@ -297,7 +300,7 @@ func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
 
 	// The topic names the namespace only for a kind read in it, so a
 	// malformed one never reaches the stream.
-	topic := "instances"
+	topic := topicInstances
 	if rd.scoped {
 		topic += ":" + ns
 	}

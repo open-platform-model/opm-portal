@@ -1,7 +1,7 @@
 <main id="main" tabindex="-1" data-topics="instances" data-canonical="/installed">
 <header class="head"><h1>Installed</h1><span class="shown" id="shown" data-follow="instances">1 in 1 namespace you may read</span></header>
 <div class="stack">
-<form class="filters" method="get" action="/installed" role="search" aria-label="Filter what is installed" hx-swap="outerHTML show:none" data-count="shown" data-filters="installed" hx-sync="this:replace" hx-replace-url="true">
+<form class="filters" id="filters-installed" data-stay method="get" action="/installed" role="search" aria-label="Filter what is installed" hx-swap="outerHTML show:none" data-count="shown" data-filters="installed" hx-sync="this:replace" hx-replace-url="true">
   <label class="seek"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg><span class="said">Search</span><input class="field" id="f-q" name="q" type="search" value="" placeholder="Name, namespace, module or source" autocomplete="off" spellcheck="false"></label>
   <label class="typed"><span>Namespace</span><input class="field" id="f-namespace" name="namespace" value="" placeholder="All" list="f-namespace-list" autocomplete="off" spellcheck="false"><datalist id="f-namespace-list"><option value="pkg"></datalist></label>
 <label class="select"><span>State</span><b>Any</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-state" name="state" aria-label="State"><option value="" selected>Any state</option><option value="wrong">Something is wrong</option><option value="unknown">Not known</option><option value="working">On its way</option><option value="suspended">Suspended</option><option value="fine">All is well</option><option value="controller:Failed">Controller: Failed</option><option value="health:Unknown">Health: Not known</option></select></label>
@@ -12,7 +12,6 @@
 <label class="select"><span>Managed by</span><b>Any</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-owner" name="owner" aria-label="Managed by"><option value="" selected>Either</option><option value="controller">opm-controller (1)</option><option value="cli">opm-cli (locked)</option></select></label>
 <label class="select"><span>Module</span><b>Any</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-module" name="module" aria-label="Module"><option value="" selected>Any module</option><option value="OCIRepository pkg/podinfo-release">OCIRepository pkg/podinfo-release (1)</option></select></label>
 </div>
-  
 </form>
 <section class="stack" id="list" aria-label="Installed" data-follow="instances">
   

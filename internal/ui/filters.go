@@ -52,8 +52,8 @@ type filterView struct {
 	Params []filterParam
 }
 
-// The places of a filter in the form of Installed. A filter without a place
-// stands in the first row.
+// The places of a filter in a form. A filter without a place stands in the
+// first row.
 const (
 	placeMore = "more" // behind "More"
 	placeChip = "chip" // no field: a filter of an old link, shown while it applies
@@ -254,6 +254,8 @@ type field struct {
 	// IsSelect says the control is a select; Select holds its options.
 	IsSelect bool
 	Select   []selectOption
+	// Groups are the same options below their headings, where they have some.
+	Groups []optionGroup
 	// Value, Placeholder, List and Suggestions describe a text input; List
 	// is the id of its suggestions.
 	Value, Placeholder string
@@ -284,6 +286,11 @@ type formInput struct {
 	// Hide names the values of a select that nothing has, parameter then
 	// value, which the select leaves out unless one of them is set.
 	Hide map[string]map[string]bool
+	// Groups name the heading above a value of a select, parameter then value.
+	// An option without one stands first.
+	Groups map[string]map[string]string
+	// Required names the selects that have no empty choice.
+	Required map[string]bool
 	// Suggest are the suggestions of a text input (a datalist).
 	Suggest      map[string][]string
 	Placeholders map[string]string
@@ -333,7 +340,25 @@ func (f *filters) fields(in formInput) []field {
 				fld.List, fld.Suggestions = id+"-list", s
 			}
 		}
+		if g := in.Groups[p.Name]; fld.IsSelect && g != nil {
+			fld.Groups = grouped(fld.Select, g)
+		}
 		out = append(out, fld)
+	}
+	return out
+}
+
+// grouped puts options below their headings. Options of one heading that do not
+// follow each other are kept in their order, with the heading again.
+func grouped(opts []selectOption, heading map[string]string) []optionGroup {
+	var out []optionGroup
+	for _, o := range opts {
+		label := heading[o.Value]
+		if len(out) == 0 || out[len(out)-1].Label != label {
+			out = append(out, optionGroup{Label: label})
+		}
+		g := &out[len(out)-1]
+		g.Options = append(g.Options, o)
 	}
 	return out
 }
@@ -362,7 +387,10 @@ func anyWord(p filterParam) string {
 // URL that is not among them as an extra selected option, so the form never
 // silently drops a filter.
 func (f *filters) options(p filterParam, in formInput, values []string, cur string) []selectOption {
-	opts := []selectOption{{Value: "", Text: anyWord(p), Selected: cur == ""}}
+	var opts []selectOption
+	if !in.Required[p.Name] {
+		opts = append(opts, selectOption{Value: "", Text: anyWord(p), Selected: cur == ""})
+	}
 	text := func(v string) string {
 		switch {
 		case p.Text[v] != "":
@@ -480,10 +508,16 @@ func (f *filterForm) MoreSet() bool {
 	return slices.ContainsFunc(f.Filters.Active, func(c filterChip) bool { return c.Place == placeMore })
 }
 
+// HasMore says that there are fields behind "More".
+func (f *filterForm) HasMore() bool { return len(f.FieldsAt(placeMore)) > 0 }
+
+// Remembered says that the browser keeps the filters of this view.
+func (f *filterForm) Remembered() bool { return slices.Contains(rememberedViews, f.Filters.View) }
+
 // Chips are the filters that apply and have no field.
-func (f *filterForm) Chips() []filterChip {
+func (f filters) Chips() []filterChip {
 	var out []filterChip
-	for _, c := range f.Filters.Active {
+	for _, c := range f.Active {
 		if c.Place == placeChip {
 			out = append(out, c)
 		}

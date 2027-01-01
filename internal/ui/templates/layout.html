@@ -72,5 +72,5 @@
 {{- end}}
 
 {{define "nav-icon" -}}
-{{if eq .Key "installed"}}{{template "icon/boxes" .Size}}{{else}}{{template "icon/house" .Size}}{{end}}
+{{if eq .Key "installed"}}{{template "icon/boxes" .Size}}{{else if eq .Key "providers"}}{{template "icon/plug" .Size}}{{else if eq .Key "catalogs"}}{{template "icon/library" .Size}}{{else}}{{template "icon/house" .Size}}{{end}}
 {{- end}}

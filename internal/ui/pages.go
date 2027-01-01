@@ -4,11 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
-
-	"sigs.k8s.io/yaml"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
@@ -112,56 +109,6 @@ func appendUnique(list []string, s string) []string {
 
 // --- Owner pages ---
 
-type componentView struct {
-	Name    string
-	Health  v1.Health
-	Objects []objectView
-}
-
-// configGroup is the components the graph folds into one group node, listed
-// folded the same way. It opens when its health is not Healthy.
-type configGroup struct {
-	// ID is the id of the group's <details>, so a refresh keeps it open.
-	ID string
-	// Label is the group node's label, such as "17 configuration components".
-	Label string
-	// Family is the group's kind family as the graph wrote it: crds, rbac,
-	// webhooks or other. It words the fold's note.
-	Family     string
-	Health     string
-	Open       bool
-	Components []componentView
-}
-
-type objectView struct {
-	v1.InventoryObject
-	// Focus opens the Graph tab focused on the node that shows the object,
-	// and NodeID is that node's id.
-	Focus     string
-	NodeID    string
-	Text      string
-	YAML      string
-	EventsURL string
-	Children  []childView
-	// Old are the ReplicaSets scaled to zero, folded apart from the live
-	// children; OldID is the fold's id, so a refresh keeps it open.
-	Old   []childView
-	OldID string
-}
-
-type childView struct {
-	v1.RuntimeChild
-	Focus     string
-	NodeID    string
-	Text      string
-	YAML      string
-	EventsURL string
-	// LogID is the id of the Pod's first container's log pane, and LogHref
-	// the Logs tab opened at it.
-	LogID   string
-	LogHref string
-}
-
 // logPane is one container's log, followed on its log topic.
 type logPane struct {
 	ID        string
@@ -179,96 +126,8 @@ func (k ownerKind) base(ns, name string) string {
 	return "/" + k.Path + "/" + url.PathEscape(ns) + "/" + url.PathEscape(name)
 }
 
-// foldConfig moves the components the graph folds into a group node out of
-// cs, in their order, one configGroup for each group node of the graph, so the
-// list folds what the graph folds (portal:D4:R5). A group none of whose
-// members is among cs is left out.
-func foldConfig(cs []componentView, g *v1.Graph) ([]componentView, []configGroup) {
-	var groups []configGroup
-	rest := cs
-	for i := range g.Nodes {
-		n := &g.Nodes[i]
-		if n.Kind != "group" || n.Group == nil || n.Group.Kind != "configuration" {
-			continue
-		}
-		cg := configGroup{ID: "config-components", Label: n.Label, Family: n.Group.Family, Health: "Unknown"}
-		if len(groups) > 0 {
-			cg.ID += "-" + strconv.Itoa(len(groups)+1)
-		}
-		if n.Health != nil {
-			cg.Health = n.Health.State
-		}
-		cg.Open = cg.Health != healthHealthy
-		next := make([]componentView, 0, len(rest))
-		for j := range rest {
-			if slices.Contains(n.Group.Members, rest[j].Name) {
-				cg.Components = append(cg.Components, rest[j])
-			} else {
-				next = append(next, rest[j])
-			}
-		}
-		if len(cg.Components) == 0 {
-			continue
-		}
-		rest = next
-		groups = append(groups, cg)
-	}
-	return rest, groups
-}
-
-// components adds the links each object offers: its YAML and its events,
-// for an object the caller may read and that is not a Secret.
-func (h *Handler) components(base string, cs []v1.Component) []componentView {
-	out := make([]componentView, 0, len(cs))
-	for i := range cs {
-		c := componentView{Name: cs[i].Name, Health: cs[i].Health}
-		for _, obj := range objectsOf(&cs[i]) {
-			c.Objects = append(c.Objects, objectViewOf(base, obj))
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-// objectsOf returns pointers to a component's objects.
-func objectsOf(c *v1.Component) []*v1.InventoryObject {
-	out := make([]*v1.InventoryObject, len(c.Objects))
-	for j := range out {
-		out[j] = &c.Objects[j]
-	}
-	return out
-}
-
-func objectViewOf(base string, obj *v1.InventoryObject) objectView {
-	o := objectView{InventoryObject: *obj, Text: refText(obj.Ref), OldID: domID("old", obj.Ref.Group, obj.Ref.Kind, obj.Ref.Namespace, obj.Ref.Name)}
-	if o.Access == v1.AccessOK && !isSecret(o.Ref) {
-		q := refQuery(o.Ref).Encode()
-		o.YAML, o.EventsURL = base+"/object?"+q, base+"/events?"+q
-	}
-	for k := range obj.Children {
-		ch := obj.Children[k]
-		q := refQuery(ch.Ref).Encode()
-		cv := childView{RuntimeChild: ch, Text: refText(ch.Ref), YAML: base + "/object?" + q, EventsURL: base + "/events?" + q}
-		if isPod(ch.Ref) && len(ch.Containers) > 0 {
-			cv.LogID = logID(ch.Ref.Name, ch.Containers[0])
-			cv.LogHref = logLink(base, cv.LogID)
-		}
-		if isOldRevision(&ch) {
-			o.Old = append(o.Old, cv)
-			continue
-		}
-		o.Children = append(o.Children, cv)
-	}
-	return o
-}
-
-// isOldRevision says that the child is a ReplicaSet scaled to zero.
-func isOldRevision(c *v1.RuntimeChild) bool {
-	return c.Ref.Kind == kindReplicaSet && c.Replicas != nil && *c.Replicas == 0
-}
-
 // logPanes lists one pane per container of every Pod below the inventory.
-func logPanes(cs []componentView) []logPane {
+func logPanes(cs []v1.Component) []logPane {
 	var out []logPane
 	for i := range cs {
 		for j := range cs[i].Objects {
@@ -312,31 +171,6 @@ func domID(prefix string, parts ...string) string {
 	return prefix + "_" + strings.Join(parts, "_")
 }
 
-func (h *Handler) ownerNode(k ownerKind) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		base := k.base(r.PathValue("namespace"), r.PathValue("name"))
-		var g v1.Graph
-		if p := h.fetchGraph(r, base+"/graph", &g); p != nil {
-			h.renderProblemFragment(w, r, p)
-			return
-		}
-		ctx := panelContext{owner: k, base: base}
-		if n := restingNode(&g); n != nil {
-			ctx.resting = n.ID
-		}
-		// A Pod's Logs link needs the owner's containers, and the owner's own
-		// node its identity facts, both from the owner document.
-		if n := findNode(&g, r.URL.Query().Get("id")); n != nil && n.Ref != nil && (isPod(*n.Ref) || isOwnerNode(n, ctx)) {
-			self := h.loadOwner(r, k, r.PathValue("namespace"), r.PathValue("name"))
-			ctx.firstContainer = self.firstContainer
-			if self.Problem == nil {
-				ctx.self = &self
-			}
-		}
-		h.renderPanel(w, r, h.panel(r, &g, r.URL.Query().Get("id"), ctx))
-	}
-}
-
 // containersOf maps each Pod below cs to its first container.
 func containersOf(cs []v1.Component) func(string) string {
 	first := map[string]string{}
@@ -365,85 +199,12 @@ type objectYAML struct {
 	Reload string
 }
 
-// reloadAddress is the request's own address, so the note's link renders the
-// same view again. It is built from the path the mux matched and the query the
-// request carried; nothing else reaches it.
-func reloadAddress(r *http.Request) string {
-	return (&url.URL{Path: r.URL.Path, RawQuery: r.URL.RawQuery}).String()
-}
-
-// readAt is the handler's clock, as the pointer the time partial takes.
-func (h *Handler) readAt() *time.Time {
-	t := h.cfg.Now().UTC()
-	return &t
-}
-
-func (h *Handler) ownerObject(k ownerKind) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		base := k.base(r.PathValue("namespace"), r.PathValue("name"))
-		var doc v1.Object
-		v := objectYAML{Read: h.readAt(), Reload: reloadAddress(r)}
-		if v.Problem = h.fetch(r, base+"/object", r.URL.Query(), &doc); v.Problem == nil {
-			v.Ref, v.Text = doc.Ref, refText(doc.Ref)
-			out, err := yaml.Marshal(doc.Object)
-			if err != nil {
-				v.Problem = unavailable()
-			}
-			v.YAML = string(out)
-		}
-		if unauthenticated(v.Problem) {
-			h.signIn(w, r)
-			return
-		}
-		h.renderFragment(w, r, problemStatus(v.Problem), "object", page{Title: "Object", Nav: "installed", Main: v})
-	}
-}
-
-func (h *Handler) ownerEvents(k ownerKind) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		base := k.base(r.PathValue("namespace"), r.PathValue("name"))
-		q := r.URL.Query()
-		ev := h.events(r, base+"/events", q, "")
-		ev.Read, ev.Reload = h.readAt(), reloadAddress(r)
-		if q.Get("kind") != "" {
-			ev.About = refText(v1.ObjectRef{Group: q.Get("group"), Kind: q.Get("kind"), Namespace: q.Get("namespace"), Name: q.Get("name")})
-		}
-		if unauthenticated(ev.Problem) {
-			h.signIn(w, r)
-			return
-		}
-		h.renderFragment(w, r, problemStatus(ev.Problem), "events", page{Title: "Events", Nav: "installed", Main: ev})
-	}
-}
-
 // events reads one feed.
-func (h *Handler) events(r *http.Request, path string, q url.Values, follow string) eventsView {
+func (h *Handler) events(r *http.Request, path string, q url.Values) eventsView {
 	var doc v1.EventList
-	ev := eventsView{Follow: follow}
+	var ev eventsView
 	ev.Problem = h.fetch(r, path, q, &doc)
 	ev.Items = doc.Items
 	ev.Partial = doc.Partial
 	return ev
-}
-
-// plainGraphQuery passes the graph options of a page request to the API.
-func plainGraphQuery(r *http.Request) url.Values {
-	in := r.URL.Query()
-	out := url.Values{}
-	for _, id := range in["expand"] {
-		out.Add("expand", id)
-	}
-	if v := in.Get("showScaledDown"); v != "" {
-		out.Set("showScaledDown", v)
-	}
-	return out
-}
-
-// renderProblemFragment answers a fragment request whose document failed.
-func (h *Handler) renderProblemFragment(w http.ResponseWriter, r *http.Request, p *v1.Problem) {
-	if p.Code == v1.CodeUnauthenticated {
-		h.signIn(w, r)
-		return
-	}
-	h.renderFragment(w, r, problemStatus(p), "problem", page{Title: "Unavailable", Main: p})
 }

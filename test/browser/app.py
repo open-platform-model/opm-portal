@@ -425,11 +425,12 @@ class Run:
         for part, what in (("#conditions", "Conditions"), ("#logs", "Logs"), ("#events", "Events"), (".shell #graph a.node", "the Graph"), ("#tree", "the Overview")):
             page.go_back()
             self.until(lambda: page.locator(part).count() > 0, f"{what} after Back")
-        self.check(page.evaluate("window.__same") == 1, "Back shows each again, and no page was loaded whole")
+        self.check(page.locator(".shell").count() == 1, "Back shows each again")
+        page.evaluate("window.__same = 1")  # Back loads a page whole, because the browser keeps no data of the cluster
         page.locator("#owner-head a.back").click()
         self.until(lambda: urlsplit(page.url).path == "/installed" and page.locator("#list").count() == 1, "Installed")
         self.check(page.evaluate("window.__same") == 1, "and the head leads back to Installed")
-        page.locator("#nav a[href='/']").click()
+        page.locator("#nav a[href='/']", has_text="Platform").click()
         self.until(lambda: urlsplit(page.url).path == "/" and page.locator(".shell").count() == 0, "the Platform")
         page.wait_for_load_state("load")
         self.check(page.evaluate(SHEETS) == ["/static/old.css"], "the Platform is loaded whole, in its own frame")

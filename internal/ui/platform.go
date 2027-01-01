@@ -33,8 +33,13 @@ const (
 	conditionReady        = "Ready"
 	conditionContracts    = "ContractsFulfilled"
 	condTrue              = "True"
+	condFalse             = "False"
 	sourceSubscription    = "subscription"
 	eventPlatform         = "platform" // the eresource value of the Platform's own events
+
+	hueAppliedWord = "applied"
+	sinceWord      = "since"
+	yesWord        = "yes"
 )
 
 type platformView struct {
@@ -132,7 +137,7 @@ func platformStatusBlock(p *v1.Platform) stateBlock {
 	if c := st.Ready; c != nil && c.Status != condTrue {
 		b.Reasons = append(b.Reasons, countLink{Text: reasonOf(c), Class: "hue-degraded", Href: "#cond-Ready"})
 	}
-	if c := st.Contracts; c != nil && c.Status == "False" {
+	if c := st.Contracts; c != nil && c.Status == condFalse {
 		b.Reasons = append(b.Reasons, countLink{Text: reasonOf(c), Class: "hue-unknown", Href: "/?tab=catalogs#contracts"})
 	}
 	return newStateBlock(b)
@@ -561,7 +566,7 @@ func (h *Handler) platformEvents(r *http.Request, p *v1.Platform) platformEvents
 	want := ev.Filters.Values["eresource"]
 
 	follow := []string{"events:platform"}
-	platform := h.events(r, "/platform/events", nil, "")
+	platform := h.events(r, "/platform/events", nil)
 	ev.Feed.Problem = platform.Problem
 	items := platform.Items
 	ev.Total = len(platform.Items)
@@ -576,7 +581,7 @@ func (h *Handler) platformEvents(r *http.Request, p *v1.Platform) platformEvents
 	for _, n := range names {
 		follow = append(follow, "events:registration:"+n)
 		opt := selectOption{Value: "registration:" + n, Text: n, Selected: want == "registration:"+n}
-		feed := h.events(r, "/platform/registrations/"+url.PathEscape(n)+"/events", nil, "")
+		feed := h.events(r, "/platform/registrations/"+url.PathEscape(n)+"/events", nil)
 		if feed.Problem != nil {
 			// A registration whose feed was not read is offered with no count.
 			ev.Unread = append(ev.Unread, n)

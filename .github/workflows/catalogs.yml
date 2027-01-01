@@ -1,0 +1,76 @@
+name: Catalogs
+
+# Looks once a week whether the published docs bundles of OPM's catalogs hold something that the portal
+# does not know yet (internal/catalogs), and opens one issue that says so. It changes no code: this
+# repository does not let a workflow open a pull request. A bundle that cannot be verified fails the run.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 5 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  look:
+    name: Look for newer catalogs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Install Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.x
+
+      - name: Write the data again from the published bundles
+        run: task catalogs:update
+
+      - name: Open an issue when they changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: The portal does not know the newest catalogs of OPM
+        run: |
+          file=internal/catalogs/catalogs.json
+          if git diff --quiet -- "$file"; then
+            echo "The portal knows every published version."
+            exit 0
+          fi
+          git diff --stat -- "$file"
+          open=$(gh issue list --state open --limit 200 --json number,title --jq "map(select(.title == env.TITLE)) | length")
+          if [ "$open" -gt 0 ]; then
+            echo "The issue is open already."
+            exit 0
+          fi
+          body=$(mktemp)
+          minors() { jq -c '[.versions[].minor]' "$@"; }
+          {
+            echo "The published documentation of OPM's catalogs holds something that \`$file\` does not."
+            echo
+            echo "- The portal knows: $(git show "HEAD:$file" | minors)"
+            echo "- Published: $(minors "$file")"
+            echo
+            echo "Run \`task catalogs:update\`, read the change, and open a pull request with it. Until then the portal says"
+            echo "that it does not know a version that is missing."
+          } >"$body"
+          gh issue create --title "$TITLE" --body-file "$body"

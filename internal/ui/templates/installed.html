@@ -1,7 +1,7 @@
 {{define "content"}}{{$p := .}}{{with .Main}}{{$v := .}}
 <header class="head"><h1>Installed</h1><span class="shown" id="shown" data-follow="{{.Topic}}">{{.Count}}</span></header>
 <div class="stack">
-{{template "installed-filters" .Form}}
+{{template "filters" .Form}}
 <section class="stack" id="list" aria-label="Installed" data-follow="{{.Topic}}">
   {{if .UsesSet}}<p class="notice">Packages are not included, and neither are apps that the CLI applies: they do not record what they use.</p>{{end}}
   {{with .InstancesProblem}}{{template "could-not-read" .}}{{end}}
@@ -15,7 +15,7 @@
     <tbody data-keep-order>
     {{range .Rows}}
     <tr data-key="{{.Key}}" data-group="{{.Group}}">
-      <th scope="row"><span class="named"><span class="type" title="{{.KindWord}}">{{if eq .Kind "package"}}{{template "icon/package" 18}}{{else}}{{template "icon/box" 18}}{{end}}</span><span class="said">{{.KindWord}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="{{.Key}}">{{.Name}}</a><small>{{.Namespace}}{{range .Claims}} <span class="claim" data-axis="claim" data-state="{{.Circle}}" title="{{.Title}}">{{.Word}}</span>{{end}}</small></span></span></th>
+      {{template "app-cell" .}}
       {{range .Standings}}<td>{{template "standing" .}}</td>
       {{end}}<td class="from">{{if eq .Kind "package"}}<span class="mono">{{.Source}}</span><small{{with .Revision.Title}} title="{{.}}"{{end}}>{{.Revision.Text}}{{if .ShowPath}}, path {{.Path}}{{end}}</small>{{else}}<span class="mono">{{template "breakable" .Module.Path}}</span>{{with .Module.Version}}<small>{{.}}</small>{{end}}{{end}}</td>
       <td class="many">{{.Objects}}</td>
@@ -33,17 +33,3 @@
 </section>
 </div>
 {{end}}{{end}}
-
-{{define "installed-filters" -}}
-<form class="filters" method="get" action="{{.Action}}" role="search" aria-label="{{.Aria}}" hx-swap="outerHTML show:none" data-count="{{.ShownID}}" data-filters="{{.Filters.View.Key}}" hx-sync="this:replace" hx-replace-url="true">
-  {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
-  {{range .FieldsAt ""}}{{if .Search}}<label class="seek">{{template "icon/search" 18}}<span class="said">{{.Label}}</span><input class="field" id="{{.ID}}" name="{{.Name}}" type="search" value="{{.Value}}" placeholder="{{.Placeholder}}" autocomplete="off" spellcheck="false"></label>
-  {{else}}{{template "pick" .}}{{end}}{{end}}
-  <details id="more-filters"{{if .MoreSet}} open{{end}}><summary class="button quiet">{{template "icon/sliders-horizontal" 18}}<span class="more">More</span><span class="less">Less</span></summary></details>
-  {{if .Filters.Active}}<a class="button quiet fclear" href="{{.Filters.Clear}}" data-filters-explicit data-clear-filters="{{.Filters.View.Key}}">{{.ClearText}}</a>{{end}}
-  <button class="button strong apply" id="apply-{{.Filters.View.Key}}" type="submit">Apply</button>
-  <div class="more-fields">{{range .FieldsAt "more"}}{{template "pick" .}}{{end}}</div>
-  {{with .Chips}}<div class="chips">{{range .}}<a class="button quiet small fchip" href="{{.Remove}}" title="{{.Value}}" data-filters-explicit>{{.Label}}: {{.Text}}<span class="said">, remove this filter</span>{{template "icon/x" 14}}</a>{{end}}</div>{{end}}
-  {{range .Filters.Ignored}}<p class="notice" role="note"><span>The filter <span class="mono">{{.Name}}={{.Value}}</span> has a value that this page does not know, so it is ignored. <a class="link" href="{{.Remove}}" data-filters-explicit>Dismiss</a></span></p>{{end}}
-</form>
-{{- end}}

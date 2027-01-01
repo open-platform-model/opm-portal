@@ -93,14 +93,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) routes() {
 	h.mux.HandleFunc("/{$}", h.platformPage)
 	h.mux.HandleFunc("/installed", h.installedPage)
+	h.mux.HandleFunc("/providers", h.providersPage)
+	h.mux.HandleFunc("/catalogs", h.catalogsPage)
 	h.mux.HandleFunc("/catalog", h.catalogPage)
 	h.mux.HandleFunc("/instances", listRedirect(instanceKind.Topic))
 	h.mux.HandleFunc("/packages", listRedirect("package"))
 	for _, k := range []ownerKind{instanceKind, packageKind} {
 		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}", h.ownerPage(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/node", h.ownerNode(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/object", h.ownerObject(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/events", h.ownerEvents(k))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/node", movedPart(k, ""))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/object", movedPart(k, viewYAML))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/events", movedPart(k, viewEvents))
 	}
 	h.mux.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -171,29 +173,6 @@ func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true"
 // at the address of another one.
 const frameHeader = "OPM-Portal-Frame"
 
-// renderFragment writes one fragment template: alone for htmx, inside the
-// layout for a plain request, so every fragment link also works without
-// script.
-func (h *Handler) renderFragment(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
-	if r.Header.Get("HX-Request") != "true" || boosted(r) {
-		h.render(w, r, status, name, p)
-		return
-	}
-	t, ok := h.pages[name]
-	if !ok {
-		h.log.Error("no such fragment template", "fragment", name)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "content", p); err != nil {
-		h.log.Error("rendering a fragment", "fragment", name, "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	writeHTML(w, status, buf.Bytes(), h.log)
-}
-
 func writeHTML(w http.ResponseWriter, status int, body []byte, log *slog.Logger) {
 	hd := w.Header()
 	hd.Set("Content-Type", "text/html; charset=utf-8")
@@ -210,7 +189,7 @@ func writeHTML(w http.ResponseWriter, status int, body []byte, log *slog.Logger)
 // page is what the layout renders.
 type page struct {
 	Title string
-	// Nav names the active navigation entry: platform or installed.
+	// Nav names the active navigation entry, as navPages has it.
 	Nav string
 	// Header is what the page header says about the connection.
 	Header header
@@ -325,6 +304,8 @@ func navPages(size int) []navPage {
 	return []navPage{
 		{"platform", "/", "Platform", size},
 		{"installed", "/installed", "Installed", size},
+		{"providers", "/providers", "Providers", size},
+		{"catalogs", "/catalogs", "Catalogs", size},
 	}
 }
 

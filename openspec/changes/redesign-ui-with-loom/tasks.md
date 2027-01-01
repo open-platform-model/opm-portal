@@ -21,11 +21,11 @@
 
 ## 4. Events, Logs, Conditions, Provider, and the pages for providers and catalogs
 
-- [ ] 4.1 `internal/catalogs`: the contents of OPM's catalogs, the task that updates them, and the weekly look
-- [ ] 4.2 The tabs Events, Logs, Conditions and Provider of an app in the new look, and where the old tabs lead
-- [ ] 4.3 Providers, Catalogs and one catalog, with "Used by", contents and links to the documentation
-- [ ] 4.4 The tree filtered by a reason, and the links under "Uses"
-- [ ] 4.5 Remove the code of the old tabs and of the old page of a catalog
+- [x] 4.1 `internal/catalogs`: the contents of OPM's catalogs, the task that updates them, and the weekly look
+- [x] 4.2 The tabs Events, Logs, Conditions and Provider of an app in the new look, and where the old tabs lead
+- [x] 4.3 Providers, Catalogs and one catalog, with "Used by", contents and links to the documentation
+- [x] 4.4 The tree filtered by a reason, and the links under "Uses"
+- [x] 4.5 Remove the code of the old tabs and of the old page of a catalog
 
 ## 5. Home
 

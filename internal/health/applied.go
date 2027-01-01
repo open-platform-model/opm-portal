@@ -38,10 +38,12 @@ const (
 	conditionActive             = "Active"
 	conditionDrifted            = "Drifted"
 	conditionContractsFulfilled = "ContractsFulfilled"
+	conditionHealthy            = "Healthy"
 
 	reasonManagedExternally = "ManagedExternally"
 	reasonSuspended         = "Suspended"
 	reasonDependentsRemain  = "DependentsRemain"
+	reasonDeadline          = "ProgressDeadlineExceeded"
 
 	controllerGroup = "opmodel.dev"
 )

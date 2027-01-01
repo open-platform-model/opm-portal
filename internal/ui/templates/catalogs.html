@@ -1,0 +1,37 @@
+{{define "content"}}{{with .Main}}
+<header class="head"><h1>Catalogs</h1><span class="shown" id="shown" data-follow="{{.Follow}}">{{.Count}}</span></header>
+<div class="stack">
+{{template "chips" .Filters}}
+<section class="stack" id="list" aria-label="Catalogs" data-follow="{{.Follow}}">
+  {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .Locked}}<div class="notice" data-locked="platform">{{template "icon/lock" 18}}<p><b>Catalogs are locked.</b> You may not read the Platform, which has them.</p></div>
+  {{else}}
+  {{if .ClaimsLocked}}<div class="notice" data-locked="claims">{{template "icon/lock" 18}}<p><b>Claims are locked.</b> You may not list them, so a catalog that only a claim names is missing here.</p></div>{{end}}
+  {{if .Rows}}
+  <div class="sheet table apps brought">
+  <table>
+    <thead><tr><th scope="col">Catalog</th><th scope="col">State</th><th scope="col">Version</th><th scope="col">Where it comes from</th></tr></thead>
+    <tbody data-keep-order>
+    {{range .Rows}}
+    <tr data-key="catalog/{{.Path}}">
+      <th scope="row"><span class="named"><span class="type">{{template "icon/library" 18}}</span><span class="names"><a class="row-link mono" href="{{.Href}}" data-focus-key="catalog/{{.Path}}">{{template "breakable" .Path}}</a></span></span></th>
+      <td>{{template "standing" .Standing}}</td>
+      <td class="mono" data-label="Version">{{with .Version}}{{.}}{{else}}<span class="muted">not recorded</span>{{end}}</td>
+      <td class="from" data-label="Where it comes from">{{template "from" .From}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else if .Filters.Active}}<div class="empty"><b>Nothing matches</b><a class="link" href="{{.Filters.Clear}}" data-filters-explicit>Show all catalogs</a></div>
+  {{else}}<div class="empty"><b>There is no catalog</b>The Platform subscribes to none, and no provider brings one.</div>{{end}}
+  {{end}}
+</section>
+<div id="waiting" data-follow="{{.Follow}}">{{if .Waiting}}<section class="notice" id="missing" aria-labelledby="missing-h">{{template "icon/hourglass" 18}}<div class="stack tight">
+  <h2 id="missing-h">No provider brings {{if .Missing}}{{if eq (len .Missing) 1}}this contract{{else}}these contracts{{end}}{{else}}some contracts{{end}} yet</h2>
+  {{with .Missing}}<ul>{{range .}}<li class="mono" data-contract="{{.Full}}">{{template "contract" .}}</li>{{end}}</ul>{{end}}
+  <p>An app that needs {{if eq (len .Missing) 1}}it{{else}}one of them{{end}} waits until a provider does. No other app is held up.</p>
+  {{if .Message}}{{if .Missing}}<details><summary class="link">What the controller says{{template "icon/chevron-down" 16}}</summary><p class="whole">{{.Message}}</p></details>{{else}}<p class="whole">{{.Message}}</p>{{end}}{{end}}
+</div></section>{{end}}</div>
+</div>
+{{end}}{{end}}

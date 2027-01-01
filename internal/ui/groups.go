@@ -92,7 +92,7 @@ func claimState(c v1.ProviderClaim) standing {
 	case c.Verdict == verdictPending:
 		s.Circle, s.Word = circleWork, "claim waiting"
 	case c.Verdict == verdictRemovalBlocked:
-		s.Circle, s.Word = circleDone, "removal blocked"
+		s.Circle, s.Word = circleWork, "removal blocked"
 	case c.Verdict == verdictAccepted && c.Active:
 		s.Circle, s.Word = circleDone, "provider"
 	case c.Verdict == verdictAccepted:

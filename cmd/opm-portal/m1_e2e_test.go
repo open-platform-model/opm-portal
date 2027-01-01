@@ -159,7 +159,7 @@ func (s m1Session) providersAndCatalogs(t *testing.T) {
 }
 
 // providerToAppAndBack: the tab Provider lists the consumer under "Used by",
-// what the consumer uses leads to the catalog, and that page to the provider.
+// and the consumer names the provider beside the contract that it uses.
 func (s m1Session) providerToAppAndBack(t *testing.T) {
 	const provider, consumer = "/instances/default/backup-provider", "/instances/default/backup-consumer"
 	page := get(s.ctx, t, s.browser, s.base+provider+"?tab=provider", nil)
@@ -174,17 +174,8 @@ func (s m1Session) providerToAppAndBack(t *testing.T) {
 	}
 	app := get(s.ctx, t, s.browser, s.base+consumer, nil)
 	about := between(app.body, `id="about"`, "</section>")
-	var to string
-	for _, m := range regexp.MustCompile(`href="(/catalog\?[^"]+)"`).FindAllStringSubmatch(about, -1) {
-		if u, err := url.Parse(html.UnescapeString(m[1])); err == nil && u.Query().Get("path") == backupCatalog {
-			to = u.String()
-		}
-	}
-	if to == "" {
-		t.Fatalf("the consumer: %d, what it uses does not lead to %s:\n%s", app.status, backupCatalog, about)
-	}
-	if back := get(s.ctx, t, s.browser, s.base+to, nil); back.status != http.StatusOK || !strings.Contains(between(back.body, `id="main"`, "</main>"), `href="`+provider) {
-		t.Errorf("%s: %d, it does not lead back to the provider", to, back.status)
+	if app.status != http.StatusOK || !strings.Contains(about, `href="`+provider) {
+		t.Errorf("the consumer: %d, what it uses does not lead back to the provider:\n%s", app.status, about)
 	}
 }
 

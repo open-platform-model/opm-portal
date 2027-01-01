@@ -146,7 +146,7 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or
 Stuck, Health is Degraded or Missing, or a claim is refused. Not known: one of the two states or a
 claim is not known, or an object that counts for Health or a claim could not be read. On its way:
-Applying, Progressing, or a claim that waits. Suspended: the app is suspended. All is well:
+Applying, Progressing, or a claim that waits or whose removal is blocked. Suspended: the app is suspended. All is well:
 everything else.
 
 #### Scenario: A suspended app that is healthy

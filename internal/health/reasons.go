@@ -168,7 +168,7 @@ var reasonExplanations = map[string]Explanation{
 		Meaning:  "An object of the inventory is not healthy yet, or does not exist.",
 		NextStep: "Open the objects that are not ready and read their conditions and events.",
 	},
-	"ProgressDeadlineExceeded": {
+	reasonDeadline: {
 		Title:    "A rollout does not finish",
 		Meaning:  "A Deployment reports that its rollout stalled past its progress deadline.",
 		NextStep: "Open the Deployment's Pods and read their events and logs.",

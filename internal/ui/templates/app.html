@@ -7,14 +7,22 @@
 {{with .Problem}}{{template "app-problem" .}}{{else}}
 <nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Follow}}<span class="count" id="count-{{.Name}}" data-follow="{{.Follow}}">{{with .Count}}{{.}}{{end}}</span>{{end}}</a>{{end}}</nav>
 <div class="stack overview" hx-swap="outerHTML show:none">
-{{if eq .Tab "graph"}}{{template "graph" .}}{{else}}
+{{if eq .Tab "graph"}}{{template "graph" .}}
+{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}</section>
+{{else if .Logs}}{{template "logs" .}}
+{{else if .Tables}}{{template "app-conditions" .}}
+{{else if .Claims}}{{template "provider" .}}
+{{else}}
 <div class="stack" id="trouble" data-follow="{{.HeadFollow}}">
   {{range .Troubles}}{{template "trouble" .}}{{end}}
 </div>
 <div class="wide-left">
-  <section class="sheet" id="tree" aria-labelledby="tree-h" data-follow="{{.Topic}}"{{with .Keep}} data-keep="{{.}}"{{end}}>
+  <section class="sheet" id="tree" aria-labelledby="tree-h" data-follow="{{.Topic}}"{{with .Keep}} data-keep="{{.}}"{{end}}{{if .Tree.Reason}} data-filtered{{end}}>
     <h2 class="heading" id="tree-h">What it is made of</h2>
-    {{if .GraphProblem}}{{template "could-not-read" .GraphProblem}}{{else}}
+    {{with .Tree.Form}}{{template "filters" .}}{{end}}
+    {{with .Tree.Heading}}<p class="note" id="tree-shown">{{.}}</p>{{end}}
+    {{if .GraphProblem}}{{template "could-not-read" .GraphProblem}}{{else if .Tree.Problem}}{{template "could-not-read" .Tree.Problem}}
+    {{else if and .Tree.Reason (not .Tree.With)}}<div class="empty"><b>No object has this reason</b><a class="link" href="{{.Tree.All}}" data-filters-explicit>Show all objects</a></div>{{else}}
     {{with .Tree.Lines}}<ul class="tree">{{range .}}{{template "tree-line" .}}{{end}}</ul>{{end}}
     {{if .NothingYet}}<div class="empty"><b>Nothing is applied yet</b>Its objects stand here after the first run.</div>{{else if not .Tree.Lines}}<div class="empty"><b>It has no objects</b></div>{{end}}
     {{end}}
@@ -43,25 +51,12 @@
 {{else}}{{template "could-not-read" .}}{{end}}
 {{- end}}
 
-{{define "trouble" -}}
-<article class="trouble" data-by="{{.By}}" aria-label="{{.Name}}">
-  {{template "circle" circle "error" 24 false}}
-  <div class="grow">
-    <h2{{if .Raw}} class="mono"{{end}}>{{.Heading}}</h2>
-    {{with .Message}}<p class="whole">{{.}}</p>{{end}}
-    {{if or .Notes .Since (and .Title .Reason)}}<p class="note">{{if and .Title .Reason}}<span class="mono">{{.Reason}}</span>{{if or .Notes .Since}} · {{end}}{{end}}{{range .Notes}}{{.}} {{end}}{{if .Since}}Since {{template "time" .Since}}.{{end}}</p>{{end}}
-    {{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}
-  </div>
-  <div class="row">{{if .Show.Text}}<a class="button clear" href="{{.Show.Href}}" data-then="details">{{.Show.Text}}</a>{{end}}<a class="button quiet" href="{{.Events}}">Events</a></div>
-</article>
-{{- end}}
-
 {{define "tree-line" -}}
 <li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{end}}{{end}}</a></li>
 {{- end}}
 
 {{define "app-fact" -}}
-{{if .Time}}{{template "time" .Time}}{{else if .List}}<ul class="uses">{{range .List}}<li class="mono">{{template "breakable" .}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
+{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
 {{- end}}
 
 {{define "named-icon" -}}
@@ -90,7 +85,7 @@
 
 {{define "details-about" -}}
 {{if .Component}}<p class="note">A component is a part of the module and no object of Kubernetes, so it has no events and no YAML.</p>{{end}}
-{{with .Message}}<p class="notice whole"{{if eq $.Tone "degraded"}} data-by="error"{{end}}>{{.}}</p>{{end}}
+{{with .Message}}<p class="notice whole"{{if $.Bad}} data-by="error"{{end}}>{{.}}</p>{{end}}
 <dl class="facts">
   {{with .Ref}}{{with .Namespace}}<dt>Namespace</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Group}}<dt>API group</dt><dd class="mono">{{.}}</dd>{{end}}{{end}}
   {{with .Health}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{if .Partial}}<dt>Partial</dt><dd>Some objects could not be read and were left out.</dd>{{end}}{{if .NotLive}}<dt>Not live</dt><dd>Some objects are read again from time to time.</dd>{{end}}{{end}}
@@ -163,4 +158,79 @@
 {{- if .Folds}}<g class="turn" transform="translate({{.TurnX}} {{.TurnY}})">{{if .Open}}{{template "icon/chevron-down" 18}}{{else}}{{template "icon/chevron-right" 18}}{{end}}</g>{{end -}}
 {{if .Href}}</a>{{else}}</g>{{end}}
 {{- with .FoldPods}}<a class="fold-pods" href="{{.}}" tabindex="0" data-fold-pods data-focus-key="fold:{{$.ID}}" data-then="{{nodeKey $.ID}}" aria-label="{{$.FoldName}}"><title>{{$.FoldName}}</title><rect class="pad" x="{{$.TurnX}}" y="{{$.Y}}" width="24" height="{{$.H}}"/><g class="turn" transform="translate({{$.TurnX}} {{$.TurnY}})">{{template "icon/chevron-down" 18}}</g></a>{{end}}
+{{- end}}
+
+{{/* logs is the tab Logs. The page script brings the lines and the state. */}}
+{{define "logs" -}}
+<section class="stack" id="logs" aria-label="Logs" data-follow="{{.Topic}}">
+{{with .Logs}}{{if .Pane}}
+  {{with .Hint.Text}}<p class="notice log-hint"><span>{{.}} <a class="link" href="{{$.Logs.Hint.Href}}">Events of the Pod</a></span></p>{{end}}
+  <p class="notice without-script">The lines of a log come in with the script of this page, and it does not run.</p>
+  <div class="sheet framed log" id="{{.Pane.ID}}" data-stay data-log-topic="{{.Pane.Topic}}" data-log-previous="{{.Pane.Previous}}">
+    <header>{{with .Form}}<form class="filters" method="get" action="{{.Action}}" aria-label="{{.Aria}}" hx-swap="outerHTML show:none" data-filters="{{.Filters.View.Key}}" hx-sync="this:replace" hx-replace-url="true">{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}{{template "pick" .}}{{end}}<button class="button strong apply" id="apply-{{.Filters.View.Key}}" type="submit">Show</button></form>{{end}}
+      <span class="grow"></span>
+      <span class="log-state" role="status">{{template "log-standing" index .States 0}}</span><span class="log-states" hidden>{{range .States}}{{template "log-standing" .}}{{end}}</span>
+      <span class="row with-script"><button type="button" class="button quiet small" data-log-before aria-pressed="false">Before the restart</button><button type="button" class="button quiet small" data-log-wrap aria-pressed="false">Wrap lines</button></span></header>
+    <pre class="code log-lines" tabindex="0" role="region" aria-label="Log of {{.Pane.Container}} in {{.Pane.Pod}}"></pre>
+  </div>
+{{else if $.Health.Partial}}<div class="notice" data-locked="pods">{{template "icon/lock" 18}}<p><b>No Pod that you may read.</b> Logs come from Pods, and some objects of this app could not be read.</p></div>
+{{else}}<div class="empty"><b>No Pod{{if $.NothingYet}} yet{{end}}</b>Logs come from Pods, and {{if $.NothingYet}}nothing is applied so far{{else}}this app runs none{{end}}.</div>{{end}}{{end}}
+</section>
+{{- end}}
+
+{{define "log-standing" -}}
+<span class="standing" data-is="{{.Is}}">{{template "circle" circle .Circle 18 true}}<span>{{.Word}}</span></span>
+{{- end}}
+
+{{define "app-conditions" -}}
+<section class="stack" id="conditions" aria-label="Conditions" data-follow="{{.HeadFollow}}">
+{{range .Tables}}<div class="part">
+  <h2 class="heading">{{if .Claim}}The claim <span class="mono">{{template "breakable" .Of}}</span>{{else}}Of the app{{end}}</h2>
+  {{if .Locked}}<div class="notice" data-locked="claim">{{template "icon/lock" 18}}<p>{{.Locked}}</p></div>
+  {{else if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .Rows}}<div class="sheet table told">
+  <table data-of="{{.Of}}">
+    <thead><tr><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">What the cluster says</th><th scope="col">Since</th></tr></thead>
+    <tbody>
+    {{range .Rows}}<tr data-condition="{{.Type}}">
+      <td class="mono">{{.Type}}</td>
+      <td><span class="standing">{{template "circle" circle .Circle 18 true}}<span>{{.Status}}</span></span></td>
+      <td class="says">{{with .Reason}}<span class="mono">{{.}}</span>{{end}}{{with .Meaning}}<span class="line">{{.}}</span>{{end}}{{with .Message}}<span class="line whole">{{.}}</span>{{end}}{{with .Next}}<span class="line"><b>What to do:</b> {{.}}</span>{{end}}</td>
+      <td class="muted" data-label="Since">{{if .LastTransitionTime}}{{template "time" .LastTransitionTime}}{{else}}not recorded{{end}}</td>
+    </tr>
+    {{end}}</tbody>
+  </table>
+  </div>
+  {{else}}<div class="empty"><b>No condition is written yet</b>The controller writes them on its first run.</div>{{end}}
+</div>
+{{end}}</section>
+{{- end}}
+
+{{define "provider" -}}
+{{with .Claims}}
+<section class="stack" id="provider" aria-label="Provider" data-follow="{{$.HeadFollow}}">
+{{with .Problem}}{{template "could-not-read" .}}{{end}}
+{{range .Claims}}<article class="claim stack" data-registration="{{.Registration}}" aria-label="The claim {{.Registration}}">
+  {{if .Access}}<div class="notice" data-locked="claim">{{template "icon/lock" 18}}<p>{{.Access}}</p></div>
+  {{else if .Reason}}<div class="notice"{{if .Bad}} data-by="error"{{end}}>{{if .Bad}}{{template "icon/triangle-alert" 18}}{{else}}{{template "icon/hourglass" 18}}{{end}}<div class="stack tight"><p><b>{{if .Bad}}OPM refused the claim:{{else}}{{.Standing.Word}}:{{end}}</b> <span class="mono">{{.Reason}}</span></p>{{with .Meaning}}<p>{{.}}</p>{{end}}{{with .Message}}<p class="whole">{{.}}</p>{{end}}{{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}</div></div>{{end}}
+  <div class="wide-left">
+    <section class="sheet provides"><h2 class="heading">What it provides</h2>
+      {{if .Provides}}<ul class="list contents">{{range .Provides}}<li data-contract="{{.Full}}"><span class="grow"><b class="mono">{{template "contract" .}}</b>{{with .Sentence}}<small>{{.}}</small>{{end}}</span>{{if .Used}}<a class="button quiet small" href="{{.Href}}" title="The apps that use it">{{.Used}}</a>{{end}}</li>{{end}}</ul>
+      {{else if .Nothing}}<div class="empty"><b>{{.Nothing}}</b></div>
+      {{else if $.Claims.Locked}}<div class="notice" data-locked="platform">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read the Platform, which lists what it provides.</p></div>
+      {{else}}<p class="note">What it provides is not known.</p>{{end}}
+    </section>
+    <section class="sheet claimed"><h2 class="heading">The claim</h2><dl class="facts">
+      <dt>State</dt><dd><span class="standing">{{template "circle" circle .Standing.Circle 18 true}}<span title="{{.Standing.Title}}">{{.Standing.Word}}</span></span></dd>
+      <dt>Registration</dt><dd class="mono">{{template "breakable" .Registration}}</dd>
+      <dt>Catalog</dt><dd>{{if .Catalog}}<a class="link mono" href="{{.CatalogHref}}">{{template "breakable" .Catalog}}</a>{{else if or .Access $.Claims.Locked}}Locked{{else}}<span class="muted">not known</span>{{end}}</dd>
+      <dt>Version</dt><dd>{{if .Version}}<span class="mono">{{.Version}}</span>{{else if or .Access $.Claims.Locked}}Locked{{else}}<span class="muted">not known</span>{{end}}</dd>
+      {{with .Taken}}<dt>Taken in</dt><dd>{{.}}</dd>{{end}}
+      {{with .Names}}<dt>Names as provider</dt><dd class="mono">{{template "breakable" .}}</dd>{{end}}
+    </dl></section>
+  </div>
+</article>{{end}}
+</section>
+{{with .Users}}{{template "users" .}}{{end}}
+{{end}}
 {{- end}}

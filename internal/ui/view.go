@@ -399,13 +399,3 @@ func newestFirst(x, y *time.Time) int {
 	}
 	return y.Compare(*x)
 }
-
-// providerPills builds one provider badge for each registration an item
-// holds. The tooltip ids are unique on the page.
-func providerPills(kind string, ref v1.ObjectRef, claims []v1.ProviderClaim) []tipData {
-	out := make([]tipData, 0, len(claims))
-	for i, c := range claims {
-		out = append(out, providerPill(c, fmt.Sprintf("tip-prov-%s-%s-%s-%d", kind, ref.Namespace, ref.Name, i)))
-	}
-	return out
-}

@@ -53,7 +53,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 	}
 	asked := r.URL.Query().Get("view")
 	d.nodePanel = h.panel(r, g, id, panelContext{
-		owner: v.Kind, base: v.Base, firstContainer: v.firstContainer, self: v,
+		owner: v.Kind, base: v.Base, self: v,
 		bare: asked == viewEvents || asked == viewYAML,
 	})
 	n := findNode(g, id)
@@ -62,7 +62,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		return d
 	}
 	d.name(n)
-	if ln.query.Get("focus") != id {
+	if ln.tab != tabGraph || ln.query.Get("focus") != id {
 		d.InGraph = ln.inGraph(id)
 	}
 	if c := componentOf(g, n); c != nil {
@@ -72,11 +72,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.LockedText = accessText(n.Access)
 		return d
 	}
-	if d.Root {
-		d.Standings = []standing{controllerStanding(v.Reconcile), healthStanding(v.Health)}
-	} else if s := nodeStanding(n); s != nil {
-		d.Standings = []standing{*s}
-	}
+	d.Standings = d.standings(v, n)
 	d.tabs(d.ofItsOwn(n), asked, ln)
 	if n.Ref != nil && isPod(*n.Ref) && !n.Missing {
 		d.Log = logHref(v, n.Ref.Name)
@@ -87,11 +83,22 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		if !d.Root {
 			q = refQuery(*n.Ref)
 		}
-		d.Events = h.events(r, v.Base+"/events", q, "")
+		d.Events = h.events(r, v.Base+"/events", q)
 	case viewYAML:
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// standings are the two states of the app itself, and the one of anything else.
+func (d *detailsView) standings(v *ownerView, n *v1.GraphNode) []standing {
+	if d.Root {
+		return []standing{controllerStanding(v.Reconcile), healthStanding(v.Health)}
+	}
+	if s := nodeStanding(n); s != nil {
+		return []standing{*s}
+	}
+	return nil
 }
 
 // withoutBox says why the object has no box. Without a word it is gone.
@@ -181,16 +188,15 @@ func (o objectYAML) Lines() []string {
 // hasObject says whether the app has the object of the node id, also without a
 // box, and whether it is an old revision.
 func (v *ownerView) hasObject(id string) (held, old bool) {
-	cs := v.allComponents()
-	for i := range cs {
-		for j := range cs[i].Objects {
-			o := &cs[i].Objects[j]
+	for i := range v.Components {
+		for j := range v.Components[i].Objects {
+			o := &v.Components[i].Objects[j]
 			if objectNodeID(o.Ref) == id {
 				return true, false
 			}
-			for k := range o.InventoryObject.Children {
-				if ch := &o.InventoryObject.Children[k]; objectNodeID(ch.Ref) == id {
-					return true, isOldRevision(ch)
+			for k := range o.Children {
+				if c := &o.Children[k]; objectNodeID(c.Ref) == id {
+					return true, c.Ref.Kind == kindReplicaSet && c.Replicas != nil && *c.Replicas == 0
 				}
 			}
 		}

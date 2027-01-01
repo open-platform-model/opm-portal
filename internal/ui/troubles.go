@@ -134,7 +134,7 @@ func badHealth(state string) bool { return state == healthDegraded || state == h
 // causesOf lists the objects that the reader may read and that are not well,
 // the one to tell of first. locked says that there are objects it may not read.
 func causesOf(v *ownerView) (causes []cause, locked bool) {
-	comps := v.allComponents()
+	comps := v.Components
 	for i := range comps {
 		for j := range comps[i].Objects {
 			o := &comps[i].Objects[j]
@@ -147,14 +147,14 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 				causes = append(causes, cause{ref: o.Ref, health: *o.Health, podsUnread: o.ChildrenUnread})
 			}
 			locked = locked || o.ChildrenUnread
-			for k := range o.InventoryObject.Children {
-				ch := &o.InventoryObject.Children[k]
+			for k := range o.Children {
+				ch := &o.Children[k]
 				if !badHealth(ch.Health.State) {
 					continue
 				}
 				c := cause{ref: ch.Ref, health: ch.Health, depth: 1}
-				for n := range o.InventoryObject.Children {
-					if s := o.InventoryObject.Children[n]; n != k && isPod(s.Ref) {
+				for n := range o.Children {
+					if s := o.Children[n]; n != k && isPod(s.Ref) {
 						c.siblings = append(c.siblings, s)
 					}
 				}

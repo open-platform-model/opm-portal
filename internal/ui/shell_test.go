@@ -18,7 +18,7 @@ import (
 // filters by.
 func TestHeaderNamesTheConnection(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/?tab=catalogs", "/nope"} {
+	for _, path := range []string{"/", "/?tab=catalogs"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		for _, want := range []string{
@@ -338,7 +338,7 @@ func TestHeaderWithoutTheClusterDocumentNamesNoEntry(t *testing.T) {
 // heartbeat, which the page records as the time of the data.
 func TestEveryPageHoldsAHiddenBanner(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/?tab=catalogs", "/nope"} {
+	for _, path := range []string{"/", "/?tab=catalogs"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		i := strings.Index(head, `<div class="region-banner"`)

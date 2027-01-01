@@ -396,14 +396,14 @@ func TestProvidersThatMayNotBeRead(t *testing.T) {
 	saysNot(t, "no claim at all", main, "locked")
 }
 
-// TestProvidersFollowWhatTheyShow: the Platform with its claims, and the apps
-// that they are counted from.
+// TestProvidersFollowWhatTheyShow: the Platform with its claims, and for the
+// providers the apps that they are counted from. The catalogs count no app.
 func TestProvidersFollowWhatTheyShow(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, page := range []string{"/providers", "/catalogs"} {
+	for page, instances := range map[string]bool{"/providers": true, "/catalogs": false} {
 		list := findByID(parsed(t, s.get(t, page).body), "list")
-		if list == nil || !follows(list, "platform") || !follows(list, "instances") {
-			t.Errorf("%s: the list does not follow the Platform and the instances", page)
+		if list == nil || !follows(list, "platform") || follows(list, "instances") != instances {
+			t.Errorf("%s: the list does not follow the Platform, or follows the instances, which should be %v", page, instances)
 		}
 	}
 }

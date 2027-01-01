@@ -32,11 +32,13 @@ const (
 	circleStopped = "stopped"
 	circleError   = "error"
 	circleUnknown = "unknown"
+	circlePlanned = "planned"
 )
 
 var middle = [14]float64{12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12}
 
 var circleShapes = map[string]circleShape{
+	circlePlanned: {says: "Planned", line: middle, lineWidth: 0, dot: [3]float64{12, 12, 0}, ringWidth: 1.5},
 	circleWork:    {says: "At work", line: middle, lineWidth: 7, dot: [3]float64{12, 12, 0}, ringWidth: 2},
 	circleStopped: {says: "Stopped", line: [14]float64{8, 12, 9.3, 12, 10.6, 12, 12, 12, 13.3, 12, 14.6, 12, 16, 12}, lineWidth: 2.4, dot: [3]float64{12, 12, 0}, ringWidth: 2},
 	circleDone:    {says: "Finished", line: [14]float64{7.8, 12.3, 8.8, 13.3, 9.8, 14.3, 10.8, 15.3, 12.6, 13.4, 14.4, 11.4, 16.2, 9.5}, lineWidth: 2, dot: [3]float64{12, 12, 0}, ringWidth: 2},

@@ -255,6 +255,19 @@ tasks:
       - .bin/opm-docs check --project opm-portal
 
   #########################
+  ## What the catalogs of OPM hold
+  #########################
+  # internal/catalogs holds the contents of OPM's catalogs, made from their published docs bundles. opm-docs accepts
+  # only bundles that the signer in hack/catalogs/bundles.cue signed.
+  catalogs:update:
+    desc: Write internal/catalogs/catalogs.json from the signed docs bundles of OPM's catalogs (needs the network; CI looks weekly whether it is due)
+    deps: [tools:opm-docs]
+    cmds:
+      - rm -rf out/catalogs
+      - .bin/opm-docs pull --config hack/catalogs/bundles.cue --out out/catalogs
+      - go run ./hack/catalogs out/catalogs internal/catalogs/catalogs.json
+
+  #########################
   ## Release tasks
   #########################
   deps:release-check:

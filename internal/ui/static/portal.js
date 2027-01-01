@@ -183,97 +183,33 @@
   });
 
   // ---- Loading ----
-  // htmx requests are the only ones counted (the stream's refresh, a log
-  // or topic POST use fetch). The registry is a Map keyed by the request,
-  // not a counter: one request may fire more than one end event (an
-  // error answer fires responseError, then afterRequest), and a second
-  // delete of the same key does nothing. A request that runs for a second
-  // sets body.is-loading (the bar on the header); while one of them
-  // targets #detail, that panel is aria-busy and says "Loading..." in
-  // its first line. The bar ends when the last request has ended. Only
-  // classes, attributes and text are set, never style.
-  var openRequests = new Map();
-  // Topics whose refresh found a request open into #detail: the refresh left
-  // the panel alone, and re-marks them when that request has ended.
-  var heldTopics = new Set();
+  // htmx requests are the only ones counted (the stream's refresh, a topic
+  // POST use fetch). The registry is a Set of the requests, not a counter: one
+  // request may fire more than one end event (an error answer fires
+  // responseError, then afterRequest), and a second delete of the same one does
+  // nothing. A request that runs for a second sets body.is-loading (the bar at
+  // the top), which ends when the last request has ended. Only classes are set,
+  // never style.
+  var openRequests = new Set();
   var loadingTimer = 0;
-  var loadingShown = false;
-
-  function paintLoading() {
-    body.classList.toggle("is-loading", loadingShown);
-    var detail = document.getElementById("detail");
-    if (!detail) {
-      return;
-    }
-    var busy = false;
-    if (loadingShown) {
-      openRequests.forEach(function (target) {
-        if (target === detail || (target && target.id === "detail")) {
-          busy = true;
-        }
-      });
-    }
-    var line = detail.querySelector(":scope > .detail-loading");
-    if (busy) {
-      detail.setAttribute("aria-busy", "true");
-      if (!line) {
-        line = document.createElement("p");
-        line.className = "detail-loading";
-        line.textContent = "Loading...";
-        detail.insertBefore(line, detail.firstChild);
-      }
-    } else {
-      detail.removeAttribute("aria-busy");
-      if (line) {
-        line.remove();
-      }
-    }
-  }
-
-  // detailBusy says a request into the details panel is open.
-  function detailBusy() {
-    var busy = false;
-    openRequests.forEach(function (target) {
-      if (target && target.id === "detail") {
-        busy = true;
-      }
-    });
-    return busy;
-  }
 
   function requestStarted(evt) {
     var xhr = evt.detail && evt.detail.xhr;
     if (!xhr) {
       return;
     }
-    openRequests.set(xhr, evt.detail.target || null);
-    if (!loadingTimer && !loadingShown) {
-      loadingTimer = window.setTimeout(function () {
-        loadingTimer = 0;
-        loadingShown = openRequests.size > 0;
-        paintLoading();
-      }, 1000);
-    } else if (loadingShown) {
-      paintLoading();
+    openRequests.add(xhr);
+    if (!loadingTimer) {
+      loadingTimer = window.setTimeout(function () { body.classList.add("is-loading"); }, 1000);
     }
   }
 
   function requestEnded(evt) {
-    var xhr = evt.detail && evt.detail.xhr;
-    if (!xhr) {
-      return;
-    }
-    openRequests.delete(xhr);
+    openRequests.delete(evt.detail && evt.detail.xhr);
     if (openRequests.size === 0) {
       window.clearTimeout(loadingTimer);
       loadingTimer = 0;
-      loadingShown = false;
-    }
-    paintLoading();
-    if (heldTopics.size > 0 && !detailBusy()) {
-      var held = heldTopics;
-      heldTopics = new Set();
-      held.forEach(changed);
+      body.classList.remove("is-loading");
     }
   }
 
@@ -520,7 +456,7 @@
   document.addEventListener("htmx:beforeRequest", function (evt) {
     var elt = evt.detail && evt.detail.elt;
     var own = !!(elt && elt.matches && elt.matches("form[data-filters]"));
-    var chip = !!(elt && elt.matches && elt.matches("a.fchip, a.fclear") && elt.closest("form[data-filters]"));
+    var chip = !!(elt && elt.matches && elt.matches("a.chip, a.fchip, a.fclear") && elt.closest("form[data-filters]"));
     if (typingTimer && !own) {
       disarmFilter();
     }
@@ -664,6 +600,13 @@
     lost = state !== "live";
     setLive(state === "live", word);
     showBanner(state, word);
+    if (lost) {
+      document.querySelectorAll("[data-following]").forEach(function (d) {
+        if (d.querySelector('.log-state [data-is="live"], .log-state [data-is="connecting"]')) {
+          showLogState(d, "lost");
+        }
+      });
+    }
   }
 
   function pad2(n) {
@@ -842,7 +785,6 @@
     // resync; one already in flight at that event reads the old render.
     var isResync = resyncing;
     var epoch = resyncEpoch;
-    markViewOld(topics);
     if (regions.length === 0) {
       if (isResync && connected && !expired) {
         settleLive();
@@ -882,20 +824,13 @@
         if (!next || !el.isConnected) {
           return;
         }
-        if (el.id === "detail" && detailBusy()) {
-          // htmx resolved its target when the request started; replacing the
-          // panel under it would drop the response. Try again when it ends.
-          words(el.getAttribute("data-follow")).forEach(function (t) { heldTopics.add(t); });
-          return;
-        }
         keepOpen(el, next);
         keepOrder(el, next);
         var fresh = document.importNode(next, true);
         var shown = fresh;
-        if (mergeLogs(el, fresh)) {
+        if (mergeAround(el, fresh)) {
           shown = el;
         } else {
-          el.querySelectorAll("details.log").forEach(unfollow);
           var at = scrolls(el);
           dress(fresh);
           el.replaceWith(fresh);
@@ -908,7 +843,7 @@
         window.setTimeout(function () { shown.classList.remove("refreshed"); }, 900);
       });
       recount(doc);
-      syncDetailFollow();
+      followLogs();
       lookAt(view);
       refocus(focused);
       if (isResync && epoch === resyncEpoch && connected && !expired) {
@@ -923,50 +858,6 @@
       inflight = false;
       schedule();
     });
-  }
-
-  // The details panel follows the page while it holds a node panel: #detail
-  // carries data-topics always, and data-follow (the same topics) exactly while
-  // it holds no YAML or Events view. A view is a fragment the address does not
-  // hold, so a refresh does not replace it; markViewOld shows its note instead.
-  function syncDetailFollow() {
-    var d = document.getElementById("detail");
-    if (!d) {
-      return;
-    }
-    var topics = d.getAttribute("data-topics");
-    if (topics && !d.querySelector("[data-view]")) {
-      d.setAttribute("data-follow", topics);
-    } else {
-      d.removeAttribute("data-follow");
-    }
-  }
-
-  document.addEventListener("htmx:afterSwap", function (evt) {
-    var t = evt.detail && evt.detail.target;
-    if (t && t.id === "detail") {
-      syncDetailFollow();
-    }
-  });
-
-  // markViewOld shows the note of a YAML or Events view in the panel once a
-  // topic the panel follows has changed. Nothing else in the view changes.
-  function markViewOld(topics) {
-    var d = document.getElementById("detail");
-    var note = d && d.querySelector("[data-view] > .stale-note[hidden]");
-    if (!note) {
-      return;
-    }
-    var mine = words(d.getAttribute("data-topics"));
-    var hit = false;
-    topics.forEach(function (t) {
-      if (mine.indexOf(t) >= 0) {
-        hit = true;
-      }
-    });
-    if (hit) {
-      note.hidden = false;
-    }
   }
 
   // keepOpen carries the open state of details groups with an id from the
@@ -1000,9 +891,14 @@
           }
         });
       } else if (document.activeElement !== sel) {
-        var value = sel.value;
-        sel.replaceChildren.apply(sel, Array.from(next.options, function (o) { return document.importNode(o, true); }));
-        sel.value = value;
+        // What is picked stays picked, also when it is gone: the log of a Pod
+        // that ended can still be read.
+        var picked = sel.options[sel.selectedIndex];
+        sel.replaceChildren.apply(sel, Array.from(next.children, function (o) { return document.importNode(o, true); }));
+        if (picked && !Array.from(sel.options).some(function (o) { return o.value === picked.value; })) {
+          sel.appendChild(picked);
+        }
+        sel.value = picked ? picked.value : "";
       }
     });
   }
@@ -1083,50 +979,45 @@
     }
   }
 
-  // mergeLogs refreshes a region holding log panes in place, from its
-  // fresh render: a kept pane is never detached, because a detached element
-  // loses its scroll offset, its tail and keyboard focus. A pane the fresh
-  // render still lists stays as it is, with its text, open state and
-  // stream; a Pod new since the last render gets the fresh, closed pane,
-  // appended to the list. An open pane whose Pod is gone stays, marked
-  // gone, so its last lines can still be read; a closed one is removed and
-  // stops following. The rest of the region, around the list, is replaced
-  // from the fresh render. It answers false, changing nothing, when either
-  // render has no pane list as a direct child.
-  function mergeLogs(el, fresh) {
-    var list = el.querySelector(":scope > .logs");
-    var next = fresh.querySelector(":scope > .logs");
-    if (!list || !next) {
+  // mergeAround brings a region up to date around what has to stay as it is: a
+  // filter form that somebody may be typing in, and a log with its lines, its
+  // place and the focus (data-stay). Such a part is never taken out of the page,
+  // because it would lose all of that. The log of a Pod that is gone stays too
+  // and says so. It answers false, and changes nothing, for a region without
+  // such a part.
+  function mergeAround(el, fresh) {
+    var stays = function (c) { return c.hasAttribute("data-stay"); };
+    var old = Array.from(el.children).filter(stays);
+    if (old.length === 0) {
       return false;
     }
-    list.querySelectorAll("details.log").forEach(function (d) {
-      var twin = d.id ? next.querySelector("#" + CSS.escape(d.id)) : null;
+    var twins = new Map();
+    var gone = false;
+    old.forEach(function (c) {
+      var twin = Array.from(fresh.children).find(function (n) { return stays(n) && n.id === c.id; });
       if (twin) {
-        d.classList.remove("log-gone");
-        twin.remove();
-      } else if (d.open) {
-        d.classList.add("log-gone");
+        twins.set(twin, c);
+      } else if (c.hasAttribute("data-log-topic")) {
+        gone = true;
+        showLogState(c, "gone");
       } else {
-        unfollow(d);
-        d.remove();
+        c.remove();
       }
     });
-    next.querySelectorAll("details.log").forEach(function (d) {
-      list.appendChild(d);
-    });
+    if (gone) {
+      fresh.querySelectorAll(":scope > [data-stay], :scope > .empty").forEach(function (n) { n.remove(); });
+    }
     Array.from(el.childNodes).forEach(function (n) {
-      if (n !== list) {
+      if (old.indexOf(n) < 0) {
         el.removeChild(n);
       }
     });
-    var before = true;
+    var at = el.firstChild;
     Array.from(fresh.childNodes).forEach(function (n) {
-      if (n === next) {
-        before = false;
-      } else if (before) {
-        el.insertBefore(n, list);
+      if (twins.has(n)) {
+        at = twins.get(n).nextSibling;
       } else {
-        el.appendChild(n);
+        el.insertBefore(n, at);
       }
     });
     Array.from(el.attributes).forEach(function (a) {
@@ -1138,15 +1029,6 @@
       el.setAttribute(a.name, a.value);
     });
     return true;
-  }
-
-  // unfollow stops the stream a pane follows, for a pane leaving the page.
-  function unfollow(d) {
-    var f = d.getAttribute("data-following");
-    if (f) {
-      logTopics.delete(f);
-      sync();
-    }
   }
 
   if (listener) {
@@ -1223,7 +1105,7 @@
       var data = parse(evt);
       if (data && data.topic) {
         logLines(data.topic, [data.item], false);
-        logState(data.topic, "ended");
+        logState(data.topic, endStates[(data.item || {}).reason] || "ended");
       }
     });
     listener.addEventListener("sse:closed", function (evt) {
@@ -1237,7 +1119,7 @@
         el.classList.add("topic-closed");
         el.setAttribute("title", "No longer live: " + (data.code || "closed"));
       });
-      logState(data.topic, "closed: " + (data.code || "closed"));
+      logState(data.topic, data.code === "not_found" ? "gone" : "lost");
     });
 
     // The session ended. The extension closes the stream on this event
@@ -1275,122 +1157,159 @@
   });
 
   // ---- Logs ----
+  // The tab Logs has one log. The server draws its place, and its lines come
+  // over the stream: each line of the container has a number, which the
+  // stylesheet shows, and what the portal itself says stands between them
+  // without one.
   var maxLogLines = 2000;
+  // endStates are the states of a log whose read ended for this reason. Every
+  // other reason is the end of the log.
+  var endStates = {
+    upstream_closed: "lost", unavailable: "lost", pod_not_found: "gone", container_not_found: "gone",
+    container_waiting: "none", no_previous: "none"
+  };
+  var endWords = {
+    container_stopped: "The container stopped. This is the end of its log.",
+    completed: "This is the end of the log.",
+    upstream_closed: "The cluster ended the connection, and the container may still run. Open the page again to go on.",
+    container_waiting: "The container has not started yet, so there is no log.",
+    container_not_found: "The Pod has no such container any more.",
+    no_previous: "The container did not start again so far, so there is no log from before.",
+    pod_not_found: "The Pod is gone.",
+    unavailable: "The log could not be read."
+  };
 
-  function paneFor(topic) {
-    var found = null;
-    document.querySelectorAll("details.log").forEach(function (d) {
-      if (d.getAttribute("data-following") === topic) {
-        found = d;
-      }
+  function logFor(topic) {
+    return Array.from(document.querySelectorAll("[data-log-topic]")).find(function (d) {
+      return d.getAttribute("data-following") === topic;
     });
-    return found;
   }
 
-  function logState(topic, text) {
-    var d = paneFor(topic);
+  // showLogState puts the circle and the word of a state into the head of a
+  // log. The server drew one of each.
+  function showLogState(d, is) {
+    var place = d.querySelector(".log-state");
+    var want = d.querySelector('.log-states [data-is="' + is + '"]');
+    if (place && want && (!place.firstElementChild || place.firstElementChild.getAttribute("data-is") !== is)) {
+      place.replaceChildren(want.cloneNode(true));
+    }
+  }
+
+  function logState(topic, is) {
+    var d = logFor(topic);
     if (d) {
-      var s = d.querySelector(".log-state");
-      if (s) {
-        s.textContent = text;
-      }
+      showLogState(d, is);
     }
   }
 
-  function lineText(m) {
-    if (!m) {
-      return "";
+  // markText is what the portal says between the lines.
+  function markText(m) {
+    var n = m.dropped || 0;
+    if (m.type === "end") {
+      return endWords[m.reason] || endWords.completed;
     }
-    switch (m.type) {
-      case "line":
-        return (m.text || "") + (m.cut ? "  [cut " + m.cut + " bytes]" : "");
-      case "marker":
-        return "[" + (m.marker || "marker") + (m.dropped ? ": " + m.dropped + " lines dropped" : "") + "]";
-      case "end":
-        return "[end of stream" + (m.reason ? ": " + m.reason : "") + "]";
-      default:
-        return m.text ? m.text : "[" + (m.type || "message") + "]";
+    if (m.marker === "skipped") {
+      return n + (n === 1 ? " older line is" : " older lines are") + " left out here.";
     }
+    if (n) {
+      return n + (n === 1 ? " line is" : " lines are") + " left out here, because the log is faster than the portal shows it.";
+    }
+    return m.text || "Something is left out here.";
   }
 
   function logLines(topic, items, replace) {
-    var d = paneFor(topic);
-    if (!d) {
-      return;
-    }
-    var pre = d.querySelector(".log-pane");
+    var d = logFor(topic);
+    var pre = d && d.querySelector(".log-lines");
     if (!pre) {
       return;
     }
-    var atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
+    var at = pre.scrollTop;
+    var atBottom = at + pre.clientHeight >= pre.scrollHeight - 8;
     if (replace) {
-      pre.textContent = "";
+      emptyLog(d);
     }
+    var n = Number(pre.getAttribute("data-lines")) || 0;
     items.forEach(function (m) {
-      var line = document.createElement("span");
-      if (m && m.type !== "line") {
-        line.className = "mark";
+      if (!m) {
+        return;
       }
-      line.textContent = lineText(m) + "\n";
-      pre.appendChild(line);
+      var line = document.createElement("span");
+      if (m.type === "line") {
+        n++;
+        line.setAttribute("data-n", String(n));
+        var words = line.appendChild(document.createElement("span"));
+        words.textContent = (m.text || "") + (m.cut ? " … " + m.cut + " more bytes are left out" : "");
+      } else {
+        line.className = "mark";
+        line.textContent = markText(m);
+      }
+      pre.append(line, "\n");
     });
-    while (pre.childNodes.length > maxLogLines) {
-      pre.removeChild(pre.firstChild);
+    pre.setAttribute("data-lines", String(n));
+    while (pre.childElementCount > maxLogLines) {
+      pre.firstChild.remove();
+      pre.firstChild.remove();
     }
     if (atBottom) {
       pre.scrollTop = pre.scrollHeight;
+    } else if (replace) {
+      pre.scrollTop = at;
     }
+  }
+
+  function emptyLog(d) {
+    var pre = d.querySelector(".log-lines");
+    pre.replaceChildren();
+    pre.removeAttribute("data-lines");
   }
 
   function logSnapshot(topic, items) {
     logLines(topic, items, true);
-    logState(topic, "following");
+    logState(topic, "live");
   }
 
+  // followLog asks for the log of d: the one of now, or the one from before the
+  // restart while that button is pressed.
   function followLog(d) {
-    var prev = d.querySelector("input[data-log-previous]");
-    var topic = prev && prev.checked ? prev.getAttribute("data-log-previous") : d.getAttribute("data-log-topic");
-    var old = d.getAttribute("data-following");
-    if (old) {
-      logTopics.delete(old);
-    }
-    if (d.open) {
-      d.setAttribute("data-following", topic);
-      logTopics.add(topic);
-      logState(topic, "connecting");
-    } else {
-      d.removeAttribute("data-following");
-    }
+    var before = d.querySelector("[data-log-before]");
+    var previous = before && before.getAttribute("aria-pressed") === "true";
+    var topic = d.getAttribute(previous ? "data-log-previous" : "data-log-topic");
+    logTopics.clear();
+    logTopics.add(topic);
+    d.setAttribute("data-following", topic);
+    showLogState(d, lost && everOpened ? "lost" : "connecting");
     sync();
   }
 
-  document.addEventListener("toggle", function (evt) {
-    var d = evt.target;
-    if (d && d.matches && d.matches("details.log")) {
+  // followLogs follows a log that is new on the page.
+  function followLogs() {
+    var d = document.querySelector("[data-log-topic]");
+    if (d && !d.hasAttribute("data-following")) {
       followLog(d);
+    } else if (!d && logTopics.size > 0) {
+      logTopics.clear();
+      sync();
     }
-  }, true);
-  // followOpenLogs follows every open pane that does not follow yet: a pane the
-  // server renders open may fire its toggle event before this script listens,
-  // so the pane is followed from what is open now, at load and after every swap.
-  function followOpenLogs() {
-    document.querySelectorAll("details.log[open]").forEach(function (d) {
-      if (!d.hasAttribute("data-following")) {
-        followLog(d);
-      }
-    });
   }
-  followOpenLogs();
-  document.addEventListener("htmx:afterSettle", followOpenLogs);
-  document.addEventListener("change", function (evt) {
-    var c = evt.target;
-    if (c && c.matches && c.matches("input[data-log-previous]")) {
-      var d = c.closest("details.log");
-      if (d && d.open) {
-        followLog(d);
-      }
+  followLogs();
+  document.addEventListener("htmx:afterSettle", followLogs);
+
+  document.addEventListener("click", function (evt) {
+    var b = evt.target.closest && evt.target.closest("[data-log-before], [data-log-wrap]");
+    var d = b && b.closest("[data-log-topic]");
+    if (!d) {
+      return;
     }
+    var on = b.getAttribute("aria-pressed") !== "true";
+    b.setAttribute("aria-pressed", String(on));
+    if (b.hasAttribute("data-log-wrap")) {
+      d.querySelector(".log-lines").classList.toggle("wrap", on);
+      return;
+    }
+    emptyLog(d);
+    followLog(d);
   });
+
   // Panes swapped away with their page stop following.
   var mainSwapped = false;
   var tabClicked = false;
@@ -1427,21 +1346,6 @@
       target.focus({ preventScroll: true });
     }
   });
-
-  // The Logs tab opened at a pane (a Pod row's Logs link from Resources)
-  // opens that pane.
-  function openHashedPane() {
-    if (!location.hash) {
-      return;
-    }
-    var d = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (d && d.matches("details.log") && !d.open) {
-      d.open = true;
-      d.scrollIntoView({ block: "start" });
-    }
-  }
-  openHashedPane();
-  document.addEventListener("htmx:afterSettle", openHashedPane);
 
   // ---- The graph of an app ----
   // The server draws it, and every box is a link. This adds the zoom, the pull

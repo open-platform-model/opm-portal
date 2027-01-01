@@ -3,6 +3,8 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -15,6 +17,23 @@ import (
 // treeView is the tree of one app.
 type treeView struct {
 	Lines []treeRow
+	// Form is the field Reason, for an app that folds or while a reason is set.
+	Form *filterForm
+	// Reason is the one that the tree is filtered by, With how many objects
+	// have it, and All the whole tree.
+	Reason string
+	With   int
+	All    string
+	// Problem: the objects could not be read again for the filter.
+	Problem *v1.Problem
+}
+
+// Heading says what the tree shows.
+func (t *treeView) Heading() string {
+	if t.Reason == "" || t.Problem != nil || t.With == 0 {
+		return ""
+	}
+	return countOf(t.With, "object", "objects") + " with the reason " + t.Reason
 }
 
 // treeRow is one line: a node of the graph, or a group that is open.
@@ -54,14 +73,21 @@ type treeBuilder struct {
 	members  map[string][]*v1.GraphNode
 	opened   map[string]bool
 	drawn    map[string]bool
-	out      []treeRow
+	// keep are the nodes to show, nil for all.
+	keep map[string]bool
+	out  []treeRow
 }
 
 // treeOf writes the graph as lines: the source of a package, then each
 // component with its objects and what the cluster made below them.
 func treeOf(g *v1.Graph, ln appLinks) treeView {
+	return treeView{Lines: treeLines(g, ln, nil)}
+}
+
+// treeLines writes the lines of g, or only those of the nodes in keep.
+func treeLines(g *v1.Graph, ln appLinks, keep map[string]bool) []treeRow {
 	b := &treeBuilder{
-		g: g, ln: ln, byID: map[string]*v1.GraphNode{}, children: map[string][]*v1.GraphNode{},
+		g: g, ln: ln, keep: keep, byID: map[string]*v1.GraphNode{}, children: map[string][]*v1.GraphNode{},
 		members: map[string][]*v1.GraphNode{}, opened: map[string]bool{}, drawn: map[string]bool{},
 	}
 	for i := range g.Nodes {
@@ -78,7 +104,7 @@ func treeOf(g *v1.Graph, ln appLinks) treeView {
 			continue
 		}
 		switch e.Kind {
-		case "sourcedFrom", "hasComponent", edgeOwns, "controls":
+		case "sourcedFrom", edgeHasComponent, edgeOwns, "controls":
 			b.children[e.From] = append(b.children[e.From], to)
 		}
 	}
@@ -88,11 +114,97 @@ func treeOf(g *v1.Graph, ln appLinks) treeView {
 		})
 	}
 	b.below(g.Root, 0)
-	return treeView{Lines: b.out}
+	return b.out
+}
+
+// reasonOfNode is the reason of the health of an object. What stands above
+// objects, such as a component, has the reason of one of them and none of its
+// own.
+func reasonOfNode(n *v1.GraphNode) string {
+	if n.Health == nil || n.Ref == nil || n.Kind != kindObject && n.Kind != kindRuntime {
+		return ""
+	}
+	return n.Health.Reason
+}
+
+// treeWith is the tree of the objects with one reason, below what they belong
+// to. It reads the graph with everything open, because what has the reason can
+// be folded away.
+func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appLinks) treeView {
+	t := treeView{Reason: reason, With: healthReasons(v)[reason], All: ln.with(func(q url.Values) { q.Del("reason") })}
+	var g v1.Graph
+	q := graphQuery(url.Values{"expand": {allIDs}})
+	if t.Problem = h.fetch(r, v.Base+"/graph", q, &g); t.Problem != nil {
+		return t
+	}
+	made, keep := madeBy(&g), map[string]bool{}
+	for i := range g.Edges {
+		if e := &g.Edges[i]; e.Kind == edgeHasComponent {
+			made[e.To] = e.From
+		}
+	}
+	for i := range g.Nodes {
+		if n := &g.Nodes[i]; reasonOfNode(n) == reason {
+			for id := n.ID; id != "" && !keep[id]; id = made[id] {
+				keep[id] = true
+			}
+		}
+	}
+	t.Lines = treeLines(&g, ln, keep)
+	return t
+}
+
+// healthReasons counts the objects of the app by the reason of their health.
+func healthReasons(v *ownerView) map[string]int {
+	out := map[string]int{}
+	add := func(h *v1.ObjectHealth) {
+		if h != nil && h.Reason != "" {
+			out[h.Reason]++
+		}
+	}
+	for i := range v.Components {
+		for j := range v.Components[i].Objects {
+			o := &v.Components[i].Objects[j]
+			if o.Access != v1.AccessOK {
+				continue
+			}
+			add(o.Health)
+			for k := range o.Children {
+				add(&o.Children[k].Health)
+			}
+		}
+	}
+	return out
+}
+
+// reasonForm is the field above the tree.
+func reasonForm(v *ownerView, q url.Values, reason string) *filterForm {
+	counts := healthReasons(v)
+	choices := make([]string, 0, len(counts))
+	for r := range counts {
+		choices = append(choices, r)
+	}
+	slices.Sort(choices)
+	view := filterView{Key: "app-tree", Path: v.Base, Params: []filterParam{{Name: "reason", Label: "Reason", Any: "Any reason", Choices: true}}}
+	f := newChoiceForm(parseFilters(&view, url.Values{"reason": {reason}}), "Filter the objects", keepHidden(q, "reason", "node", "view", "focus"), formInput{
+		Choices: map[string][]string{"reason": choices}, Counts: map[string]map[string]int{"reason": counts},
+		Total: -1, ShownID: "tree-shown", ClearText: "Clear",
+	})
+	f.Filters.Clear = linkWithout(v.Base, q, "reason")
+	return &f
 }
 
 // below writes what stands below the node id.
 func (b *treeBuilder) below(id string, depth int) {
+	if b.keep != nil {
+		// Each line stands by itself, with nothing to open.
+		for _, n := range b.children[id] {
+			if b.keep[n.ID] {
+				b.node(n, depth)
+			}
+		}
+		return
+	}
 	for _, n := range b.children[id] {
 		if n.MemberOf == "" || b.opened[n.MemberOf] {
 			if n.MemberOf == "" {
@@ -145,14 +257,14 @@ func (b *treeBuilder) line(n *v1.GraphNode, depth int) treeRow {
 	case n.Group != nil:
 		l.Name, l.Small = groupName(n.Group, n.Label)
 		if n.Group.Kind != groupMore {
-			l.folds(n.Fold != nil && n.Fold.Open, b.ln)
+			b.folds(&l, n.Fold != nil && n.Fold.Open)
 		}
 	case n.Kind == kindComponent:
 		l.Component = true
 		l.Small = countOf(len(b.children[n.ID]), "object", "objects")
 		if f := n.Fold; f != nil {
 			l.Small = heldIn(f)
-			l.folds(f.Open, b.ln)
+			b.folds(&l, f.Open)
 		}
 	case n.Replicas != nil && n.Access == v1.AccessOK:
 		l.Small = countOf(int(*n.Replicas), "replica", "replicas")
@@ -180,7 +292,15 @@ func (l *treeRow) tell(n *v1.GraphNode) {
 	l.State = nodeStanding(n)
 }
 
-// folds makes the line one that opens in place.
+// folds makes the line one that opens in place. In a filtered tree nothing
+// does, and a line opens the details.
+func (b *treeBuilder) folds(l *treeRow, open bool) {
+	if b.keep != nil {
+		return
+	}
+	l.folds(open, b.ln)
+}
+
 func (l *treeRow) folds(open bool, ln appLinks) {
 	l.Group, l.Open, l.Icon, l.Href = true, open, "chevron-right", ln.toggle(l.ID, open)
 	if open {
@@ -203,6 +323,8 @@ const (
 	groupPods     = "pods"
 	// edgeOwns is the edge from a component to an object it renders.
 	edgeOwns = "owns"
+	// edgeHasComponent is the edge from the app to a component.
+	edgeHasComponent = "hasComponent"
 )
 
 // groupName is the name of a group and what it counts.

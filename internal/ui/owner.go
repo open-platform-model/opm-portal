@@ -3,50 +3,48 @@ package ui
 import (
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
 
-// An instance or package page: summary cards (identity, Applied, Health,
-// Provider) above tabs (Graph, Resources, Events, Logs, YAML), each tab a
-// server-rendered link (portal:D3:R1, portal:D9, portal:D15).
+// The page of an instance or a package: which tabs it has, where the tabs of
+// before lead, and what every tab reads.
 
-// Owner page tabs.
+// The tabs of an app.
 const (
-	tabOverview  = "overview"
-	tabGraph     = "graph"
+	tabOverview   = "overview"
+	tabGraph      = "graph"
+	tabEvents     = "events"
+	tabLogs       = "logs"
+	tabConditions = "conditions"
+)
+
+// The tabs of before, which old links still name.
+const (
 	tabResources = "resources"
-	tabEvents    = "events"
-	tabLogs      = "logs"
 	tabYAML      = "yaml"
 )
 
-// ownerTab is one tab of an owner page's strip.
+// ownerTab is one tab of an app.
 type ownerTab struct{ Name, Label string }
 
-// ownerTabs is the strip in order; a page that holds a registration puts the
-// Provider tab after Graph (see ownerTabsFor).
-var ownerTabs = []ownerTab{
-	{tabOverview, "Overview"}, {tabGraph, "Graph"}, {tabResources, "Resources"}, {tabEvents, "Events"}, {tabLogs, "Logs"}, {tabYAML, "YAML"},
-}
-
-// ownerTabsFor is the tabs a page offers, in order: Overview, Graph, Provider when the
-// item holds a registration, Resources, Events, Logs and YAML.
+// ownerTabsFor is the tabs in order. Only an app that holds a claim has the
+// tab Provider.
 func ownerTabsFor(provider bool) []ownerTab {
-	if !provider {
-		return ownerTabs
+	out := []ownerTab{
+		{tabOverview, "Overview"}, {tabGraph, "Graph"}, {tabEvents, "Events"}, {tabLogs, "Logs"}, {tabConditions, "Conditions"},
 	}
-	out := make([]ownerTab, 0, len(ownerTabs)+1)
-	out = append(out, ownerTabs[0], ownerTabs[1], ownerTab{tabProvider, "Provider"})
-	return append(out, ownerTabs[2:]...)
+	if provider {
+		out = append(out, ownerTab{tabProvider, "Provider"})
+	}
+	return out
 }
 
-// selectionParams are the parameters that name the object the page is on: node
-// is the selection, focus the spotlight a Resources row or a Health reason
-// hands off. Every tab link keeps both.
+// selectionParams are the parameters that name the object that is open: node
+// has its details, and focus is the spotlight of the graph. Every tab keeps
+// both.
 var selectionParams = []string{"node", "focus"}
 
 // tabHref is the link to tab name on the page at base, keeping the
@@ -79,6 +77,52 @@ func tabHref(base string, q url.Values, name string) string {
 	return base + "?" + out.Encode()
 }
 
+// movedTab is where a tab of before leads now, or empty for any other address.
+// The address alone says it, so nothing is read: the objects are in the tree of
+// the Overview, and a YAML is a tab of the details of its object.
+func movedTab(k ownerKind, ns, name string, q url.Values) string {
+	tab := q.Get("tab")
+	if tab != tabResources && tab != tabYAML {
+		return ""
+	}
+	out := url.Values{}
+	for _, p := range append([]string{"reason"}, selectionParams...) {
+		if v := q.Get(p); v != "" {
+			out.Set(p, v)
+		}
+	}
+	if tab == tabYAML {
+		if ref := parseResource(q.Get("object")); ref.Name != "" {
+			out.Set("node", k.nodeOf(ns, name, ref))
+		}
+		if out.Get("node") == "" {
+			out.Set("node", firstOf(out.Get("focus"), k.rootID(ns, name)))
+		}
+		out.Set("view", viewYAML)
+	}
+	if len(out) == 0 {
+		return k.base(ns, name)
+	}
+	return k.base(ns, name) + "?" + out.Encode()
+}
+
+// nodeOf is the id that the graph gives ref, an object of the app or the app
+// itself.
+func (k ownerKind) nodeOf(ns, name string, ref v1.ObjectRef) string {
+	if ref.Kind == k.objectKind() && ref.Namespace == ns && ref.Name == name {
+		return k.rootID(ns, name)
+	}
+	return objectNodeID(ref)
+}
+
+// rootID is the id that the graph gives the app itself.
+func (k ownerKind) rootID(ns, name string) string {
+	if k == packageKind {
+		return "mp:" + ns + "/" + name
+	}
+	return "mi:" + ns + "/" + name
+}
+
 // Event types the Events tab filters by.
 const (
 	eventNormal  = "Normal"
@@ -103,6 +147,10 @@ type tabLink struct {
 // platformTopic is the live topic of the Platform and its registrations.
 const platformTopic = "platform"
 
+// topicInstances is the live topic of the list of instances; with ":" and a
+// namespace, of the ones in it.
+const topicInstances = "instances"
+
 // setCount sets the count of the tab called name. The strip keeps its links;
 // only the count is a followed region. A tab with no count set keeps an empty
 // span, so a refresh that finds the source unreadable removes the old number.
@@ -126,78 +174,23 @@ type ownerView struct {
 	Instance *v1.Instance
 	Package  *v1.Package
 
-	Reconcile   v1.Reconcile
-	Health      v1.Health
-	Conditions  []v1.Condition
-	History     []v1.HistoryEntry
-	LastApplied v1.Digests
-	ProviderOf  []v1.ProviderClaim
-	Components  []componentView
-	// Configs are the components the graph folds into group nodes, one entry
-	// for each group, listed folded the same way; nil when the graph folds
-	// none.
-	Configs []configGroup
+	Reconcile  v1.Reconcile
+	Health     v1.Health
+	Conditions []v1.Condition
+	History    []v1.HistoryEntry
+	ProviderOf []v1.ProviderClaim
+	Components []v1.Component
 
 	Tab  string
 	Tabs []tabLink
 
-	// Identity, Cards and plat are the summary row: the identity card's
-	// facts, the Applied, Health and Provider blocks, and the Platform the
-	// Provider card reads on every tab.
-	Identity ownerIdentity
-	Cards    ownerCards
-	plat     platformRead
-
-	// Clear is the page without a selection, and Focused says that there is one.
-	Clear        string
-	Focused      bool
+	// plat is the Platform, read where the tab shows something of it.
+	plat         platformRead
 	GraphProblem *v1.Problem
-	// Focus is the node the graph spotlights, Node the one the page
-	// selects; the panel shows Node, else Focus, else the resting node.
-	Focus string
-	Node  string
-	Panel *nodePanel
-	// PanelRoot is the URL of the panel fragment of the node the panel rests
-	// on, which Clear selection brings back; PanelAtRest is true when the
-	// panel shows that node because neither node nor focus is set.
-	PanelRoot   string
-	PanelAtRest bool
-
-	// Resources is the Resources tab's table.
-	Resources  resourcesTable
-	Events     eventsView
-	EventsForm eventsForm
-	// EventsTable is the Events tab's rows after the filters.
-	EventsTable eventsTable
-	Logs        logsTab
-	YAML        yamlTab
-	Provider    providerTabView
+	// Events is the feed of the app and of all that it is made of.
+	Events eventsView
 
 	firstContainer func(string) string
-}
-
-// --- Resources ---
-
-// reasonFilter is the Resources tab's one filter: a health reason, matched
-// as given, shown as a removable chip and set by the Health card's hand-off.
-var reasonFilter = filterView{Params: []filterParam{{Name: "reason", Label: "Health reason"}}}
-
-// focusIDs maps every object the inventory reaches to the graph node that
-// stands for it: its own node, or the group it is folded into.
-func focusIDs(g *v1.Graph) (byRef, groupOf map[string]string) {
-	byRef, groupOf = map[string]string{}, map[string]string{}
-	for i := range g.Nodes {
-		n := &g.Nodes[i]
-		if n.Ref != nil {
-			byRef[refKey(*n.Ref)] = n.ID
-		}
-		if n.Group != nil {
-			for _, m := range n.Group.Members {
-				groupOf[m] = n.ID
-			}
-		}
-	}
-	return byRef, groupOf
 }
 
 // objectNodeID is the graph's id of an inventory object's or child's node,
@@ -218,104 +211,29 @@ func objectNodeID(r v1.ObjectRef) string {
 	return "obj:" + part(r.Group) + "/" + part(r.Kind) + "/" + part(r.Namespace) + "/" + part(r.Name)
 }
 
-func refKey(r v1.ObjectRef) string { return r.Group + "/" + r.Kind + "/" + r.Namespace + "/" + r.Name }
-
-// annotateResources links each object and child to the graph node that
-// shows it, and keeps only those with reason, when one is asked for.
-func annotateResources(cs []componentView, byRef, groupOf map[string]string, base, reason string) []componentView {
-	// focus is the link to the node that shows r, and the id of the node the
-	// page marks for it: its own node, or its place in the group it is
-	// folded into.
-	focus := func(r v1.ObjectRef, component string) (href, id string) {
-		if id := byRef[refKey(r)]; id != "" {
-			return graphHandoff(base, id, ""), id
-		}
-		// Folded into a group: open the group and focus the object's own
-		// node in it.
-		group := groupOf[r.Name]
-		if group == "" {
-			group = groupOf[component]
-		}
-		if group == "" {
-			return base + "?tab=" + tabGraph, ""
-		}
-		id = objectNodeID(r)
-		return graphHandoff(base, id, group), id
-	}
-	out := make([]componentView, 0, len(cs))
-	for i := range cs {
-		c := cs[i]
-		objs := make([]objectView, 0, len(c.Objects))
-		for j := range c.Objects {
-			if o, ok := annotateObject(c.Objects[j], c.Name, focus, reason); ok {
-				objs = append(objs, o)
-			}
-		}
-		if len(objs) == 0 && reason != "" {
-			continue
-		}
-		c.Objects = objs
-		out = append(out, c)
-	}
-	return out
-}
-
-// annotateObject links one object and its children to the graph and keeps
-// the children with reason; ok is false when neither it nor a child has it.
-func annotateObject(o objectView, component string, focus func(v1.ObjectRef, string) (string, string), reason string) (objectView, bool) {
-	o.Focus, o.NodeID = focus(o.Ref, component)
-	kids := make([]childView, 0, len(o.Children))
-	for k := range o.Children {
-		ch := o.Children[k]
-		ch.Focus, ch.NodeID = focus(ch.Ref, component)
-		if reason == "" || ch.Health.Reason == reason {
-			kids = append(kids, ch)
-		}
-	}
-	// The old revisions are linked the same way; they show only without a
-	// reason filter.
-	old := make([]childView, len(o.Old))
-	copy(old, o.Old)
-	for k := range old {
-		old[k].Focus, old[k].NodeID = focus(old[k].Ref, component)
-	}
-	o.Old = old
-	own := reason == "" || (o.Health != nil && o.Health.Reason == reason)
-	if !own && len(kids) == 0 {
-		return o, false
-	}
-	o.Children = kids
-	if reason != "" {
-		o.Old = nil
-	}
-	return o, true
-}
-
 // --- The page ---
 
 // loadOwner reads the owner document of the page at ns/name and the lists
 // the page derives from it. A document that failed is in Problem.
 func (h *Handler) loadOwner(r *http.Request, k ownerKind, ns, name string) ownerView {
 	v := ownerView{Kind: k, Namespace: ns, Name: name, Base: k.base(ns, name), Tab: tabOverview, Topic: k.Topic + ":" + ns + "/" + name}
-	var comps []v1.Component
 	if k == instanceKind {
 		var doc v1.Instance
 		if v.Problem = h.fetch(r, v.Base, nil, &doc); v.Problem == nil {
 			v.Instance = &doc
-			v.Reconcile, v.Health, v.Conditions, v.History, v.LastApplied = doc.Reconcile, doc.Health, doc.Conditions, doc.History, doc.LastApplied
-			v.ProviderOf, comps = doc.ProviderOf, doc.Components
+			v.Reconcile, v.Health, v.Conditions, v.History = doc.Reconcile, doc.Health, doc.Conditions, doc.History
+			v.ProviderOf, v.Components = doc.ProviderOf, doc.Components
 		}
 	} else {
 		var doc v1.Package
 		if v.Problem = h.fetch(r, v.Base, nil, &doc); v.Problem == nil {
 			v.Package = &doc
-			v.Reconcile, v.Health, v.Conditions, v.History, v.LastApplied = doc.Reconcile, doc.Health, doc.Conditions, doc.History, doc.LastApplied
-			v.ProviderOf, comps = doc.ProviderOf, doc.Components
+			v.Reconcile, v.Health, v.Conditions, v.History = doc.Reconcile, doc.Health, doc.Conditions, doc.History
+			v.ProviderOf, v.Components = doc.ProviderOf, doc.Components
 		}
 	}
 	if v.Problem == nil {
-		v.Components = h.components(v.Base, comps)
-		v.firstContainer = containersOf(comps)
+		v.firstContainer = containersOf(v.Components)
 	}
 	return v
 }
@@ -324,6 +242,10 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ns, name := r.PathValue("namespace"), r.PathValue("name")
 		q := r.URL.Query()
+		if to := movedTab(k, ns, name, q); to != "" {
+			http.Redirect(w, r, to, http.StatusPermanentRedirect) //nolint:gosec // it begins with the path of this app
+			return
+		}
 		v := h.loadOwner(r, k, ns, name)
 		if unauthenticated(v.Problem) {
 			h.signIn(w, r)
@@ -337,31 +259,33 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 		}
 		for _, t := range tabs {
 			tab := tabLink{Name: t.Name, Label: t.Label, Href: tabHref(v.Base, q, t.Name), Current: t.Name == v.Tab}
-			if t.Name == tabResources || t.Name == tabEvents {
+			if t.Name == tabEvents {
 				tab.Follow = v.countFollow()
 			}
 			v.Tabs = append(v.Tabs, tab)
 		}
-		frame := v.Tab == tabOverview || v.Tab == tabGraph
-		if v.Problem == nil && !frame {
-			h.ownerTabsOf(r, &v)
+		a := h.appPage(r, &v)
+		h.render(w, r, problemStatus(v.Problem), "app", page{
+			Title: k.Title + " " + ns + "/" + name, Nav: "installed", Topics: a.topics(), Main: a,
+		})
+	}
+}
+
+// movedPart leads an old address of one part of a page to the details, which
+// have that part now. view is the tab of the details, empty for the first.
+func movedPart(k ownerKind, view string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ns, name := r.PathValue("namespace"), r.PathValue("name")
+		q := r.URL.Query()
+		node := q.Get("id")
+		if ref := (v1.ObjectRef{Group: q.Get("group"), Kind: q.Get("kind"), Namespace: q.Get("namespace"), Name: q.Get("name")}); ref.Name != "" {
+			node = k.nodeOf(ns, name, ref)
 		}
-		topics := []string{v.Topic, "events:" + v.Topic}
-		if len(v.ProviderOf) > 0 {
-			// The Provider card reads the Platform's registration on every tab.
-			topics = append(topics, platformTopic)
+		out := url.Values{"node": {firstOf(node, k.rootID(ns, name))}}
+		if view != "" {
+			out.Set("view", view)
 		}
-		if v.Tab == tabProvider {
-			// The tab joins the instances that use what a registration provides.
-			topics = append(topics, "instances")
-		}
-		p := page{Title: k.Title + " " + ns + "/" + name, Nav: "installed", Topics: topics, Main: v}
-		if frame {
-			p.Main = h.appPage(r, &v)
-			h.render(w, r, problemStatus(v.Problem), "app", p)
-			return
-		}
-		h.render(w, r, problemStatus(v.Problem), "owner", p)
+		http.Redirect(w, r, k.base(ns, name)+"?"+out.Encode(), http.StatusPermanentRedirect) //nolint:gosec // it begins with the path of this app
 	}
 }
 
@@ -378,104 +302,6 @@ func (v *ownerView) nothingApplied() (empty, fetched bool) {
 	return false, true
 }
 
-// selectInGraph reads the selection of the page, folds the configuration
-// components that the graph folds, and sets the panel of the tab Resources.
-func (h *Handler) selectInGraph(r *http.Request, v *ownerView, g *v1.Graph) {
-	q := r.URL.Query()
-	v.Focus, v.Node = q.Get("focus"), q.Get("node")
-	resting := ""
-	if n := restingNode(g); n != nil {
-		resting = n.ID
-	}
-	v.Components, v.Configs = foldConfig(v.Components, g)
-	v.Clear = linkWithout(v.Base, q, selectionParams...)
-	if v.Tab == tabResources {
-		h.ownerPanel(r, v, g, resting)
-	}
-}
-
-// fetchGraph reads the graph that the tabs of the old frame use, which folds no
-// component.
-func (h *Handler) fetchGraph(r *http.Request, path string, g *v1.Graph) *v1.Problem {
-	return h.fetch(r, path, plainGraphQuery(r), g)
-}
-
-// ownerTabsOf reads what the cards and the open tab show.
-func (h *Handler) ownerTabsOf(r *http.Request, v *ownerView) {
-	q := r.URL.Query()
-	v.Node = q.Get("node")
-	var g v1.Graph
-	if v.GraphProblem = h.fetchGraph(r, v.Base+"/graph", &g); v.GraphProblem == nil {
-		h.selectInGraph(r, v, &g)
-	}
-	// The Resources count comes before the tab switch: annotateResources
-	// drops the rows a reason filter does not match, and the count is the
-	// tab's whole list (portal:D19:R3).
-	setCount(v.Tabs, tabResources, resourceCount(v, &g))
-	// The merged feed is read on every tab (design.md, "Scale and refresh"),
-	// so the Events count is its folded count on every tab.
-	v.Events = h.events(r, v.Base+"/events", url.Values{"scope": {"all"}}, "events:"+v.Topic)
-	// The Events count comes before ownerEventsTab, which filters the feed
-	// by type and reason or replaces it with another object's.
-	v.countEvents()
-	h.ownerCards(r, v)
-	switch v.Tab {
-	case tabResources:
-		v.Resources = resourcesOf(q, v, &g)
-	case tabEvents:
-		h.ownerEventsTab(r, v)
-	case tabLogs:
-		ownerLogsTab(r, v)
-	case tabYAML:
-		h.ownerYAMLTab(r, v, &g)
-	case tabProvider:
-		v.Provider = h.providerTab(r, v)
-	}
-}
-
-// ownerPanel builds the details panel of the tab Resources: the
-// selected node's (node wins over focus, as for the YAML default), else the
-// spotlit node's, else the node the graph rests on, which shows with no
-// spotlight, so the panel is never an empty placeholder.
-func (h *Handler) ownerPanel(r *http.Request, v *ownerView, g *v1.Graph, resting string) {
-	v.PanelAtRest = v.Focus == "" && v.Node == ""
-	if resting != "" {
-		v.PanelRoot = v.Base + "/node?" + url.Values{"id": {resting}}.Encode()
-	}
-	shown := firstOf(v.Node, firstOf(v.Focus, resting))
-	if shown == "" {
-		return
-	}
-	v.Panel = h.panel(r, g, shown, panelContext{owner: v.Kind, base: v.Base, firstContainer: v.firstContainer, self: v, resting: resting})
-	v.Focused = !v.PanelAtRest && !v.Panel.Missing
-	if !v.Panel.Resting {
-		v.Panel.Clear = v.Clear
-	}
-}
-
-// allComponents lists every component of the page: the unfolded ones and
-// those folded into a group.
-func (v *ownerView) allComponents() []componentView {
-	if len(v.Configs) == 0 {
-		return v.Components
-	}
-	all := slices.Clone(v.Components)
-	for i := range v.Configs {
-		all = append(all, v.Configs[i].Components...)
-	}
-	return all
-}
-
-// ownerCards builds the identity facts and the cards under it. The Provider
-// card reads the Platform on every tab, so the page reads it once here.
-func (h *Handler) ownerCards(r *http.Request, v *ownerView) {
-	v.Identity = identityOf(v)
-	if len(v.ProviderOf) > 0 {
-		v.plat = h.readPlatform(r)
-	}
-	v.Cards = h.cardsOf(v)
-}
-
 // countFollow is the topics a tab count follows: the owner's own and its events.
 func (v *ownerView) countFollow() string { return v.Topic + " events:" + v.Topic }
 
@@ -486,30 +312,6 @@ func (v *ownerView) countEvents() {
 	if v.Events.Problem == nil && !v.Events.Partial {
 		setCount(v.Tabs, tabEvents, len(v.Events.Items))
 	}
-}
-
-// resourceCount counts the rows the Resources tab lists: each inventory
-// object and every runtime child below it, the scaled-down ReplicaSets and
-// the configuration group included, and a package's source row, which the
-// tab lists first (portal:D19:R4).
-func resourceCount(v *ownerView, g *v1.Graph) int {
-	n := 0
-	count := func(cs []componentView) {
-		for i := range cs {
-			for j := range cs[i].Objects {
-				o := &cs[i].Objects[j]
-				n += 1 + len(o.Children) + len(o.Old)
-			}
-		}
-	}
-	count(v.Components)
-	for i := range v.Configs {
-		count(v.Configs[i].Components)
-	}
-	if v.Package != nil && sourceNode(g) != nil {
-		n++
-	}
-	return n
 }
 
 // The Kubernetes kinds of the two owners.

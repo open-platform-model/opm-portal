@@ -75,7 +75,7 @@
       "message": "42/42 objects ready",
       "lastTransitionTime": "2026-10-21T16:04:42Z",
       "observedGeneration": 1,
-      "tone": "unknown",
+      "tone": "normal",
       "meaning": "Every object of the inventory was read after the apply and judged healthy."
     },
     {

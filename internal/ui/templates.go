@@ -8,21 +8,18 @@ import (
 
 // baseTemplates are parsed into every page: the layout and the shared
 // partials. Every other file defines one page's "content".
-var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html", "panel-body.html"}
+var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html"}
 
-// pageTemplates name each page and fragment by its file.
-var pageTemplates = []string{"platform", "installed", "app", "owner", "catalog", "message", "object", "events", "panel", "problem"}
+// pageTemplates name each page by its file.
+var pageTemplates = []string{"platform", "installed", "app", "providers", "catalogs", "catalog", "message"}
 
-// rebuilt are the pages in Loom's look. Every other page still has the old
-// layout and the old stylesheet.
-var rebuilt = map[string]bool{"installed": true, "app": true}
-
-// layoutOf is the layout that the page name stands in.
+// layoutOf is the layout that the page name stands in. Only the Platform page
+// still has the old one, with the old stylesheet.
 func layoutOf(name string) string {
-	if rebuilt[name] {
-		return "layout"
+	if name == "platform" {
+		return "layout-old"
 	}
-	return "layout-old"
+	return "layout"
 }
 
 // parsePages parses one template set per page, each the base templates and

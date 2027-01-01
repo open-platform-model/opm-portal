@@ -1,0 +1,155 @@
+<main id="main" tabindex="-1" data-topics="instance:default/podinfo events:instance:default/podinfo" data-canonical="/instances/default/podinfo">
+<header class="head app-head" id="owner-head" data-follow="instance:default/podinfo">
+  <a class="link back" href="/installed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></svg>Installed</a>
+  <h1>podinfo</h1><span>Instance in default</span>
+  <div class="end"><span class="stated" data-axis="controller"><span class="axis">Controller</span><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span title="Applied">Applied</span></span></span><span class="stated" data-axis="health"><span class="axis">Health</span><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span title="Healthy">Healthy</span></span></span></div>
+</header>
+<nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none"><a href="/instances/default/podinfo">Overview</a><a href="/instances/default/podinfo?tab=graph">Graph</a><a href="/instances/default/podinfo?tab=events" aria-current="page">Events<span class="count" id="count-events" data-follow="instance:default/podinfo events:instance:default/podinfo">18</span></a><a href="/instances/default/podinfo?tab=logs">Logs</a><a href="/instances/default/podinfo?tab=conditions">Conditions</a></nav>
+<div class="stack overview" hx-swap="outerHTML show:none">
+<section class="stack" id="events" aria-label="Events" data-follow="instance:default/podinfo events:instance:default/podinfo">
+<h2 class="heading">Events <span class="shown" id="events-shown">18 lines</span></h2>
+<form class="filters" id="filters-app-events" data-stay method="get" action="/instances/default/podinfo" role="search" aria-label="Filter events" hx-swap="outerHTML show:none" data-count="events-shown" data-filters="app-events" hx-sync="this:replace" hx-replace-url="true">
+  <input type="hidden" name="tab" value="events">
+  <label class="select"><span>Resource</span><b>Any</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-resource" name="resource" aria-label="Resource"><option value="" selected>All of them</option><option value="opmodel.dev/ModuleInstance/default/podinfo">This instance (3)</option><optgroup label="Deployment"><option value="apps/Deployment/default/podinfo-podinfo">Deployment podinfo-podinfo (1)</option></optgroup><optgroup label="Pod"><option value="/Pod/default/podinfo-podinfo-d9585d794-67j74">Pod podinfo-podinfo-d9585d794-67j74 (6)</option><option value="/Pod/default/podinfo-podinfo-d9585d794-74b7v">Pod podinfo-podinfo-d9585d794-74b7v (6)</option></optgroup><optgroup label="ReplicaSet"><option value="apps/ReplicaSet/default/podinfo-podinfo-d9585d794">ReplicaSet podinfo-podinfo-d9585d794 (2)</option></optgroup></select></label>
+<label class="select"><span>Type</span><b>Any</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-type" name="type" aria-label="Type"><option value="" selected>Any type</option><option value="Warning">Warning (2)</option><option value="Normal">Normal (16)</option></select></label>
+  
+  <button class="button strong apply" id="apply-app-events" type="submit">Apply</button>
+  
+</form>
+<div class="sheet table told">
+<table>
+  <thead><tr><th scope="col">What happened</th><th scope="col">To</th><th scope="col">Message</th><th scope="col">Times</th><th scope="col">Last</th></tr></thead>
+  <tbody>
+  <tr data-type="Normal">
+    <td><span class="plainly">NoOp</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=opmodel.dev%2FModuleInstance%2Fdefault%2Fpodinfo&amp;tab=events" title="Only the events of this object">ModuleInstance podinfo</a></td>
+    <td class="says">No changes detected</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:47Z" title="2026-10-21 16:04:47 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Pulled</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Successfully pulled image &#34;ghcr.io/stefanprodan/podinfo:6.7.1&#34; in 577ms (9.187s including waiting). Image size: 31081621 bytes.</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Created</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Container created</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Started</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Container started</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Warning">
+    <td><span class="standing" title="A warning"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span>Unhealthy<span class="said">, Warning</span></span></span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Readiness probe failed: Get &#34;http://10.244.0.10:9898/readyz&#34;: dial tcp 10.244.0.10:9898: connect: connection refused</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Pulled</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Successfully pulled image &#34;ghcr.io/stefanprodan/podinfo:6.7.1&#34; in 2.807s (8.612s including waiting). Image size: 31081621 bytes.</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Created</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Container created</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Started</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Container started</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Warning">
+    <td><span class="standing" title="A warning"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span>Unhealthy<span class="said">, Warning</span></span></span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Readiness probe failed: Get &#34;http://10.244.0.9:9898/readyz&#34;: dial tcp 10.244.0.9:9898: connect: connection refused</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:37Z" title="2026-10-21 16:04:37 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">ReconciliationSucceeded</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=opmodel.dev%2FModuleInstance%2Fdefault%2Fpodinfo&amp;tab=events" title="Only the events of this object">ModuleInstance podinfo</a></td>
+    <td class="says">Reconciliation succeeded</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Applied</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=opmodel.dev%2FModuleInstance%2Fdefault%2Fpodinfo&amp;tab=events" title="Only the events of this object">ModuleInstance podinfo</a></td>
+    <td class="says">Applied 2 resources (2 created, 0 updated, 0 unchanged)</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">ScalingReplicaSet</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=apps%2FDeployment%2Fdefault%2Fpodinfo-podinfo&amp;tab=events" title="Only the events of this object">Deployment podinfo-podinfo</a></td>
+    <td class="says">Scaled up replica set podinfo-podinfo-d9585d794 from 0 to 2</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Scheduled</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Successfully assigned default/podinfo-podinfo-d9585d794-67j74 to opm-portal-e2e-control-plane</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Pulling</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-67j74&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-67j74</a></td>
+    <td class="says">Pulling image &#34;ghcr.io/stefanprodan/podinfo:6.7.1&#34;</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Scheduled</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Successfully assigned default/podinfo-podinfo-d9585d794-74b7v to opm-portal-e2e-control-plane</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">Pulling</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=%2FPod%2Fdefault%2Fpodinfo-podinfo-d9585d794-74b7v&amp;tab=events" title="Only the events of this object">Pod podinfo-podinfo-d9585d794-74b7v</a></td>
+    <td class="says">Pulling image &#34;ghcr.io/stefanprodan/podinfo:6.7.1&#34;</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">SuccessfulCreate</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=apps%2FReplicaSet%2Fdefault%2Fpodinfo-podinfo-d9585d794&amp;tab=events" title="Only the events of this object">ReplicaSet podinfo-podinfo-d9585d794</a></td>
+    <td class="says">Created pod: podinfo-podinfo-d9585d794-74b7v</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-type="Normal">
+    <td><span class="plainly">SuccessfulCreate</span></td>
+    <td data-label="To"><a class="link" href="/instances/default/podinfo?resource=apps%2FReplicaSet%2Fdefault%2Fpodinfo-podinfo-d9585d794&amp;tab=events" title="Only the events of this object">ReplicaSet podinfo-podinfo-d9585d794</a></td>
+    <td class="says">Created pod: podinfo-podinfo-d9585d794-67j74</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  </tbody>
+</table>
+</div>
+<p class="note">Kubernetes keeps events for about an hour. States never come from them.</p>
+</section>
+</div>
+  </main>

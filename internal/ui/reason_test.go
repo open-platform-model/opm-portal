@@ -81,20 +81,11 @@ func TestTheTreeShowsWhatHasOneReason(t *testing.T) {
 func checkChain(t *testing.T, o overview, chain []string) {
 	t.Helper()
 	for i := 1; i < len(chain); i++ {
-		if above := o.line(t, chain[i]).li.Parent; above == nil || !insideLine(above, chain[i-1]) {
-			t.Errorf("%s does not stand below %s", chain[i], chain[i-1])
+		above, line := attr(o.line(t, chain[i-1]).li, "data-depth"), attr(o.line(t, chain[i]).li, "data-depth")
+		if line <= above {
+			t.Errorf("%s stands at depth %q and %s at %q, want it below", chain[i], line, chain[i-1], above)
 		}
 	}
-}
-
-// insideLine says whether n is the line of id or stands in it.
-func insideLine(n *html.Node, id string) bool {
-	for ; n != nil; n = n.Parent {
-		if attr(n, "data-node") == id {
-			return true
-		}
-	}
-	return false
 }
 
 // TestTheReasonsOfAnApp: a field where the app folds, with how many objects

@@ -619,7 +619,7 @@ func TestARowNamesItsClaim(t *testing.T) {
 		"refused":             {claim(verdictRefused, false), "claim refused", "wrong"},
 		"waits":               {claim(verdictPending, false), "claim waiting", "working"},
 		"not active":          {claim(verdictAccepted, false), "accepted, not active", "fine"},
-		"removal blocked":     {claim(verdictRemovalBlocked, true), "removal blocked", "fine"},
+		"removal blocked":     {claim(verdictRemovalBlocked, true), "removal blocked", "working"},
 		"not known":           {claim("Unknown", false), "claim not known", "unknown"},
 		"a new verdict":       {claim("Pondering", false), "claim not known", "unknown"},
 		"locked":              {lockedClaim, "claim locked", "unknown"},

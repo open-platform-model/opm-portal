@@ -31,6 +31,8 @@
   <nav class="nav" id="nav" aria-label="Main">
     <a href="/" {{if eq .Nav "platform"}}aria-current="page"{{end}}>Platform</a>
     <a href="/installed" {{if eq .Nav "installed"}}aria-current="page"{{end}}>Installed</a>
+    <a href="/providers">Providers</a>
+    <a href="/catalogs">Catalogs</a>
   </nav>
   <div class="conn{{if not .Header.OK}} conn-degraded{{end}}" id="conn">
     {{if .Header.OK}}

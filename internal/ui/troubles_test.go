@@ -42,16 +42,16 @@ func child(name, state, reason string) v1.RuntimeChild {
 }
 
 // shopOf is an app of one component that holds the objects.
-func shopOf(objs ...objectView) *ownerView {
-	return &ownerView{Components: []componentView{{Name: "shop", Objects: objs}}}
+func shopOf(objs ...v1.InventoryObject) *ownerView {
+	return &ownerView{Components: []v1.Component{{Name: "shop", Objects: objs}}}
 }
 
 // workload is an object of an app with the Pods below it.
-func workload(kind, name, state, reason string, pods ...v1.RuntimeChild) objectView {
-	var o objectView
+func workload(kind, name, state, reason string, pods ...v1.RuntimeChild) v1.InventoryObject {
+	var o v1.InventoryObject
 	o.Ref, o.Access = v1.ObjectRef{Kind: kind, Namespace: "a", Name: name}, v1.AccessOK
 	o.Health = &v1.ObjectHealth{State: state, Reason: reason}
-	o.InventoryObject.Children = pods
+	o.Children = pods
 	return o
 }
 

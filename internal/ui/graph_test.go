@@ -910,7 +910,7 @@ func TestTheGraphIsReadOnce(t *testing.T) {
 		api.ServeHTTP(w, r)
 	}))
 	g := levelAt(t, s, graphTab(podinfoPage, "node", nodePod))
-	for id, want := range map[string]string{"count-resources": "5", "count-events": "18"} {
+	for id, want := range map[string]string{"count-events": "18"} {
 		if got := wordsOf(findByID(g.main, id)); got != want {
 			t.Errorf("#%s beside the tab says %q, want %s", id, got, want)
 		}

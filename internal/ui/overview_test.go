@@ -414,7 +414,7 @@ func TestAnAppOpensOnItsOverview(t *testing.T) {
 			if !slices.Equal(current, []string{"Overview"}) || len(labels) == 0 || labels[0] != "Overview" {
 				t.Errorf("%s%s has the tabs %q with %q open, want Overview first and open", page, q, labels, current)
 			}
-			for _, want := range []string{"Graph", "Resources", "Events", "Logs", "YAML"} {
+			for _, want := range []string{"Graph", "Events", "Logs", "Conditions"} {
 				if !slices.Contains(labels, want) {
 					t.Errorf("%s%s has no tab %s: %q", page, q, want, labels)
 				}
@@ -430,7 +430,7 @@ func TestAnAppOpensOnItsOverview(t *testing.T) {
 // frame it stands, and leads back to the Overview.
 func TestEveryTabLeadsToEveryOther(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	all := []string{"", "graph", "provider", "resources", "events", "logs", "yaml"}
+	all := []string{"", "graph", "events", "logs", "conditions", "provider"}
 	for _, open := range all {
 		p := providerPage
 		if open != "" {
@@ -582,7 +582,7 @@ func TestTheHeadHasOneWordForEachClaim(t *testing.T) {
 		"not active":      {claim(verdictAccepted, false), []string{"done", "stopped", "work"}, "Accepted, not active"},
 		"refused":         {claim(verdictRefused, false), []string{"error"}, "Refused"},
 		"waiting":         {claim(verdictPending, false), []string{"work"}, "Waiting"},
-		"removal blocked": {claim(verdictRemovalBlocked, true), []string{"done", "stopped", "work"}, "Removal blocked"},
+		"removal blocked": {claim(verdictRemovalBlocked, true), []string{"work"}, "Removal blocked"},
 		"unknown verdict": {claim("Pondering", false), []string{"unknown"}, "Not known"},
 		"locked":          {lockedClaim, []string{"unknown", ""}, ""},
 	} {
