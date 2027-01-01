@@ -51,7 +51,8 @@ None so far.
 
 ### Modified Capabilities
 
-- `web-ui`: the frame, Installed and its filters.
+- `web-ui`: the frame, Installed and its filters, and the page of an app.
+- `read-api`: a short title for a known reason, and the document of the app itself.
 
 ## Enhancement
 

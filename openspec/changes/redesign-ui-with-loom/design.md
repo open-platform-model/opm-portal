@@ -78,6 +78,36 @@ What tests and the page script hold on to:
   and `data-group`. The count is `#shown.shown` in the head of the page. The fields that are used
   less are `.more-fields` after `details#more-filters`, which is open when one of them is set.
 
+- The page of an app: `header.head#owner-head` with `a.back`, `h1`, and the states in `.end`. The tabs
+  are `nav.tabs` with links, the open one `aria-current="page"`. The Overview has `#trouble` with one
+  `article.trouble[data-by]` (`controller`, `health` or `claim`) for each thing that is wrong, `#tree`
+  with `ul.tree > li[data-node]`, `#about` and `#history`. Each follows live by `data-follow`.
+- The details are `aside.panel#details[data-node]` inside `main`, with `a#details-close` and `nav.tabs`.
+  Its tab stands in the address as `view` (`about`, `events`, `yaml`).
+
+### The tree is drawn from the graph
+
+The tree of the Overview and the graph show the same things, so the tree is made from the graph document:
+its nodes, its edges and its groups. What opens in one is `expand` in the address, and opens in the other.
+Alternative: a second walk over the inventory, as the Resources tab has. It would fold by rules of its
+own, and the two would come apart.
+
+### The app itself has a YAML view
+
+The details of the app itself show its document, which the `object` read refused until now, although the
+events of one object already accept the owner. It is the same document that the reader sees with `kubectl`,
+without `spec.values`, under the same two reviews as any other object.
+
+### The old tabs stay in the old frame for now
+
+The Overview is a page of its own in the new frame. The tabs Graph, Resources, Events, Logs, YAML and
+Provider keep the old frame until the sections that rebuild them. Every tab links to every other.
+
+### What is wrong comes from one function
+
+`troubles(app)` in `internal/ui` gives, for one app, what is wrong: the sentence or the reason, the
+message, and the object to show. The page of the app shows all of them, and Home shows the first.
+
 ## Research & Decisions
 
 ### Where the look is settled
