@@ -16,18 +16,14 @@ import (
 // it stands beside the old frame while the pages move to it.
 
 // framed are the pages that stand in the frame with the side.
-var framed = []string{
+var framed = append([]string{
 	"/installed", "/installed?state=wrong",
 	"/instances/default/podinfo", "/instances/default/podinfo?tab=overview", "/packages/pkg/podinfo",
-	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph",
-}
+	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=conditions",
+}, tabPages...)
 
 // inOldFrame are pages that nobody rebuilt yet.
-var inOldFrame = []string{
-	"/", "/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events",
-	"/instances/default/podinfo?tab=logs", "/instances/default/podinfo?tab=yaml", "/instances/default/backup-provider?tab=provider",
-	"/packages/pkg/podinfo?tab=resources",
-}
+var inOldFrame = []string{"/", "/?tab=catalogs", "/nope"}
 
 const failedCluster = `{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`
 
@@ -135,29 +131,38 @@ func insideOf(n *html.Node, name string) bool {
 	return false
 }
 
-// TestTheSideMarksTheOpenPage: the side and the bar lead to the same pages,
-// and both mark the one that is open.
+// TestTheSideMarksTheOpenPage: the side and the bar lead to the same pages in
+// the same order, and both mark the one that is open. The page of a catalog
+// belongs to Catalogs, and an app to Installed.
 func TestTheSideMarksTheOpenPage(t *testing.T) {
-	doc, side := sideOf(t, newSite(t, apitest.F1(t), apitest.AllowAll))
-	for name, nav := range map[string]*html.Node{"side": side, "bar": findByID(doc, "nav-bar")} {
-		if nav == nil {
-			t.Errorf("there is no %s", name)
-			continue
-		}
-		for label, href := range map[string]string{"Platform": "/", "Installed": "/installed"} {
-			links := descendants(nav, func(n *html.Node) bool { return n.Data == "a" && attr(n, "href") == href && wordsOf(n) == label })
-			if len(links) != 1 {
-				t.Errorf("the %s has %d links %q to %s, want one", name, len(links), label, href)
-				continue
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	pages := [][2]string{{"Platform", "/"}, {"Installed", "/installed"}, {"Providers", "/providers"}, {"Catalogs", "/catalogs"}}
+	for page, open := range map[string]string{
+		"/installed": "Installed", podinfoPage: "Installed", providerPage + "?tab=provider": "Installed",
+		"/providers": "Providers", "/providers?pstatus=refused": "Providers",
+		"/catalogs": "Catalogs", catalogPage(opmCatalog): "Catalogs", catalogPage(opmCatalog) + "&tab=users": "Catalogs",
+	} {
+		doc := parsed(t, s.get(t, page).body)
+		for name, nav := range map[string]*html.Node{"side": findByID(doc, "nav"), "bar": findByID(doc, "nav-bar")} {
+			var got [][2]string
+			marked := ""
+			for _, a := range descendants(nav, func(n *html.Node) bool { return n.Data == "a" && !insideOf(n, ".menu") }) {
+				if p := [2]string{wordsOf(a), attr(a, "href")}; slices.Contains(pages, p) {
+					got = append(got, p)
+				}
+				if attr(a, "aria-current") == "page" {
+					marked += wordsOf(a)
+				}
 			}
-			if got, want := attr(links[0], "aria-current"), map[bool]string{true: "page"}[label == "Installed"]; got != want {
-				t.Errorf("the %s marks %s as %q, want %q", name, label, got, want)
+			if !slices.Equal(got, pages) {
+				t.Errorf("%s: the %s leads to %q, want %q", page, name, got, pages)
 			}
-		}
-		if n := len(descendants(nav, func(n *html.Node) bool { return attr(n, "aria-current") == "page" })); n != 1 {
-			t.Errorf("the %s marks %d entries", name, n)
+			if marked != open {
+				t.Errorf("%s: the %s marks %q, want %q", page, name, marked, open)
+			}
 		}
 	}
+	_, side := sideOf(t, s)
 	if !strings.Contains(wordsOf(side)+namesOf(side), "OPM Portal") {
 		t.Error("the side does not say the name of the portal")
 	}
@@ -422,25 +427,25 @@ func TestAMoveBetweenTheFramesLoadsThePageWhole(t *testing.T) {
 		whole    bool
 	}{
 		{"/", "/installed", true},
-		{"/instances/default/podinfo?tab=resources", "/installed?state=wrong", true},
-		{"/instances/default/podinfo?tab=graph", "/installed?state=wrong", false},
+		{"/", "/?tab=catalogs", false},
 		{"/installed", "/", true},
-		{"/installed?namespace=default", "/instances/default/podinfo?tab=resources", true},
-		{"/", "/instances/default/podinfo?tab=resources", false},
 		{"/", "/instances/default/podinfo?tab=graph", true},
-		// The page of an app has two tabs in the new frame and others in the old one,
-		// below one path.
+		{"/", "/providers", true},
+		{"/", catalogPage(opmCatalog), true},
+		{"/catalogs", "/", true},
+		{"/installed", "/catalogs", false},
+		{"/catalogs", catalogPage(opmCatalog), false},
+		{catalogPage(opmCatalog), catalogPage(opmCatalog) + "&tab=users", false},
+		{catalogPage(opmCatalog) + "&tab=users", "/instances/default/backup-consumer", false},
+		{"/providers", "/instances/default/backup-provider?tab=provider", false},
 		{"/installed", "/instances/default/podinfo", false},
 		{"/instances/default/podinfo", "/installed?state=wrong", false},
 		{"/instances/default/podinfo", "/instances/default/podinfo?node=" + url.QueryEscape(nodePod), false},
-		{"/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events", false},
-		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", true},
-		{"/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=graph&focus=" + url.QueryEscape(nodePod), true},
-		{"/", "/instances/default/podinfo", true},
 		{"/instances/default/podinfo", "/", true},
 		{"/instances/default/podinfo", "/instances/default/podinfo?tab=graph", false},
-		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo", false},
-		{"/packages/pkg/podinfo?node=x&view=yaml", "/packages/pkg/podinfo?tab=yaml", true},
+		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", false},
+		{"/instances/default/podinfo?tab=events", "/instances/default/podinfo?tab=logs", false},
+		{"/instances/default/podinfo?tab=logs", "/instances/default/podinfo", false},
 		{"/installed", "/installed?namespace=default", false},
 	} {
 		res := s.get(t, tc.to, boostedFrom(t, s, tc.from))

@@ -105,11 +105,11 @@ tasks:
       - go test ./internal/ui -run '^TestDevServe$' -count=1 -timeout 0
 
   test:browser:
-    desc: 'In Chromium, Firefox and WebKit, launch a local session from the --open page and the printed link, keep a tailed log pane through refreshes, and keep the theme and remembered filters, hold the graph of an app (contrast, lines opened in place, zoom and full screen, a live change), drive the details panel of an owner page and its Resources hand-off, keep every F1 page within 360 px wide, drive the info tip (dismiss, hover, tap, tab away), follow a tab count live, drive the filter forms (apply as you type, the announced count), show a slow request and keep relative times counting, show the banner of a lost stream and resync, and hold the frame with the side and the Installed page (contrast, phone widths, menus, circles, the order of a live list), and hold the page of an app (contrast, phone widths, the details at the right, a live change) (Playwright image; OPM_PORTAL_CONTAINER_ENGINE=podman|docker)'
+    desc: 'In Chromium, Firefox and WebKit, launch a local session from the --open page and the printed link, keep the theme and remembered filters, hold the graph of an app (contrast, lines opened in place, zoom and full screen, a live change), keep every F1 page within 360 px wide, drive the info tip (dismiss, hover, tap, tab away), follow a tab count live, drive the filter forms (apply as you type, the announced count), show a slow request and keep relative times counting, show the banner of a lost stream and resync, hold the frame with the side and the Installed page (contrast, phone widths, menus, circles, the order of a live list), hold the page of an app (contrast, phone widths, the details at the right, a live change), and hold its tabs and the pages for providers and catalogs (contrast, the log and its buttons, filters, links, without script) (Playwright image; OPM_PORTAL_CONTAINER_ENGINE=podman|docker)'
     env:
       OPM_PORTAL_CONTAINER_ENGINE: '{{.OPM_PORTAL_CONTAINER_ENGINE}}'
     cmds:
-      - go test -tags browser -count=1 -run '^TestBrowser(Launch|Logs|Expired|Theme|Graph|Owner|Phone|Tip|TabCount|Filters|Loading|Stale|Installed|App)$' -v ./cmd/opm-portal
+      - go test -tags browser -count=1 -run '^TestBrowser(Launch|Expired|Theme|Graph|Phone|Tip|TabCount|Filters|Loading|Stale|Installed|App|Tabs)$' -v ./cmd/opm-portal
 
   #########################
   ## e2e fixture cluster (test/e2e)

@@ -5,10 +5,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 	"time"
 
+	"golang.org/x/net/html"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
@@ -127,4 +129,39 @@ func TestDevServe(t *testing.T) {
 	case <-t.Context().Done():
 	}
 	_ = srv.Close()
+}
+
+// --- what several files of tests read ---
+
+func mustQuery(t *testing.T, href string) url.Values {
+	t.Helper()
+	u, err := url.Parse(href)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Query()
+}
+
+func hasAttr(n *html.Node, key string) bool {
+	if n == nil {
+		return false
+	}
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// instanceNamed finds the ModuleInstance ns/name in objs.
+func instanceNamed(t *testing.T, objs []*unstructured.Unstructured, ns, name string) *unstructured.Unstructured {
+	t.Helper()
+	for _, u := range objs {
+		if u.GetKind() == "ModuleInstance" && u.GetNamespace() == ns && u.GetName() == name {
+			return u
+		}
+	}
+	t.Fatalf("no ModuleInstance %s/%s in the capture", ns, name)
+	return nil
 }

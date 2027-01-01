@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"net/url"
@@ -1089,19 +1090,35 @@ func TestFocusOpensTheWay(t *testing.T) {
 	}
 }
 
-// TestTheResourcesLeadToTheirBoxes: each row of the table leads to the graph
-// with its box in full, also where its component or family is folded.
-func TestTheResourcesLeadToTheirBoxes(t *testing.T) {
+// boxOf is the id of the box of an object, where a colon of a name is written
+// as %3A.
+func boxOf(r *v1.ObjectRef) string {
+	return "obj:" + cmp.Or(r.Group, "_") + "/" + r.Kind + "/" + cmp.Or(r.Namespace, "_") + "/" + strings.ReplaceAll(r.Name, ":", "%3A")
+}
+
+// TestEveryObjectLeadsToItsBox: "Show in the graph" in the details of each
+// object leads to the graph with its box in full, also where its component or
+// family is folded.
+func TestEveryObjectLeadsToItsBox(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	links := descendants(findByID(parsed(t, s.get(t, cmPage+"?tab=resources").body), "components"), withClass("row-link"))
-	if len(links) < 42 {
-		t.Fatalf("%d rows, want each object of the inventory", len(links))
-	}
-	for _, a := range links {
-		id := query(t, a).Get("focus")
-		if g := levelAt(t, s, attr(a, "href")); id == "" || !slices.Contains(g.full(), id) {
-			t.Errorf("%s does not lead to a box in full", attr(a, "href"))
+	count := 0
+	comps := apiDoc[v1.Instance](t, s, cmPage).Components
+	for i := range comps {
+		for j := range comps[i].Objects {
+			count++
+			id := boxOf(&comps[i].Objects[j].Ref)
+			in := linkSaying(overviewAt(t, s, detailsPage(cmPage, id, "")).side, "Show in the graph")
+			if in == nil {
+				t.Errorf("the details of %s have no link to the graph", id)
+				continue
+			}
+			if g := levelAt(t, s, attr(in, "href")); query(t, in).Get("focus") != id || !slices.Contains(g.full(), id) {
+				t.Errorf("%s does not lead to the box of %s in full", attr(in, "href"), id)
+			}
 		}
+	}
+	if count < 42 {
+		t.Errorf("%d objects, want each object of the inventory", count)
 	}
 }
 

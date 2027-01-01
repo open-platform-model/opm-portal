@@ -55,19 +55,18 @@ A Go client ignores SameSite, so only this tier catches a launch whose cookie a 
 | Area | Checks | Run after a change to |
 | --- | --- | --- |
 | Launch | A local session starts from the `--open` page (file://) and from the printed link | `internal/auth` or the launch code of `cmd/opm-portal/` |
-| Logs | A logs region refreshed under a tailed, focused pane keeps scroll offset, focus and tail | The page script's refresh or log code |
 | Expired stream | A stream ended with the `expired` event says so and does not reconnect | The stream or page script |
 | Theme and filters | Over the F1 capture, a stored Dark theme paints dark first; a stored Installed filter opens filtered on a full load and on a boosted navigation | `prefs.js`, the page script's filter code |
 | Graph | The graph of an app: measured contrast in light and dark, a line opened in place, zoom, pull and full screen, what a live change keeps (order, open components, details, zoom), a box brought in sight with its way in full, the same without script, phone widths | The graph, its level, `portal.css` or the page script's graph code |
-| Owner page | The details panel of an owner page and its Resources hand-off | The owner page or its details panel |
 | Phone width | Every F1 page stays within 360 px wide | A template or CSS that changes page width |
 | Info tip | The info tip: dismiss, hover, tap, tab away | The info tip code |
-| Tab count | A tab count follows live changes | The tab count code |
+| Tab count | The count beside the tab Events follows live changes | The tab count code |
 | Filter forms | Filter forms apply as you type and announce the count | The filter forms |
 | Loading state | A slow request shows a loading state; relative times keep counting | The loading or time code |
 | Lost stream | The banner of a lost stream shows, and the page resyncs | Stream or banner code |
 | Frame and Installed | Measured contrast in light and dark, phone widths, the two menus, the mode, the circles beside Loom's own, a live list that keeps its order, moves between the frames | `portal.css`, the layout, Installed, or the copy of Loom |
-| Page of an app | Measured contrast in light and dark, phone widths, the details at the right that open, close and cover the phone, the same without script, a live change that closes and moves nothing, a group opened in place | `portal.css`, the Overview of an app, its tree or its details |
+| Page of an app | Measured contrast in light and dark, phone widths, the details at the right that open, close and cover the phone, the same without script, a live change that closes and moves nothing, a group opened in place, the YAML kept over a live change | `portal.css`, the Overview of an app, its tree or its details |
+| Tabs, Providers and Catalogs | Events, Logs, Conditions and Provider of an app, and the pages of the providers and the catalogs: measured contrast in light and dark, the buttons and the container of the logs, a log that keeps its place, focus and tail over a live change, filters that apply as you type, the same without script, the old addresses | `portal.css`, a tab of an app, Providers, Catalogs, a catalog, or the log code of the page script |
 
 The browser tests in `cmd/opm-portal/` and the scripts in `test/browser/` are the source of the exact steps; this table is a summary.
 

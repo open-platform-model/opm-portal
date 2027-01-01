@@ -355,7 +355,7 @@ func TestGraphiteCanBeRead(t *testing.T) {
 // --- the circles ---
 
 // circleStates are the states of Loom that the portal draws.
-var circleStates = map[string]bool{"done": true, "work": true, "stopped": true, "error": true, "unknown": true}
+var circleStates = map[string]bool{"done": true, "work": true, "stopped": true, "error": true, "unknown": true, "planned": true}
 
 // loomCircle is one state of state.js: its name in words and its numbers.
 type loomCircle struct {
@@ -482,8 +482,9 @@ func checkSign(t *testing.T, state string, dots, lines []*html.Node, its loomCir
 	}
 }
 
-// TestCirclesHaveTheShapesOfLoom: each of the five circles that the portal
-// draws has the shapes of the state of the same name in Loom's state.js.
+// TestCirclesHaveTheShapesOfLoom: each circle that the portal draws has the
+// shapes of the state of the same name in Loom's state.js: the five of an app
+// on Installed, and the one of a catalog that is not in use on Catalogs.
 func TestCirclesHaveTheShapesOfLoom(t *testing.T) {
 	loom := loomCircles(t)
 	s := installedOf(t, apitest.AllowAll,
@@ -491,13 +492,15 @@ func TestCirclesHaveTheShapesOfLoom(t *testing.T) {
 		app("a", "stopped", "Suspended", "Healthy"), app("a", "error", "Failed", "Degraded"),
 		app("a", "unknown", "Unknown", "Unknown"))
 	drawn := map[string]bool{}
-	for _, svg := range descendants(parsed(t, s.get(t, "/installed").body), isCircle) {
-		drawn[attr(svg, "data-state")] = true
-		checkCircle(t, svg, loom)
+	for _, body := range []string{s.get(t, "/installed").body, newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/catalogs").body} {
+		for _, svg := range descendants(parsed(t, body), isCircle) {
+			drawn[attr(svg, "data-state")] = true
+			checkCircle(t, svg, loom)
+		}
 	}
 	for state := range circleStates {
 		if !drawn[state] {
-			t.Errorf("no circle of the state %q on a list that has one", state)
+			t.Errorf("no circle of the state %q on the lists that have one", state)
 		}
 	}
 }

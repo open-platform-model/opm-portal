@@ -31,12 +31,13 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden HTML fragments")
 
 // TestTheUIImportsOnlyTheWireTypes (portal:D2:R1): among this module's
-// packages, the UI's code imports only api/v1alpha1, so every fact a page
-// shows is one the read API serves. Its tests may also build the API with
+// packages, the UI's code imports only api/v1alpha1 and internal/catalogs,
+// which holds what OPM's catalogs document and nothing of a cluster, so every
+// fact about a cluster is one the read API serves. Its tests may also build the API with
 // internal/api/apitest.
 func TestTheUIImportsOnlyTheWireTypes(t *testing.T) {
 	const module = "github.com/open-platform-model/opm-portal/"
-	allowed := map[string]bool{module + "api/v1alpha1": true}
+	allowed := map[string]bool{module + "api/v1alpha1": true, module + "internal/catalogs": true}
 	allowedInTests := map[string]bool{module + "internal/api/apitest": true}
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
@@ -124,44 +125,27 @@ func checkVendoredFolder(t *testing.T, dir string) {
 type goldenPage struct {
 	name string
 	path string
-	hx   bool
 }
 
 var f1Pages = []goldenPage{
-	{"instance-podinfo-overview", "/instances/default/podinfo", false},
-	{"instance-podinfo-overview-details", "/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo", false},
-	{"package-podinfo-overview", "/packages/pkg/podinfo", false},
-	{"platform", "/", false},
-	{"platform-catalogs", "/?tab=catalogs", false},
-	{"platform-providers-refused", "/?pstatus=refused&eresource=registration:default.refused-claim-fixture", false},
-	{"installed", "/installed", false},
-	{"installed-default", "/installed?namespace=default", false},
-	{"installed-packages", "/installed?kind=package", false},
-	{"installed-uses", "/installed?uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1", false},
-	{"installed-ignored", "/installed?health=Bogus&q=pod", false},
-	{"instance-podinfo", "/instances/default/podinfo?tab=graph", false},
-	{"instance-podinfo-focus", "/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo", false},
-	{"instance-podinfo-resources", "/instances/default/podinfo?tab=resources", false},
-	{"instance-podinfo-events", "/instances/default/podinfo?tab=events&type=Normal", false},
-	{"instance-podinfo-logs", "/instances/default/podinfo?tab=logs", false},
-	{"instance-podinfo-yaml", "/instances/default/podinfo?tab=yaml&object=apps/Deployment/default/podinfo-podinfo", false},
-	{"instance-backup-provider", "/instances/default/backup-provider?tab=graph", false},
-	{"instance-backup-provider-provider", "/instances/default/backup-provider?tab=provider", false},
-	{"catalog-backup", "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0", false},
-	{"catalog-refused-claim", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0", false},
-	{"catalog-opm", "/catalog?path=opmodel.dev/catalogs/opm@v4", false},
-	{"catalog-opm-events", "/catalog?path=opmodel.dev/catalogs/opm@v4&tab=events", false},
-	{"catalog-backup-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0&tab=events", false},
-	{"catalog-refused-claim-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events&reason=CatalogUnresolved", false},
-	{"instance-cert-manager-resources", "/instances/cert-manager/cert-manager?tab=resources", false},
-	{"instance-cert-manager", "/instances/cert-manager/cert-manager?tab=graph", false},
-	{"instance-cert-manager-expanded", "/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac", false},
-	{"instance-web-cli-owned", "/instances/web/web?tab=graph", false},
-	{"package-podinfo", "/packages/pkg/podinfo?tab=graph", false},
-	{"package-podinfo-resources", "/packages/pkg/podinfo?tab=resources", false},
-	{"fragment-object-deployment", "/instances/default/podinfo/object?group=apps&kind=Deployment&namespace=default&name=podinfo-podinfo", true},
-	{"fragment-node-deployment", "/instances/default/podinfo/node?id=obj:apps/Deployment/default/podinfo-podinfo", true},
-	{"fragment-events-pod", "/instances/default/podinfo/events?kind=Pod&namespace=default&name=podinfo-podinfo-d9585d794-67j74", true},
+	{"instance-podinfo-overview", "/instances/default/podinfo"},
+	{"instance-podinfo-overview-details", "/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo"},
+	{"package-podinfo-overview", "/packages/pkg/podinfo"},
+	{"platform", "/"},
+	{"platform-catalogs", "/?tab=catalogs"},
+	{"platform-providers-refused", "/?pstatus=refused&eresource=registration:default.refused-claim-fixture"},
+	{"installed", "/installed"},
+	{"installed-default", "/installed?namespace=default"},
+	{"installed-packages", "/installed?kind=package"},
+	{"installed-uses", "/installed?uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1"},
+	{"installed-ignored", "/installed?health=Bogus&q=pod"},
+	{"instance-podinfo", "/instances/default/podinfo?tab=graph"},
+	{"instance-podinfo-focus", "/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo"},
+	{"instance-backup-provider", "/instances/default/backup-provider?tab=graph"},
+	{"instance-cert-manager", "/instances/cert-manager/cert-manager?tab=graph"},
+	{"instance-cert-manager-expanded", "/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac"},
+	{"instance-web-cli-owned", "/instances/web/web?tab=graph"},
+	{"package-podinfo", "/packages/pkg/podinfo?tab=graph"},
 }
 
 // TestGoldenPages renders every page over the F1 capture and compares its
@@ -171,62 +155,20 @@ func TestGoldenPages(t *testing.T) {
 	checkGoldens(t, s, f1Pages)
 }
 
-// TestGoldenEndpoints (S16): the Service panel over F1 plus the recorded
-// slices in the three forms of the Endpoints fact: a count, the unread mark
-// and no line.
-func TestGoldenEndpoints(t *testing.T) {
-	const node = "/instances/default/podinfo/node?id=obj:_/Service/default/podinfo-podinfo"
-	t.Run("counted", func(t *testing.T) {
-		s := newSite(t, apitest.F1WithEndpointSlices(t), apitest.AllowAll)
-		checkGoldens(t, s, []goldenPage{{"fragment-node-service-endpoints", node, true}})
-	})
-	t.Run("unread", func(t *testing.T) {
-		s := newSite(t, apitest.F1WithEndpointSlices(t), apitest.DenyResources("endpointslices"))
-		checkGoldens(t, s, []goldenPage{{"fragment-node-service-endpoints-unread", node, true}})
-	})
-	t.Run("none", func(t *testing.T) {
-		s := newSite(t, apitest.F1(t), apitest.AllowAll)
-		checkGoldens(t, s, []goldenPage{{"fragment-node-service", node, true}})
-	})
-}
-
-// TestGoldenBrokenRollout: the image-break sample shows Applied and
-// Degraded side by side (portal:D3:R1/R2).
+// TestGoldenBrokenRollout: the image-break sample.
 func TestGoldenBrokenRollout(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"instance-podinfo-broken", "/instances/default/podinfo?tab=graph", false}})
-	body := s.get(t, "/instances/default/podinfo?tab=resources").body
-	applied := between(body, `id="applied-card"`, "</section>")
-	health := between(body, `id="health-card"`, "</section>")
-	if !strings.Contains(body, `class="state-block hue-applied" id="applied-card"`) || !strings.Contains(body, `class="state-block hue-degraded" id="health-card"`) ||
-		!strings.Contains(applied, `<span class="sb-word">Applied</span>`) || !strings.Contains(health, `<span class="sb-word">Degraded</span>`) {
-		t.Errorf("the broken rollout's cards do not show Applied and Degraded apart:\n%s\n%s", applied, health)
-	}
-	if !strings.Contains(health, `href="/instances/default/podinfo?reason=ImagePullBackOff&amp;tab=resources"`) &&
-		!strings.Contains(health, `reason=ErrImagePull`) {
-		t.Errorf("the Health card does not count the Pod's waiting reason:\n%s", health)
-	}
-}
-
-// TestGoldenPackageHolder: a package holding a refused claim shows its
-// Provider tab (align-owner-pages, 6.2).
-func TestGoldenPackageHolder(t *testing.T) {
-	s := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"package-provider-provider", "/packages/pkg/provider?tab=provider", false}})
+	checkGoldens(t, s, []goldenPage{{"instance-podinfo-broken", "/instances/default/podinfo?tab=graph"}})
 }
 
 // TestGoldenLocked: an unreadable kind inside an instance, and a list the
 // caller may not read, render locked (portal:D5:R7).
 func TestGoldenLocked(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.DenyResources("services"))
-	checkGoldens(t, s, []goldenPage{{"instance-podinfo-services-locked", "/instances/default/podinfo?tab=resources", false}})
-	main := mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body)
-	if !strings.Contains(main, `row-locked`) || !strings.Contains(main, "default/<wbr>podinfo-podinfo") {
-		t.Error("the forbidden Service is not rendered locked")
-	}
+	checkLocked(t, overviewAt(t, s, podinfoPage).line(t, "obj:_/Service/default/podinfo-podinfo"), "podinfo-podinfo")
 
 	lists := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances"))
-	checkGoldens(t, lists, []goldenPage{{"installed-instances-locked", "/installed", false}})
+	checkGoldens(t, lists, []goldenPage{{"installed-instances-locked", "/installed"}})
 	body := lists.get(t, "/installed").body
 	words := wordsOf(findByID(parsed(t, body), "list"))
 	if !strings.Contains(words, "Module instances") || !strings.Contains(words, "locked") || strings.Contains(words, "Module packages") {
@@ -241,20 +183,11 @@ func checkGoldens(t *testing.T, s *site, pages []goldenPage) {
 	t.Helper()
 	for _, p := range pages {
 		t.Run(p.name, func(t *testing.T) {
-			var res result
-			if p.hx {
-				res = s.get(t, p.path, htmxRequest)
-			} else {
-				res = s.get(t, p.path)
-			}
+			res := s.get(t, p.path)
 			if res.status != http.StatusOK {
 				t.Fatalf("GET %s = %d\n%s", p.path, res.status, res.body)
 			}
-			got := res.body
-			if !p.hx {
-				got = mainOf(got)
-			}
-			got = strings.TrimSpace(collapse(got)) + "\n"
+			got := strings.TrimSpace(collapse(mainOf(res.body))) + "\n"
 			golden := filepath.Join("testdata", "golden", p.name+".html")
 			if *update {
 				if err := os.MkdirAll(filepath.Dir(golden), 0o755); err != nil {
@@ -309,7 +242,7 @@ func mainOf(page string) string {
 // script or an event-handler attribute.
 func TestEveryPageCarriesThePagePolicy(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	pages := append([]goldenPage{{"not-found", "/nope", false}}, f1Pages...)
+	pages := append([]goldenPage{{"not-found", "/nope"}}, f1Pages...)
 	for _, p := range pages {
 		res := s.get(t, p.path)
 		if got := res.header.Get("Content-Security-Policy"); got != PagePolicy {
@@ -371,9 +304,6 @@ func inlineCode(a html.Attribute) string {
 func TestAccessibilitySmoke(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for _, p := range f1Pages {
-		if p.hx {
-			continue
-		}
 		checkAccessible(t, p.path, s.get(t, p.path).body)
 	}
 }
@@ -444,6 +374,9 @@ func (c *a11y) finish() {
 }
 
 func attr(n *html.Node, key string) string {
+	if n == nil {
+		return ""
+	}
 	for _, a := range n.Attr {
 		if a.Key == key {
 			return a.Val
@@ -472,15 +405,14 @@ func text(n *html.Node) string {
 func TestPagesDeclareTheirTopics(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for path, want := range map[string]string{
-		"/":                                "platform instances events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture",
-		"/installed":                       "instances",
-		"/installed?namespace=web":         "instances", // the lists are read for every namespace (installed-23)
-		"/installed?namespace=Not_A_Label": "instances",
-		"/instances/default/backup-provider?tab=provider": "instance:default/backup-provider events:instance:default/backup-provider platform instances",
-		"/instances/default/podinfo":                      "instance:default/podinfo events:instance:default/podinfo",
-		"/packages/pkg/podinfo":                           "package:pkg/podinfo events:package:pkg/podinfo",
-		"/instances/default/podinfo?tab=graph":            "instance:default/podinfo events:instance:default/podinfo",
-		"/packages/pkg/podinfo?tab=graph":                 "package:pkg/podinfo events:package:pkg/podinfo",
+		"/":                                    "platform instances events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture",
+		"/installed":                           "instances",
+		"/installed?namespace=web":             "instances", // the lists are read for every namespace (installed-23)
+		"/installed?namespace=Not_A_Label":     "instances",
+		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo",
+		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo",
+		"/instances/default/podinfo?tab=graph": "instance:default/podinfo events:instance:default/podinfo",
+		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo events:package:pkg/podinfo",
 	} {
 		body := s.get(t, path).body
 		main := between(body, "<main ", ">")
@@ -497,11 +429,31 @@ func TestPagesDeclareTheirTopics(t *testing.T) {
 	}
 }
 
+// TestAPageFollowsOnlyWhatItsStreamHas: what a part of a page follows is a topic
+// of the page, else it never learns of a change.
+func TestAPageFollowsOnlyWhatItsStreamHas(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for _, page := range framed {
+		main := findByID(parsed(t, s.get(t, page).body), "main")
+		topics := strings.Fields(attr(main, "data-topics"))
+		if len(topics) == 0 {
+			t.Errorf("%s has no topics", page)
+		}
+		for _, n := range descendants(main, func(n *html.Node) bool { return hasAttr(n, "data-follow") }) {
+			for _, topic := range strings.Fields(attr(n, "data-follow")) {
+				if !slices.Contains(topics, topic) {
+					t.Errorf("%s: #%s follows %s, which the page does not, only %q", page, attr(n, "id"), topic, topics)
+				}
+			}
+		}
+	}
+}
+
 // TestSignInWithoutASession: a page without the session is the sign-in
 // page with 401, and asks for no review.
 func TestSignInWithoutASession(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/installed", "/instances/default/podinfo", "/packages/pkg/podinfo/object?kind=Pod&name=x&namespace=pkg"} {
+	for _, path := range []string{"/", "/installed", "/instances/default/podinfo", "/providers", "/catalogs"} {
 		res := s.get(t, path, anonymous)
 		if res.status != http.StatusUnauthorized || !strings.Contains(res.body, "You are not signed in") {
 			t.Errorf("GET %s without a session = %d", path, res.status)
@@ -509,16 +461,12 @@ func TestSignInWithoutASession(t *testing.T) {
 	}
 }
 
-// TestProblemsRenderAsRegions: a missing instance is a not-found page and
-// a refused object a locked fragment.
+// TestProblemsRenderAsRegions: a missing instance and an unknown address are
+// not found, and a page is only read.
 func TestProblemsRenderAsRegions(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if res := s.get(t, "/instances/default/nope?tab=resources"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
+	if res := s.get(t, "/instances/default/nope"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
 		t.Errorf("missing instance = %d", res.status)
-	}
-	res := s.get(t, "/instances/default/podinfo/object?kind=Secret&namespace=default&name=podinfo", htmxRequest)
-	if res.status != http.StatusOK || !strings.Contains(res.body, "locked-panel") {
-		t.Errorf("Secret object = %d\n%s", res.status, res.body)
 	}
 	if res := s.get(t, "/nope"); res.status != http.StatusNotFound {
 		t.Errorf("unknown page = %d", res.status)
@@ -532,7 +480,7 @@ func TestProblemsRenderAsRegions(t *testing.T) {
 // but no managed fields, last-applied annotation or values.
 func TestYAMLHidesWhatIsNeverServed(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	body := s.get(t, "/instances/default/podinfo/object?group=apps&kind=Deployment&namespace=default&name=podinfo-podinfo", htmxRequest).body
+	body := s.get(t, "/instances/default/podinfo?view=yaml&node="+url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo")).body
 	if !strings.Contains(body, "template:") {
 		t.Error("the YAML lacks the pod template")
 	}
@@ -576,11 +524,11 @@ func TestStaticAssetsAreServed(t *testing.T) {
 
 func v1Reconcile(state string) v1.Reconcile { return v1.Reconcile{State: state} }
 
-// onlyIn is a caller who may use the named resources in one namespace only
-// (a RoleBinding there) and everything else everywhere.
-func onlyIn(ns string, resources ...string) apitest.Rule {
+// onlyInDefault is a caller who may use the named resources in the namespace
+// default only (a RoleBinding there) and everything else everywhere.
+func onlyInDefault(resources ...string) apitest.Rule {
 	return func(_ string, ra authorizationv1.ResourceAttributes) bool {
-		return !slices.Contains(resources, ra.Resource) || ra.Namespace == ns
+		return !slices.Contains(resources, ra.Resource) || ra.Namespace == "default"
 	}
 }
 
@@ -706,10 +654,10 @@ func checkUsesAreTheRowsContracts(t *testing.T, s *site) {
 func TestInstalledCountsFollowTheCallersNamespaces(t *testing.T) {
 	f1 := apitest.F1(t)
 	t.Run("case 1: instances and packages in default only", func(t *testing.T) {
-		checkDefaultOnly(t, newSite(t, f1, onlyIn("default", "moduleinstances", "modulepackages")))
+		checkDefaultOnly(t, newSite(t, f1, onlyInDefault("moduleinstances", "modulepackages")))
 	})
 	t.Run("case 2: instances everywhere, packages in default only", func(t *testing.T) {
-		checkDefaultOnly(t, newSite(t, f1, onlyIn("default", "modulepackages")))
+		checkDefaultOnly(t, newSite(t, f1, onlyInDefault("modulepackages")))
 	})
 	t.Run("case 3: a reader who may list everywhere", func(t *testing.T) {
 		s := newSite(t, f1, apitest.AllowAll)
@@ -740,7 +688,7 @@ func TestInstalledTotalCoversEveryNamespace(t *testing.T) {
 	}
 	// The namespace-only reader reads each kind in the namespace asked and
 	// follows its stream; the others follow every namespace.
-	ns := newSite(t, apitest.F1(t), onlyIn("default", "moduleinstances", "modulepackages"))
+	ns := newSite(t, apitest.F1(t), onlyInDefault("moduleinstances", "modulepackages"))
 	if body := ns.get(t, "/installed?namespace=default").body; !strings.Contains(body, `data-topics="instances:default"`) {
 		t.Error("the scoped fallback does not follow instances:default")
 	}
@@ -924,11 +872,8 @@ func TestUnknownOwnerIsShownAsWritten(t *testing.T) {
 			t.Errorf("an unknown owner is listed as managed by the %s", owner)
 		}
 	}
-	main := mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body)
-	if !strings.Contains(main, `<dd>`+old+` (unknown)</dd>`) {
-		t.Errorf("the instance page does not mark the owner unknown:\n%s", main)
-	}
-	if strings.Contains(main, `<dd>the controller</dd>`) {
-		t.Error("the instance page reads an unknown owner as the controller")
+	about := findByID(parsed(t, s.get(t, "/instances/default/podinfo").body), "about")
+	if words := wordsOf(about); !strings.Contains(words, old) || !strings.Contains(words, "not known") || strings.Contains(words, "the controller") {
+		t.Errorf("the page does not mark the owner unknown as written: %s", words)
 	}
 }

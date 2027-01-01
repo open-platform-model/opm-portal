@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"maps"
 	"net"
@@ -134,24 +133,6 @@ func playwright(ctx context.Context, t *testing.T, script []byte, mounts []strin
 	return err
 }
 
-// TestBrowserLogs refreshes a logs region under a tailed, focused, open
-// pane in real browsers (task test:browser). A pane moved through a
-// detached tree loses its scroll offset, so only a browser shows that a
-// refresh, the 30 s republish among them, keeps the pane where it was and
-// still tailing.
-func TestBrowserLogs(t *testing.T) {
-	script := browserScript(t, "logs.py")
-	for _, browser := range []string{"chromium", "firefox", "webkit"} {
-		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveLogsPage(t)); err != nil {
-				t.Fatalf("a refresh did not keep the tailed log pane: %v", err)
-			}
-		})
-	}
-}
-
 // TestBrowserTheme checks, in real browsers (task test:browser), what only
 // a browser shows: a stored Dark theme paints dark first on a light system,
 // a stored Installed filter opens filtered on a full load and on a boosted
@@ -190,23 +171,22 @@ func TestBrowserGraph(t *testing.T) {
 	}
 }
 
-// TestBrowserOwner drives the details panel of the old frame in real browsers
-// (task test:browser): at rest it shows the ModuleInstance, an address that
-// names an object fills it and Clear selection brings the ModuleInstance back,
-// the YAML tab opens on that object, and a click on a Resources row opens the
-// Graph with the box of the object in full. Another step selects podinfo's Service over F1 plus the
-// recorded EndpointSlice and reads the Endpoints fact, once for a caller who
-// may list EndpointSlices (`2 ready`) and once for a caller who may not
-// (`Could not be read`, never `0 ready`).
-func TestBrowserOwner(t *testing.T) {
-	script := browserScript(t, "owner.py")
+// TestBrowserTabs opens Events, Logs, Conditions and Provider of an app, and the
+// pages for providers and catalogs, in real browsers (task test:browser): the
+// measured contrast in light and dark, a log that follows, stays where it is
+// read and survives a change of the page, its buttons and its containers, the
+// way from an event to its object and from a provider to an app and back, the
+// links to the documentation, the same without script, and the addresses of the
+// tabs that are gone. Run it after any change to one of these pages, to
+// portal.css or to the log part of the page script.
+func TestBrowserTabs(t *testing.T) {
+	script := browserScript(t, "tabs.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 			defer cancel()
-			counted, unread := serveEndpointSites(t)
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t), counted, unread); err != nil {
-				t.Fatalf("an owner page interaction did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t)); err != nil {
+				t.Fatalf("the tabs of an app or the pages for providers and catalogs did not hold: %v", err)
 			}
 		})
 	}
@@ -241,12 +221,10 @@ func TestBrowserTabCount(t *testing.T) {
 	}
 }
 
-// phonePages lists the pages TestBrowserPhone opens: the non-fragment
-// paths of f1Pages in internal/ui/ui_test.go, which package main cannot
-// import, the Graph tab of each owner page, the Provider tab of the package
-// that holds a refused claim, and the not-found page. A UI change that adds
-// a page adds its path
-// here, as it adds it to f1Pages.
+// phonePages lists the pages TestBrowserPhone opens: those of the UI tests in
+// internal/ui, which package main cannot import, each tab of the apps that
+// have something of their own on it, and the not-found page. A UI change that
+// adds a page adds its path here.
 var phonePages = []string{
 	"/",
 	"/?tab=providers",
@@ -261,19 +239,27 @@ var phonePages = []string{
 	"/installed?health=Bogus&q=pod",
 	"/instances/default/podinfo",
 	"/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo",
-	"/instances/default/podinfo?tab=resources",
-	"/instances/default/podinfo?tab=events&type=Normal",
+	"/instances/default/podinfo?reason=ImagePullBackOff",
+	"/instances/default/podinfo?tab=events",
+	"/instances/default/podinfo?tab=events&type=Warning&reason=Unhealthy",
 	"/instances/default/podinfo?tab=logs",
-	"/instances/default/podinfo?tab=yaml&object=apps/Deployment/default/podinfo-podinfo",
+	"/instances/default/podinfo?tab=conditions",
 	"/instances/default/backup-provider",
 	"/instances/default/backup-provider?tab=provider",
+	"/instances/default/backup-provider?tab=conditions",
+	"/instances/default/backup-consumer",
+	"/providers",
+	"/providers?pstatus=refused",
+	"/catalogs",
+	"/catalogs?csource=claim",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0",
-	"/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0&tab=events",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events&reason=CatalogUnresolved",
 	"/catalog?path=opmodel.dev/catalogs/opm@v4",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&q=backup&kind=trait",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&q=zzz",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&tab=users",
 	"/catalog?path=opmodel.dev/catalogs/opm@v4&tab=events",
-	"/instances/cert-manager/cert-manager?tab=resources",
 	"/instances/cert-manager/cert-manager",
 	"/instances/cert-manager/cert-manager?expand=grp:configuration/mi/cert-manager/cert-manager/rbac",
 	"/instances/default/podinfo?tab=graph",
@@ -283,7 +269,8 @@ var phonePages = []string{
 	"/packages/pkg/podinfo?tab=graph",
 	"/instances/web/web",
 	"/packages/pkg/podinfo",
-	"/packages/pkg/podinfo?tab=resources",
+	"/packages/pkg/podinfo?tab=logs",
+	"/packages/pkg/podinfo?tab=conditions",
 	"/packages/pkg/provider?tab=provider",
 	"/packages/pkg/provider",
 	"/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo&view=yaml",
@@ -295,9 +282,9 @@ var phonePages = []string{
 // is above 360. The body clips sideways overflow, so only a browser that
 // measures the layout shows content a phone would lose. The script first
 // proves the measure can fail with an element it adds that is 500 px wide.
-// A last step measures again with the details panel of an object filled, and
-// shows that a wide graph scrolls in its own view. The /endpoints leg opens the panel of podinfo's
-// Service with the Endpoints fact reading `2 ready` and `Could not be read`.
+// Further steps measure with the details of an object open, hold each row of a
+// table to be a card, and show that a wide graph scrolls in its own view. The
+// /endpoints leg opens the details of podinfo's Service with the Endpoints fact reading `2 ready` and `Could not be read`.
 func TestBrowserPhone(t *testing.T) {
 	script := browserScript(t, "phone.py")
 	banner := browserScript(t, "phone_banner.py")
@@ -320,7 +307,7 @@ func TestBrowserPhone(t *testing.T) {
 			longContext, longEntry := strings.Repeat("c", 90), strings.Repeat("e", 90)
 			srv := apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, longContext, longEntry)
 			url := serveHandlerWith(t, srv, nil, nil, nil)
-			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo?tab=resources"); err != nil {
+			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/?tab=catalogs"); err != nil {
 				t.Fatalf("the header with a banner and two long names does not hold 360 px: %v", err)
 			}
 		})
@@ -390,9 +377,8 @@ const relativeTimeTable = "../../internal/ui/testdata/relative-time.json"
 
 // TestBrowserLoading drives the loading bar and the ticking times in real
 // browsers (task test:browser). loading.py holds requests the way a slow
-// cluster would and checks the bar, the details panel's busy state and the
-// line it carries, against Playwright's clock: nothing before a second, the
-// bar and "Loading..." after it, the bar until the last of two requests ends,
+// cluster would and checks the bar against Playwright's clock: nothing before
+// a second, the bar after it, the bar until the last of two requests ends,
 // an end through an error or an abort, and nothing for a background refresh.
 // time.py sets a browser clock ten minutes off the page's, then checks the
 // script's text against the rows of relative-time.json, that a tick writes
@@ -785,115 +771,6 @@ func serveExpiringPage(t *testing.T) (string, *atomic.Int32) {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return "http://" + ln.Addr().String() + "/", &streams
-}
-
-// serveLogsPage serves, on a free loopback port, a page holding a logs
-// region shaped as the owner page renders it: a Pod / container select form
-// and one open pane. The page loads portal.js but not htmx, so a select
-// change is a full page load and the page's htmx:afterSettle listeners do
-// not run here; TestBrowserOwner drives the swapped select on the real page
-// (owner.py, step 8). Its first render lists Pod a's pane, its second adds
-// Pod b's, and every later one lists no Pod; a request that names a pane
-// (log=) is rendered at once, with that one pane open. The stream's topics
-// endpoint records what each stream is subscribed to, and /subs?stream=ID
-// lists it; POST /subs/reset forgets all of it, so a step starts from nothing
-// and a topic listed afterwards was subscribed in that step.
-func serveLogsPage(t *testing.T) string {
-	t.Helper()
-	var lc net.ListenConfig
-	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pages, err := ui.New(ui.Config{API: http.NotFoundHandler()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pane := func(pod string, open bool) string {
-		attr := ""
-		if open {
-			attr = " open"
-		}
-		return `<details class="log" id="log_` + pod + `_c" data-log-topic="log:ns/` + pod + `/c"` + attr + `>` +
-			`<summary><span class="mono">` + pod + `</span> <span class="log-container">c</span></summary>` +
-			`<div class="log-tools"><label><input type="checkbox" data-log-previous="log:ns/` + pod + `/c/previous"> Previous instance</label>` +
-			`<span class="log-state" aria-live="polite"></span></div>` +
-			`<pre class="log-pane" tabindex="0" aria-label="Log of c in ` + pod + `"></pre></details>`
-	}
-	form := func(picked string) string {
-		opt := func(pod string) string {
-			sel := ""
-			if pod == picked {
-				sel = " selected"
-			}
-			return `<option value="log_` + pod + `_c"` + sel + `>c</option>`
-		}
-		return `<form class="filters" method="get" action="/logs" data-filters="owner-logs"><input type="hidden" name="tab" value="logs">` +
-			`<select id="f-log" name="log"><optgroup label="a">` + opt("a") + `</optgroup><optgroup label="b">` + opt("b") + `</optgroup></select>` +
-			`<button type="submit">Show</button></form>`
-	}
-	var (
-		renders atomic.Int32
-		mu      sync.Mutex
-		subs    = map[string][]string{}
-	)
-	mux := http.NewServeMux()
-	mux.Handle("/static/", pages)
-	mux.HandleFunc("POST /stream/{id}/topics", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Add []string `json:"add"`
-		}
-		if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body) == nil {
-			mu.Lock()
-			subs[r.PathValue("id")] = append(subs[r.PathValue("id")], body.Add...)
-			mu.Unlock()
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("GET /subs", func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		got := subs[r.URL.Query().Get("stream")]
-		if got == nil {
-			got = []string{}
-		}
-		_ = json.NewEncoder(w).Encode(got)
-	})
-	mux.HandleFunc("POST /subs/reset", func(w http.ResponseWriter, _ *http.Request) {
-		mu.Lock()
-		subs = map[string][]string{}
-		mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("/logs", func(w http.ResponseWriter, r *http.Request) {
-		var panes, note, picker string
-		note = `<p class="note">Logs stream only while the pane is open.</p>`
-		if pick := r.URL.Query().Get("log"); pick != "" {
-			pod := strings.TrimSuffix(strings.TrimPrefix(pick, "log_"), "_c")
-			picker, panes = form(pick), pane(pod, true)
-		} else {
-			switch renders.Add(1) {
-			case 1:
-				picker, panes = form("log_a_c"), pane("a", true)
-			case 2:
-				picker, panes = form("log_a_c"), pane("a", true)+pane("b", false)
-			default:
-				note = `<p class="muted">No Pod below this inventory that you may read.</p>`
-			}
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", ui.PagePolicy)
-		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>logs</title>`+
-			`<link rel="stylesheet" href="/static/old.css">`+
-			`<body data-stream-base="/stream"><div id="stream-events" hidden></div><main id="main" data-topics="owner:t">`+
-			`<section class="panel" id="logs" data-follow="owner:t"><h2>Logs</h2>`+picker+
-			`<div class="logs">`+panes+`</div>`+note+`</section></main>`+
-			`<script src="/static/portal.js"></script></body>`)
-	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	t.Cleanup(func() { _ = srv.Close() })
-	return "http://" + ln.Addr().String() + "/logs"
 }
 
 type frontDoor struct {

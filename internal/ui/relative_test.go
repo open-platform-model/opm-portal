@@ -69,11 +69,8 @@ func TestTimePartialTicks(t *testing.T) {
 func TestEveryPageCarriesTheServerClock(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	want := `<meta name="opm-portal-now" content="` + apitest.Now.UTC().Format(time.RFC3339) + `">`
-	pages := append([]goldenPage{{"not-found", "/nope", false}}, f1Pages...)
+	pages := append([]goldenPage{{"not-found", "/nope"}}, f1Pages...)
 	for _, p := range pages {
-		if p.hx {
-			continue
-		}
 		if body := s.get(t, p.path).body; !strings.Contains(body, want) {
 			t.Errorf("%s: no %s in the page", p.path, want)
 		}

@@ -3,13 +3,13 @@
 Usage: python3 tabcount.py <browser> <site URL>
 
 The site is the portal's UI over the F1 capture, which is static, so no real change arrives. The
-script opens the instance page, then answers the page's own refresh request (the fetch of the same
+script opens the tab Conditions of podinfo, then answers the page's own refresh request (the fetch of the same
 URL that follows a stream event) with the page's real render edited as a later render would be, and
 dispatches the stream event on the page's listener the way the SSE extension does. The real
 portal.js then replaces the followed regions. Checks, each printing one line, exit 1 on the first
 failure:
 
-1. The strip draws the Events count (18, the merged feed) and the Resources count (5) as followed spans.
+1. The strip draws the Events count (18, the merged feed), and no other tab has one.
 2. A render with a changed Events count (4) updates that span with no reload, and the strip's links
    are the same elements as before (the strip is not a followed region).
 3. A render whose Events source is a problem (the count span is empty) empties the span, so the old
@@ -25,16 +25,16 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-PATH = "/instances/default/podinfo?tab=resources"
+PATH = "/instances/default/podinfo?tab=conditions"
 SEND = """([name, data]) => document.getElementById("stream-events")
     .dispatchEvent(new CustomEvent(name, { detail: { data: JSON.stringify(data) } }))"""
-EVENTS = re.compile(r'(<span class="tab-n" id="tab-n-events"[^>]*>)[^<]*(</span>)')
+EVENTS = re.compile(r'(<span[^>]* id="count-events"[^>]*>)[^<]*(</span>)')
 
 STATE = """() => {
-    const n = document.getElementById("tab-n-events");
-    const r = document.getElementById("tab-n-resources");
+    const n = document.getElementById("count-events");
+    const other = Array.from(document.querySelectorAll("nav.tabs > a")).filter((a) => !a.contains(n)).map((a) => a.textContent.trim()).join(" ");
     return {
-        events: n && n.textContent, resources: r && r.textContent,
+        events: n && n.textContent, bare: !/\\d/.test(other),
         shown: !!n && n.getClientRects().length > 0,
         strip: document.querySelector("nav.tabs") === window.strip,
         links: Array.from(document.querySelectorAll("nav.tabs > a")).every((a, i) => a === window.links[i]),
@@ -59,7 +59,7 @@ def run(p, engine, base):
     try:
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         page.goto(base + PATH, wait_until="load")
-        page.wait_for_selector("#tab-n-events")
+        page.wait_for_selector("#count-events")
         page.evaluate("""() => {
             window.strip = document.querySelector("nav.tabs");
             window.links = Array.from(document.querySelectorAll("nav.tabs > a"));
@@ -85,7 +85,7 @@ def run(p, engine, base):
             later["count"] = count
             before = served["n"]
             page.evaluate(SEND, ["sse:upsert", {"topic": "instance:default/podinfo"}])
-            page.wait_for_function("([want]) => document.getElementById('tab-n-events').textContent === want", arg=[want], timeout=10000)
+            page.wait_for_function("([want]) => document.getElementById('count-events').textContent === want", arg=[want], timeout=10000)
             return page.evaluate(STATE), served["n"] - before
 
         def check(ok, line):
@@ -95,17 +95,17 @@ def run(p, engine, base):
             return ok
 
         start = page.evaluate(STATE)
-        if not check(start["events"] == "18" and start["resources"] == "5" and start["shown"],
-                     f"the strip draws Events {start['events']!r} and Resources {start['resources']!r} as followed spans"):
+        if not check(start["events"] == "18" and start["bare"] and start["shown"],
+                     f"the strip draws Events {start['events']!r} as a followed span, and no other number"):
             return False
 
         got, fetched = refresh("4", "4")
-        if not check(got["events"] == "4" and got["resources"] == "5" and got["strip"] and got["links"] and fetched == 1,
+        if not check(got["events"] == "4" and got["bare"] and got["strip"] and got["links"] and fetched == 1,
                      f"a render with 4 events updates the span with no reload (Events {got['events']!r}, strip kept {got['strip']}, links kept {got['links']}, {fetched} fetch)"):
             return False
 
         got, _ = refresh("", "")
-        if not check(got["events"] == "" and not got["shown"] and got["resources"] == "5" and got["links"],
+        if not check(got["events"] == "" and not got["shown"] and got["bare"] and got["links"],
                      f"a render whose Events source is a problem empties the span ({got['events']!r}) and it draws nothing (shown {got['shown']})"):
             return False
 

@@ -182,8 +182,8 @@ Alternative: fetch the data while the portal runs. It would then need the intern
 
 ### A weekly look opens an issue
 
-`.github/workflows/catalogs.yml` runs `task catalogs:check` each week: the same pull, compared with the file. When they differ
-it opens an issue that says to run `task catalogs:update`, or leaves the one that is open. Alternative: a pull request. The
+`.github/workflows/catalogs.yml` runs `task catalogs:update` each week and looks whether the file changed. When it did, it
+opens an issue that says to run the task, or leaves the one that is open. A run that cannot verify a bundle fails. Alternative: a pull request. The
 workflows of this repository may not open one, and a secret that could belongs to the release only.
 
 ### One more circle

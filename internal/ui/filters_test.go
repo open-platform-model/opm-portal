@@ -242,17 +242,6 @@ func TestFilterFormsRenderTheCountRowAndTheChips(t *testing.T) {
 			t.Errorf("the filtered Providers tab lacks %s", want)
 		}
 	}
-	// The owner page's Resources tab has no filter form (align-owner-pages:
-	// the reason is a removable chip only), and its Events form keeps the
-	// stable Apply id the focus restore needs.
-	owner := mainOf(s.get(t, "/instances/default/podinfo?tab=resources&reason=ImagePullBackOff").body)
-	if strings.Contains(owner, `aria-label="Filter resources"`) || strings.Contains(owner, `class="shown"`) {
-		t.Errorf("the Resources tab draws a filter form:\n%s", owner)
-	}
-	events := mainOf(s.get(t, "/instances/default/podinfo?tab=events").body)
-	if !strings.Contains(between(events, `data-filters="owner-events"`, "</form>"), `<button type="submit" id="apply-owner-events">Apply filters</button>`) {
-		t.Errorf("the owner Events form lost its Apply id:\n%s", events)
-	}
 	// The Platform tabs draw the strip, the count at the end of the field row,
 	// and no count for providers the caller may not list.
 	prov := mainOf(s.get(t, "/").body)

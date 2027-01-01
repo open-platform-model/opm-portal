@@ -664,9 +664,9 @@ class Run:
             self.changed(PODINFO, "broken")
             self.until(lambda: page.evaluate(STATES).get(BROKEN_POD) == "error", "the Pod that waits for its image")
             self.check(self.same() and "ImagePullBackOff" in page.locator(box(BROKEN_POD)).text_content() and "Degraded" in page.inner_text("#owner-head") and self.size() == size, f"the new Pod is there without a reload, at {self.size()} %")
-            page.locator("main nav.tabs a", has_text="Resources").first.click()
-            self.until(lambda: page.locator("#components").count() == 1, "the Resources")
-            self.check("podinfo-podinfo-794bd8c7fb-cc5ql" in page.inner_text("#components"), "and the Resources list it")
+            page.locator("main nav.tabs a", has_text="Overview").first.click()
+            self.until(lambda: page.locator("#tree").count() == 1, "the Overview")
+            self.check("podinfo-podinfo-794bd8c7fb-cc5ql" in page.inner_text("#tree"), "and the tree lists it")
         finally:
             self.render("ok")
 

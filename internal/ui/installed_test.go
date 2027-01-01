@@ -122,9 +122,6 @@ func parsed(t *testing.T, body string) *html.Node {
 
 // firstNode is the first element below n, or nil.
 func firstNode(n *html.Node, match func(*html.Node) bool) *html.Node {
-	if n == nil {
-		return nil
-	}
 	if all := descendants(n, match); len(all) > 0 {
 		return all[0]
 	}

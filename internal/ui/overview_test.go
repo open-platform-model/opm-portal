@@ -36,6 +36,19 @@ const (
 	nodeBrokenPod = "obj:_/Pod/default/podinfo-podinfo-794bd8c7fb-cc5ql"
 	nodeSource    = "src:source.toolkit.fluxcd.io/OCIRepository/pkg/podinfo-release"
 	imageSentence = "A container image cannot be pulled"
+
+	nodeDeployment = "obj:apps/Deployment/default/podinfo-podinfo"
+	nodePod        = "obj:_/Pod/default/podinfo-podinfo-d9585d794-67j74"
+	nodeService    = "obj:_/Service/default/podinfo-podinfo"
+	nodeReplicaSet = "obj:apps/ReplicaSet/default/podinfo-podinfo-d9585d794"
+
+	backupReg  = "obj:opmodel.dev/TransformerRegistration/_/default.backup-provider"
+	refusedReg = "obj:opmodel.dev/TransformerRegistration/_/pkg.provider"
+
+	certManagerID = "mi/cert-manager/cert-manager"
+	cmRBAC        = "grp:configuration/" + certManagerID + "/rbac"
+	cmCRDs        = "grp:configuration/" + certManagerID + "/crds"
+	cmPage        = "/instances/cert-manager/cert-manager"
 )
 
 // overviewPages are Overviews of every kind of app in the captures.

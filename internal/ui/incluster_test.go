@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"html"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -14,11 +15,9 @@ import (
 // inClusterPages are the pages and fragments that show controller text in
 // local mode, rendered over an in-cluster read API.
 var inClusterPages = []goldenPage{
-	{"in-cluster/platform", "/", false},
-	{"in-cluster/catalog-refused-claim-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events", false},
-	{"in-cluster/instance-podinfo", "/instances/default/podinfo?tab=graph", false},
-	{"in-cluster/package-podinfo", "/packages/pkg/podinfo?tab=graph", false},
-	{"in-cluster/fragment-events-pod", "/instances/default/podinfo/events?kind=Pod&namespace=default&name=podinfo-podinfo-d9585d794-67j74", true},
+	{"in-cluster/platform", "/"},
+	{"in-cluster/instance-podinfo", "/instances/default/podinfo?tab=graph"},
+	{"in-cluster/package-podinfo", "/packages/pkg/podinfo?tab=graph"},
 }
 
 func TestGoldenPagesInCluster(t *testing.T) {
@@ -26,14 +25,9 @@ func TestGoldenPagesInCluster(t *testing.T) {
 	checkGoldens(t, s, inClusterPages)
 }
 
-func TestGoldenPackageHolderInCluster(t *testing.T) {
-	s := newInClusterSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"in-cluster/package-provider-provider", "/packages/pkg/provider?tab=provider", false}})
-}
-
 func TestGoldenBrokenRolloutInCluster(t *testing.T) {
 	s := newInClusterSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"in-cluster/instance-podinfo-broken", "/instances/default/podinfo?tab=graph", false}})
+	checkGoldens(t, s, []goldenPage{{"in-cluster/instance-podinfo-broken", "/instances/default/podinfo?tab=graph"}})
 }
 
 // withControllerEventsOnTheRegistration adds two events about the
@@ -86,16 +80,19 @@ func TestNoControllerTextOnAnInClusterPage(t *testing.T) {
 		"/instances/default/podinfo?tab=events":         {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
 		"/instances/default/backup-provider?tab=events": {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
 		"/packages/pkg/podinfo?tab=events":              {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
-		"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=claims": {apiBase + "/platform"},
-		"/instances/default/backup-provider?tab=provider":                                                  {apiBase + "/platform", apiBase + "/instances/default/backup-provider"},
+		"/providers":                                    {apiBase + "/platform"},
+		"/catalogs":                                     {apiBase + "/platform"},
+		"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0": {apiBase + "/platform"},
 		"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events": {apiBase + "/platform",
 			apiBase + "/platform/events", apiBase + "/platform/registrations/default.refused-claim-fixture/events"},
-		"/instances/default/podinfo":                       {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
-		"/instances/default/backup-provider":               {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
-		"/packages/pkg/podinfo":                            {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
-		"/instances/default/podinfo?tab=resources":         {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
-		"/instances/default/backup-provider?tab=resources": {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
-		"/packages/pkg/podinfo?tab=resources":              {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
+		"/catalog?path=opmodel.dev/catalogs/opm@v4&tab=users": {apiBase + "/platform", apiBase + "/instances/default/backup-consumer"},
+		"/instances/default/backup-provider?tab=provider":     {apiBase + "/platform", apiBase + "/instances/default/backup-provider"},
+		"/instances/default/backup-provider?tab=conditions":   {apiBase + "/platform", apiBase + "/instances/default/backup-provider"},
+		"/instances/default/podinfo?tab=conditions":           {apiBase + "/instances/default/podinfo"},
+		"/packages/pkg/podinfo?tab=conditions":                {apiBase + "/packages/pkg/podinfo"},
+		"/instances/default/podinfo":                          {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
+		"/instances/default/backup-provider":                  {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
+		"/packages/pkg/podinfo":                               {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
 	}
 	for name, objs := range map[string]func(testing.TB) []*unstructured.Unstructured{
 		"F1": withControllerEventsOnTheRegistration(apitest.F1), "broken": withControllerEventsOnTheRegistration(apitest.F1Broken)} {
@@ -108,7 +105,11 @@ func TestNoControllerTextOnAnInClusterPage(t *testing.T) {
 				for _, d := range docs {
 					texts = append(texts, controllerTexts(t, local.get(t, d).body)...)
 				}
-				body := in.get(t, page).body
+				res := in.get(t, page)
+				if res.status != http.StatusOK {
+					t.Errorf("GET %s = %d", page, res.status)
+				}
+				body := res.body
 				for _, text := range texts {
 					checked++
 					if strings.Contains(body, html.EscapeString(text)) {
@@ -171,34 +172,6 @@ func controllerEvent(ev map[string]any) bool {
 	return false
 }
 
-// TestInClusterCardsShowReasonsAndMeaningsOnly (align-owner-pages, 3.5): over
-// the in-cluster read API the package's Applied block keeps the state word,
-// the summary composed from recorded fields, the reason's meaning and the
-// attempt dots, and shows none of the controller's message, which the read
-// API omits; the Provider block of a refused claim shows the reason and its
-// meaning, and no controller text.
-func TestInClusterCardsShowReasonsAndMeaningsOnly(t *testing.T) {
-	s := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
-	applied := between(mainOf(s.get(t, "/packages/pkg/podinfo?tab=resources").body), `id="applied-card"`, "</section>")
-	for _, want := range []string{`<span class="sb-word">Failed, retrying</span>`, "Failed on the last 2 attempts, retrying every 1 min",
-		"The package&#39;s source is not ready or does not exist.", "Reconciling: Progressing", "last 2 attempts"} {
-		if !strings.Contains(applied, want) {
-			t.Errorf("in-cluster Applied block lacks %q:\n%s", want, applied)
-		}
-	}
-	for _, text := range []string{"no matches for kind", `class="sb-note says"`} {
-		if strings.Contains(applied, text) {
-			t.Errorf("in-cluster Applied block shows the controller's message (%q):\n%s", text, applied)
-		}
-	}
-	held := newInClusterSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-	provider := between(mainOf(held.get(t, "/packages/pkg/provider?tab=resources").body), `id="provider-card"`, "</section>")
-	if !strings.Contains(provider, `<span class="sb-word">Refused</span>`) || !strings.Contains(provider, "ProviderMismatch") ||
-		strings.Contains(provider, "which does not exist") {
-		t.Errorf("in-cluster Provider block:\n%s", provider)
-	}
-}
-
 // TestInClusterPlatformPageShowsReasonsOnly (platform-21, platform-23): in
 // cluster mode the Platform page keeps every reason and no controller message:
 // the events table carries no controller note (the reporter's name stays), the contracts note has no
@@ -231,25 +204,5 @@ func TestInClusterPlatformPageShowsReasonsOnly(t *testing.T) {
 	status := between(main, `id="platform-status"`, "</section>")
 	if !strings.Contains(status, "CatalogUnresolved") || strings.Contains(status, "Generated") {
 		t.Errorf("the in-cluster status block does not read from reasons:\n%s", status)
-	}
-}
-
-// TestInClusterCatalogEventsShowReasonsOnly: the Catalog page's events table
-// keeps the reason and drops the controller's note in-cluster, and the
-// resolved block and claim rows show no controller message (portal:D8:R5).
-func TestInClusterCatalogEventsShowReasonsOnly(t *testing.T) {
-	const path = "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0"
-	local := newSite(t, apitest.F1(t), apitest.AllowAll)
-	in := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
-	events := between(mainOf(in.get(t, path+"&tab=events").body), `<table class="table rows events-table">`, "</table>")
-	if !strings.Contains(events, "CatalogUnresolved") || strings.Contains(events, `class="ev-note"`) {
-		t.Errorf("the in-cluster Catalog events show a controller note, or lose the reason:\n%s", events)
-	}
-	if !strings.Contains(between(mainOf(local.get(t, path+"&tab=events").body), `<table class="table rows events-table">`, "</table>"), `class="ev-note"`) {
-		t.Error("the local Catalog events have no note, so the in-cluster check proves nothing")
-	}
-	claims := between(mainOf(in.get(t, path).body), `id="claims"`, "</section>")
-	if !strings.Contains(claims, `<span class="mono">CatalogUnresolved</span>`) || strings.Contains(claims, `class="msg"`) {
-		t.Errorf("the in-cluster claim row shows a message, or loses the reason:\n%s", claims)
 	}
 }

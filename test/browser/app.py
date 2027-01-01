@@ -22,10 +22,12 @@ plain       Without script each of this is a link: a line, a tab, the button tha
             "Show the Pod".
 live        An app that breaks says so without a reload. The details stay open and are renewed, what
             the reader scrolled and the focus stay, and the lines keep their order.
+kept        The focus stays on the tab YAML of the details over a change. A request for another tab that is
+            open during a change still shows that tab. The details of an object that goes say so.
 group       A group opens in place and closes again, the address holds it, and the Graph shows the same
             group open.
-frames      From Installed to an app and from the Overview to the Graph the page is swapped. Between them
-            and the Resources it is loaded whole, each in its own frame, also with Back.
+frames      From Installed to an app and from each of its tabs to the next the page is swapped, also with
+            Back. The Platform is loaded whole, in its own frame.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a part that fails saves a screenshot there.
 """
@@ -352,6 +354,40 @@ class Run:
         finally:
             self.render("ok")
 
+    def kept(self):
+        live = "(document.querySelector('#live .live-text') || {}).textContent"
+        tab = '#details [data-focus-key="view:yaml"]'
+        try:
+            page = self.open(f"{PATH}?node={quote(DEPLOYMENT)}")
+            self.need(tab, "tab YAML in the details")
+            self.until(lambda: page.evaluate(live) == "Live", "the word Live")
+            page.evaluate("(s) => { window.__tab = document.querySelector(s); window.__tab.focus(); }", tab)
+            self.ctl("render", mode="broken")
+            self.changed()
+            self.until(lambda: "Degraded" in page.inner_text("#details") and not page.evaluate("window.__tab.isConnected"), "the new details")
+            self.check(page.evaluate("(s) => document.activeElement === document.querySelector(s)", tab), "the focus is on the tab YAML of the new details")
+            held = []
+            page.route(lambda url: "view=yaml" in url, lambda route: held.append(route))
+            page.keyboard.press("Enter")
+            self.until(lambda: held, "the request for the YAML")
+            self.ctl("render", mode="ok")
+            self.changed()
+            page.wait_for_timeout(1500)
+            for route in held:
+                route.continue_()
+            page.unroute_all()
+            self.until(lambda: self.query().get("view") == ["yaml"] and page.locator("#details .code").count() == 1, "the YAML after its request")
+            self.check("kind: Deployment" in page.inner_text("#details") and page.locator(details(DEPLOYMENT)).is_visible(), "a request for the YAML that was open during a change shows the YAML")
+            page = self.open(f"{PATH}?node={quote(POD)}")
+            self.need(details(POD), "panel with the details")
+            self.until(lambda: page.evaluate(live) == "Live", "the word Live")
+            self.ctl("render", mode="broken")
+            self.changed()
+            self.until(lambda: "not there any more" in page.inner_text("#details"), "the words that the object is gone")
+            self.check("Healthy" not in page.inner_text("#details") and self.query().get("node") == [POD], "the details of an object that goes say so, without a state")
+        finally:
+            self.render("ok")
+
     def group(self):
         page = self.open(GROUPS)
         self.need(line(RBAC), "line of the group RBAC")
@@ -382,26 +418,26 @@ class Run:
         page.locator("main nav.tabs a", has_text="Graph").first.click()
         self.until(lambda: page.locator(".shell #graph a.node").count() > 0, "the Graph")
         self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(SHEETS), "from the Overview to the Graph too")
-        page.locator("main nav.tabs a", has_text="Resources").first.click()
-        self.until(lambda: page.locator("#components").count() == 1 and page.locator(".shell").count() == 0, "the Resources")
-        page.wait_for_load_state("load")
-        self.check(page.evaluate(SHEETS) == ["/static/old.css"], f"the Resources open in their own frame ({page.evaluate(SHEETS)})")
-        page.locator("main nav.tabs a", has_text="Overview").first.click()
-        self.until(lambda: page.locator("#tree").count() == 1 and page.locator(".shell").count() == 1, "the Overview again")
-        page.wait_for_load_state("load")
-        self.check("/static/old.css" not in page.evaluate(SHEETS), "and the Overview in the new one")
-        page.go_back()
-        self.until(lambda: page.locator("#components").count() == 1 and page.locator(".shell").count() == 0, "the Resources after Back")
-        page.go_back()
-        self.until(lambda: page.locator(".shell #graph a.node").count() > 0, "the Graph after Back")
-        page.go_back()
-        self.until(lambda: page.locator("#tree").count() == 1 and page.locator(".shell").count() == 1, "the Overview after Back")
+        for tab, part in (("Events", "#events"), ("Logs", "#logs"), ("Conditions", "#conditions"), ("Overview", "#tree")):
+            page.locator("main nav.tabs a", has_text=tab).first.click()
+            self.until(lambda: page.locator(part).count() == 1, f"the tab {tab}")
+            self.check(page.evaluate("window.__same") == 1 and page.locator(".shell").count() == 1, f"to {tab} too")
+        for part, what in (("#conditions", "Conditions"), ("#logs", "Logs"), ("#events", "Events"), (".shell #graph a.node", "the Graph"), ("#tree", "the Overview")):
+            page.go_back()
+            self.until(lambda: page.locator(part).count() > 0, f"{what} after Back")
+        self.check(page.evaluate("window.__same") == 1, "Back shows each again, and no page was loaded whole")
         page.locator("#owner-head a.back").click()
         self.until(lambda: urlsplit(page.url).path == "/installed" and page.locator("#list").count() == 1, "Installed")
-        self.check(True, "Back shows each page whole, and the head leads back to Installed")
+        self.check(page.evaluate("window.__same") == 1, "and the head leads back to Installed")
+        page.locator("#nav a[href='/']").click()
+        self.until(lambda: urlsplit(page.url).path == "/" and page.locator(".shell").count() == 0, "the Platform")
+        page.wait_for_load_state("load")
+        self.check(page.evaluate(SHEETS) == ["/static/old.css"], "the Platform is loaded whole, in its own frame")
+        page.go_back()
+        self.until(lambda: page.locator(".shell #list").count() == 1, "Installed after Back")
 
     def all(self):
-        for name, part in (("contrast", self.contrast), ("sizes", self.sizes), ("panel", self.panel), ("press", self.press), ("plain", self.plain), ("live", self.live),
+        for name, part in (("contrast", self.contrast), ("sizes", self.sizes), ("panel", self.panel), ("press", self.press), ("plain", self.plain), ("live", self.live), ("kept", self.kept),
                            ("group", self.group), ("frames", self.frames)):
             self.part, before, self.ok = name, self.ok, True
             try:

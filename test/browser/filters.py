@@ -19,8 +19,8 @@ first failure:
 6. The Apply button is not visible until it takes keyboard focus (Tab reaches it, and it shows),
    and the same page opened with scripts off shows it (the opm-js class is what hides it).
 7. A text field that is not a search applies when the user leaves it, on a form of any page: the
-   owner page's Events form, whose Reason field is such a field. Tab out of the field lands on the
-   Apply button, and after the swap focus is on the new Apply button, not on the page.
+   Providers form of the Platform page, with such a field added by the test. Tab out of the field lands
+   on the Apply button, and after the swap focus is on the new Apply button, not on the page.
 8. The announced count: the page's one status region holds the new count ("2 of 7") after typing,
    after a select change and after "Clear"; a followed refresh leaves it as it was; a change of the
    stream's state rewrites the stream's text only; a move to the Platform page empties it; the
@@ -31,11 +31,8 @@ first failure:
    change to a registration filters the table and announces "Showing 1 of 2, newest first, repeats
    folded".
 
-11. The Catalog page's Events tab (catalog-18, catalog-19, PIC-L1): opened on the deep link of the
-   claim's refusal reason (reason=CatalogUnresolved), the Type select's change to Warning keeps
-   the reason and the tab in the address (a boosted request, the page not reloaded), filters the
-   table and announces "Showing 1 of 2"; with the note emptied, the reason chip's remove link
-   keeps the type filter and announces the count again.
+11. The contents of a catalog: typing in the search applies with no reload and keeps the focus, the
+   select Kind applies at once and keeps the search, and each announces once the count that the page shows.
 
 12. The link of an app on Installed paints its focus ring (WCAG 2.2 2.4.7): Tab to it, and it or
    its row has a solid outline of at least 2 px in a colour that is not transparent.
@@ -55,7 +52,6 @@ import sys
 from playwright.sync_api import sync_playwright
 
 PATH = "/installed"
-OWNER_EVENTS = "/instances/default/podinfo?tab=events"
 
 # Counts htmx requests and, on demand, holds each request's send until released, so the test can type
 # while a request is in flight. An aborted held request is dropped when released.
@@ -294,30 +290,27 @@ def run(p, engine, base, context):
 
         # 7: a text field that is not a search applies when the user leaves it.
         page = fresh()
-        page.goto(base + OWNER_EVENTS, wait_until="load")
-        # The owner page's Events form holds selects only (align-owner-pages: the reason is a chip), so the
-        # text field this step needs is added to the form here. The handlers under test are the page's own:
+        page.goto(base + "/", wait_until="load")
+        # No form of the portal has a text field that is no search, so the test adds one. The handlers are the page's own:
         # they act on any text input of a form[data-filters], and the Apply button and its id are the page's.
         page.evaluate("""() => {
-          const form = document.querySelector("form[data-filters='owner-events']");
+          const form = document.querySelector("form[data-filters='providers']");
           const wrap = document.createElement("div");
           wrap.className = "field";
           wrap.innerHTML = '<label for="f-reason">Reason</label><input id="f-reason" name="reason" value="" autocomplete="off">';
           form.querySelector(".filter-fields").insertBefore(wrap, form.querySelector(".field-submit"));
         }""")
-        field = page.query_selector("form[data-filters] input:not([type=search]):not([type=hidden])")
-        if not check(page, field is not None, "the owner page's Events form has a text field (added by the test)"):
-            return False
+        field = page.query_selector("#f-reason")
         field.click()
         page.keyboard.type("BackOff", delay=20)
         page.keyboard.press("Tab")
         on_apply = page.evaluate("() => document.activeElement && document.activeElement.id")
-        if not check(page, on_apply == "apply-owner-events", f"Tab out of the field lands on the Apply button ({on_apply!r})"):
+        if not check(page, on_apply == "apply-providers", f"Tab out of the field lands on the Apply button ({on_apply!r})"):
             return False
         page.wait_for_function("() => location.search.includes('reason=BackOff')", timeout=8000)
         wait_settled(page)
         after = page.evaluate("() => document.activeElement && document.activeElement.id")
-        if not check(page, after == "apply-owner-events",
+        if not check(page, after == "apply-providers",
                      f"a text field applies when the user leaves it, and focus is on the new Apply button after the swap ({after!r})"):
             return False
         page.context.close()
@@ -345,28 +338,32 @@ def run(p, engine, base, context):
             return False
         page.context.close()
 
-        # 11: the Catalog page's Events tab: a Type change keeps the reason and announces the count.
-        CAT = "/catalog?path=testing.opmodel.dev%2Fcatalogs%2Fcontroller%2Frefused-claim-fixture-absent%40v0"
+        # 11: the contents of a catalog are filtered as somebody types, and the count is announced once.
+        CAT = "/catalog?path=opmodel.dev%2Fcatalogs%2Fopm%40v4"
         page = fresh()
-        page.goto(base + CAT + "&reason=CatalogUnresolved&tab=events", wait_until="load")
+        page.goto(base + CAT, wait_until="load")
         page.evaluate("window.__m = 1")
-        wait_settled(page)
-        page.select_option("#f-type", "Warning")
-        wait_path(page, CAT + "&reason=CatalogUnresolved&tab=events&type=Warning")
-        wait_note(page, "Showing 1 of 2")
-        reasons = page.evaluate("[...document.querySelectorAll('#events tbody .ev-reason')].map(e => e.textContent)")
-        kept = page.evaluate("window.__m")
-        if not check(page, kept == 1 and reasons == ["CatalogUnresolved"],
-                     f"a Type change on the Catalog Events tab keeps the reason ({reasons}) without reloading (marker {kept}) and announces the count"):
+        members = "() => document.querySelectorAll('#contents li[data-member]').length"
+        said = """() => { const note = document.querySelector('#live .live-note').textContent.trim();
+            const shown = [...document.querySelectorAll('main *')].some((e) => e.textContent.trim() === note && e.getClientRects().length > 0);
+            return note && shown ? note : ''; }"""
+        total = page.evaluate(members)
+        if not check(page, total > 10, f"the page of OPM's catalog lists what it holds ({total})"):
             return False
-        # The note already holds this text, so it is emptied first: only an announcement from the chip
-        # can bring it back.
-        page.evaluate("() => { document.querySelector('#live .live-note').textContent = ''; }")
-        page.click('a.fchip[aria-label="Remove Reason filter"]')
-        wait_path(page, CAT + "&tab=events&type=Warning")
-        wait_note(page, "Showing 1 of 2")
-        shown = page.inner_text("#events-shown")
-        if not check(page, shown.startswith("Showing 1 of 2"), f"removing the reason chip keeps the type filter and announces the count again ({shown!r})"):
+        page.click("main form [name=q]")
+        page.keyboard.type("backup", delay=20)
+        page.wait_for_function("() => new URLSearchParams(location.search).get('q') === 'backup'", timeout=8000)
+        wait_settled(page)
+        found, note = page.evaluate(members), page.evaluate(said)
+        if not check(page, 0 < found < total and re.search(rf"\b{found}\b", note) is not None and page.evaluate("document.activeElement.name") == "q",
+                     f"typing filters the contents to {found} of {total}, announces {note!r} as the page shows it, and keeps the focus"):
+            return False
+        page.select_option("main form [name=kind]", "trait")
+        page.wait_for_function("() => new URLSearchParams(location.search).get('kind') === 'trait'", timeout=8000)
+        wait_settled(page)
+        fewer, note = page.evaluate(members), page.evaluate(said)
+        if not check(page, 0 < fewer <= found and "q=backup" in page.url and re.search(rf"\b{fewer}\b", note) is not None and page.evaluate("window.__m") == 1,
+                     f"Kind applies at once beside the search ({fewer}), announces {note!r}, and the page is not loaded again"):
             return False
         page.context.close()
 
