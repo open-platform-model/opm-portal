@@ -751,8 +751,14 @@ type pruneFact struct {
 }
 
 func newPruneFact(kind, namespace string, spec *bool, decided *v1.EffectivePrune) *pruneFact {
+	// A controller that reports no decision can be one that does not know the
+	// keep annotation and deletes an object that has it.
+	stay := "Namespaces and CRDs"
+	if decided != nil {
+		stay = "Namespaces, CRDs and objects marked opmodel.dev/keep"
+	}
 	f := pruneFact{Tip: tipData{ID: "tip-prune", Trigger: "Prune", Text: "Whether the controller deletes this " + kind + "'s objects when the " + kind +
-		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces, CRDs and objects marked opmodel.dev/keep always stay."}}
+		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. " + stay + " always stay."}}
 	f.Value, f.Note = pruneWords(kind, namespace, spec, decided)
 	if decided != nil {
 		f.Message = decided.Message

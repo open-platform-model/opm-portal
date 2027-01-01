@@ -270,7 +270,9 @@ func TestPruneMessageStandsBelowTheLine(t *testing.T) {
 
 // TestPruneIsExplained: "Prune" on the card of a package, and of an instance
 // with a decision, is a button, so pointer and keyboard reach it, and the
-// text it names as its description says what prune deletes and what stays.
+// text it names as its description says what prune deletes and what stays. An
+// object with the keep annotation is named only beside a decision: a controller
+// that reports none can be one that deletes such an object.
 func TestPruneIsExplained(t *testing.T) {
 	for name, tc := range map[string]struct {
 		p    pruned
@@ -287,10 +289,13 @@ func TestPruneIsExplained(t *testing.T) {
 				t.Fatalf("Prune is not a button with a description: %s", markup)
 			}
 			box := html.UnescapeString(between(markup, ` id="`+m[1]+`"`, "</span>"))
-			for _, want := range []string{"controller deletes", tc.noun + " is deleted", "new version no longer has", "dataPolicy is Delete", "Namespaces", "CRDs", "marked opmodel.dev/keep", "always stay"} {
+			for _, want := range []string{"controller deletes", tc.noun + " is deleted", "new version no longer has", "dataPolicy is Delete", "Namespaces", "CRDs", "always stay"} {
 				if !strings.Contains(box, want) {
 					t.Errorf("the explanation lacks %q: %s", want, box)
 				}
+			}
+			if got, want := strings.Contains(box, "opmodel.dev/keep"), tc.p.report != nil; got != want {
+				t.Errorf("the explanation names the keep annotation: %t, want %t: %s", got, want, box)
 			}
 		})
 	}
