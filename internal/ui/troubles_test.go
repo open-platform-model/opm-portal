@@ -94,3 +94,17 @@ func TestTheOtherPodsAreCounted(t *testing.T) {
 		}
 	}
 }
+
+// TestAComponentWithALockedObject: its circle promises no more than the one of
+// the app. Pods that are locked change neither.
+func TestAComponentWithALockedObject(t *testing.T) {
+	for denied, want := range map[string]string{"deployments": "unknown", "pods": "done"} {
+		o := overviewAt(t, newSite(t, apitest.F1(t), apitest.DenyResources(denied)), podinfoPage)
+		if circle, word := o.line(t, nodeComponent).state(); circle != want || word != "Healthy" {
+			t.Errorf("without the right to read %s the component reads %q with the circle %q, want %q", denied, word, circle, want)
+		}
+		if got := shownState(o.head, "health"); got.circle != want {
+			t.Errorf("without the right to read %s the app has the circle %q, want %q", denied, got.circle, want)
+		}
+	}
+}

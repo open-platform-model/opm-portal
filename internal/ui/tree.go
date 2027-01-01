@@ -239,6 +239,9 @@ func nodeStanding(n *v1.GraphNode) *standing {
 		return &s
 	case n.Health != nil:
 		s := objectStanding(n.Health.State)
+		if n.Health.Counts != nil {
+			s = s.of(*n.Health.Counts)
+		}
 		return &s
 	}
 	return nil
