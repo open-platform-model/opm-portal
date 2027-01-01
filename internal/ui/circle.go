@@ -160,6 +160,15 @@ func healthStanding(h v1.Health) standing {
 	return s.of(h.Counts)
 }
 
+// said is the word with what it leaves out, for a name that only a screen
+// reader gets: the circle says it to the eye.
+func (s standing) said() string {
+	if s.Circle == circleUnknown && s.Word != notKnown {
+		return s.Word + ", partial"
+	}
+	return s.Word
+}
+
 // of is a health as far as the objects that it counts could be read: what was
 // read is healthy, and what was not read can be anything.
 func (s standing) of(c v1.HealthCounts) standing {

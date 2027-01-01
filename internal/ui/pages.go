@@ -253,13 +253,18 @@ func objectViewOf(base string, obj *v1.InventoryObject) objectView {
 			cv.LogID = logID(ch.Ref.Name, ch.Containers[0])
 			cv.LogHref = logLink(base, cv.LogID)
 		}
-		if ch.Ref.Kind == kindReplicaSet && ch.Replicas != nil && *ch.Replicas == 0 {
+		if isOldRevision(&ch) {
 			o.Old = append(o.Old, cv)
 			continue
 		}
 		o.Children = append(o.Children, cv)
 	}
 	return o
+}
+
+// isOldRevision says that the child is a ReplicaSet scaled to zero.
+func isOldRevision(c *v1.RuntimeChild) bool {
+	return c.Ref.Kind == kindReplicaSet && c.Replicas != nil && *c.Replicas == 0
 }
 
 // logPanes lists one pane per container of every Pod below the inventory.

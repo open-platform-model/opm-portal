@@ -254,3 +254,18 @@ func TestTheGraphByLevelTellsNoMoreThanTheReaderMaySee(t *testing.T) {
 		}
 	}
 }
+
+// TestPodsUnread: a fold says when the Pods of an object in it were not read.
+func TestPodsUnread(t *testing.T) {
+	cluster := readmodeltest.WithApp(t, loadF1(t), readmodeltest.Commerce())
+	for _, c := range []struct {
+		name string
+		rule readmodeltest.Rule
+		want bool
+	}{{"may read Pods", readmodeltest.AllowAll, false}, {"may not", readmodeltest.DenyResources("pods"), true}} {
+		g := graphAt(t, newEnv(t, cluster, c.rule), shopGraph, url.Values{"components": {"fold"}})
+		if f := graphNodeOf(t, g, shopComp+"cart").Fold; f == nil || f.PodsUnread != c.want || (f.Pods == 0) != c.want {
+			t.Errorf("%s: the fold of cart = %+v, want podsUnread %t", c.name, f, c.want)
+		}
+	}
+}

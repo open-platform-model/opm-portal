@@ -921,3 +921,19 @@ func TestTheBoxesOfALevelNeverOverlap(t *testing.T) {
 		})
 	}
 }
+
+// TestOnlyTheGraphByLevelIsLarge: who does not ask for the components keeps
+// the limit of before.
+func TestOnlyTheGraphByLevelIsLarge(t *testing.T) {
+	cs := make([]readmodel.Component, 0, 100)
+	for i := range 100 {
+		name := fmt.Sprintf("c%03d", i)
+		cs = append(cs, config(name, object(ref("apps", "Deployment", name)), cm(name)))
+	}
+	if g := Instance(detail(cs...), Options{}); len(g.Nodes) != 150 {
+		t.Errorf("%d boxes are drawn, want 150", len(g.Nodes))
+	}
+	if g := Instance(detail(cs...), Options{Components: Open}); len(g.Nodes) != 301 {
+		t.Errorf("by level %d boxes are drawn, want 301", len(g.Nodes))
+	}
+}

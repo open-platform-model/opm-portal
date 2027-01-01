@@ -1251,3 +1251,127 @@ func TestAComponentThatIsNotReadWhole(t *testing.T) {
 		t.Errorf("the lines are %q, want %s before what is well", order, locked)
 	}
 }
+
+// TestPodsThatMayNotBeReadAreNamed: an app whose Pods the reader may not read
+// does not look like one without Pods: what holds them says so, folded and
+// open, in the graph and in the tree.
+func TestPodsThatMayNotBeReadAreNamed(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.DenyResources("pods"))
+	cart, acc := shopComp("cart"), shopComp("accounts")
+	deploy := "obj:apps/Deployment/commerce/commerce-cart"
+	g := levelAt(t, s, graphTab(shopPage, "expand", cart))
+	for _, id := range []string{cart, acc, deploy} {
+		if got := attr(g.box(t, id).a, "aria-label"); !strings.Contains(got, podsNotRead) {
+			t.Errorf("%s is read aloud as %q, want it to hold %q", id, got, podsNotRead)
+		}
+	}
+	for _, id := range []string{acc, deploy} {
+		checkSums(t, g, id, map[bool]string{true: "6 objects"}[id == acc], "Pods")
+		sum := firstNode(g.sheet, func(n *html.Node) bool { return attr(n, "data-sum") == "pods" && attr(n, "data-sum-of") == id })
+		if sum == nil || firstNode(sum, isCircle) != nil || !strings.Contains(wordsOf(sum), lockedWord) {
+			t.Errorf("the box for the Pods of %s has a circle or no %q", id, lockedWord)
+		}
+	}
+	o := overviewAt(t, s, shopPage+"?expand="+url.QueryEscape(cart))
+	for _, id := range []string{acc, deploy} {
+		if got := wordsOf(o.line(t, id).li); !strings.Contains(got, podsNotRead) {
+			t.Errorf("the line of %s says %q, want it to hold %q", id, got, podsNotRead)
+		}
+	}
+	// Who may read Pods is told nothing of the kind.
+	if g := levelAt(t, newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll), graphTab(shopPage)); strings.Contains(attr(g.box(t, acc).a, "aria-label"), podsNotRead) {
+		t.Errorf("%s says %q to a reader who may read them", acc, podsNotRead)
+	}
+}
+
+// TestTheDetailsOfABoxThatIsLeftOut: above 600 boxes the graph leaves some out.
+// Their details do not say that the object is gone.
+func TestTheDetailsOfABoxThatIsLeftOut(t *testing.T) {
+	s := newSite(t, apitest.F1WithHugeApp(t), apitest.AllowAll)
+	pod := apitest.BoxOfHugeApp
+	said := func(pairs ...string) string {
+		g := levelAt(t, s, graphTab(shopPage, pairs...))
+		if g.side == nil {
+			t.Fatalf("no details open at %q", pairs)
+		}
+		return wordsOf(g.side)
+	}
+	const gone, out = "It is not there any more", "It is not among the boxes"
+	if got := said("expand", "all", "node", pod); !strings.Contains(got, out) || strings.Contains(got, gone) {
+		t.Errorf("with everything open the details of %s say %q, want that it is not among the boxes", pod, got)
+	}
+	if got := said("node", pod); strings.Contains(got, out) || strings.Contains(got, gone) {
+		t.Errorf("folded, the details of %s say %q, want the Pod", pod, got)
+	}
+	for _, open := range []string{"", "all"} {
+		if got := said("expand", open, "node", "obj:_/Pod/commerce/nobody"); !strings.Contains(got, gone) || strings.Contains(got, out) {
+			t.Errorf("with expand=%q the details of an object that is not there say %q", open, got)
+		}
+	}
+}
+
+// without makes the graph answer without the box of the object.
+func without(doc map[string]any, id string) {
+	nodes, ok := doc["nodes"].([]any)
+	if !ok {
+		return
+	}
+	doc["nodes"] = slices.DeleteFunc(nodes, func(n any) bool { return n.(map[string]any)["id"] == id })
+	edges, _ := doc["edges"].([]any)
+	doc["edges"] = slices.DeleteFunc(edges, func(e any) bool {
+		return e.(map[string]any)["from"] == id || e.(map[string]any)["to"] == id
+	})
+}
+
+// TestTheDetailsOfAnOldRevision: a ReplicaSet at zero is there and has no box.
+func TestTheDetailsOfAnOldRevision(t *testing.T) {
+	api := rewriting(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), func(_ string, doc map[string]any) {
+		without(doc, nodeReplicaSet)
+		eachMap(doc, func(m map[string]any) {
+			if ref, ok := m["ref"].(map[string]any); ok && ref["kind"] == "ReplicaSet" {
+				m["replicas"] = 0
+			}
+		})
+	})
+	_, side := detailsAt(t, mount(t, api), podinfoPage, nodeReplicaSet, "")
+	if got := wordsOf(side); !strings.Contains(got, "It is an old revision") || strings.Contains(got, "not there any more") {
+		t.Errorf("the details of a ReplicaSet at zero say %q", got)
+	}
+}
+
+// TestAFoldedClaimIsShown: the way to a refused claim does not hang on its box,
+// because the component that holds it can be folded.
+func TestAFoldedClaimIsShown(t *testing.T) {
+	api := rewriting(t, apitest.New(t, apitest.F1PackageHolder(t), apitest.AllowAll), func(_ string, doc map[string]any) { without(doc, refusedReg) })
+	checkShows(t, overviewAt(t, mount(t, api), refusedPage).troubleBy(t, "claim"), "Show the claim", refusedReg)
+}
+
+// TestWhatIsLeftOutIsReadAloud: a dashed line says to a screen reader, as its
+// circle says to the eye, that not all of it is known.
+func TestWhatIsLeftOutIsReadAloud(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.DenyResources("statefulsets"))
+	b := levelAt(t, s, graphTab(shopPage)).box(t, shopComp("orders-db"))
+	if got := attr(b.a, "aria-label"); strings.HasSuffix(got, ", Healthy") {
+		t.Errorf("the component with a locked object is read aloud as %q", got)
+	}
+}
+
+// TestTheAddressHoldsNothingOfAnOpenPage: what an open page says of its lines
+// on a live update is not in the address that the browser gets.
+func TestTheAddressHoldsNothingOfAnOpenPage(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	p := graphTab(shopPage, "expand", shopComp("cart"))
+	res := s.get(t, refreshed(t, p, url.Values{"first": {shopComp("search")}, "folds": {"1"}}), boostedFrom(t, s, p))
+	pushed := res.header.Get("HX-Push-Url")
+	got, err := url.Parse(pushed)
+	if err != nil || got.Path == "" {
+		t.Fatalf("HX-Push-Url = %q, want an address", pushed)
+	}
+	want, err := url.Parse(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != want.Path || got.Query().Encode() != want.Query().Encode() {
+		t.Errorf("the browser gets the address %s, want %s", got, want)
+	}
+}

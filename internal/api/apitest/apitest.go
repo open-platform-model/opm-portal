@@ -5,6 +5,7 @@ package apitest
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"runtime"
@@ -149,6 +150,21 @@ func F1WithKiosk(t testing.TB, grew bool) []*unstructured.Unstructured {
 	t.Helper()
 	return readmodeltest.WithApp(t, F1(t), readmodeltest.Kiosk(grew))
 }
+
+// F1WithHugeApp is F1 with an app of 110 components with two Pods each, which
+// has more boxes than the graph draws (not captured). BoxOfHugeApp is one that
+// it leaves out with everything open.
+func F1WithHugeApp(t testing.TB) []*unstructured.Unstructured {
+	t.Helper()
+	a := readmodeltest.App{Namespace: "commerce", Name: "commerce"}
+	for i := range 110 {
+		a.Components = append(a.Components, a.Workload(fmt.Sprintf("c%03d", i), "Deployment", "7d9f8b6c5", 2))
+	}
+	return readmodeltest.WithApp(t, F1(t), a)
+}
+
+// BoxOfHugeApp is a Pod of the last component of F1WithHugeApp.
+const BoxOfHugeApp = "obj:_/Pod/commerce/commerce-c109-7d9f8b6c5-x2kqp"
 
 // New serves the read API in local mode over objs. Reviews for Caller
 // follow rule; the reader may read everything. A request is Caller's when

@@ -493,13 +493,15 @@ type GraphFolding struct {
 
 // GraphFold is what a component or a family stands for while it is folded:
 // how many objects and Pods, and the worst health of each. Claim is the
-// verdict of a claim it holds that is not accepted.
+// verdict of a claim it holds that is not accepted. PodsUnread says that the
+// Pods of an object in it could not be read, so Pods leaves them out.
 type GraphFold struct {
 	Open         bool   `json:"open"`
 	Objects      int    `json:"objects"`
 	ObjectsState string `json:"objectsState,omitempty"`
 	Pods         int    `json:"pods"`
 	PodsState    string `json:"podsState,omitempty"`
+	PodsUnread   bool   `json:"podsUnread,omitempty"`
 	Claim        string `json:"claim,omitempty"`
 }
 

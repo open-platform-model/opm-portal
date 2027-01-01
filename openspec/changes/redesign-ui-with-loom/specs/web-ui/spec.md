@@ -325,6 +325,12 @@ read SHALL have a lock and the word "Locked", and never a state. An app that has
 - **WHEN** the reader may not read Services
 - **THEN** the Service of podinfo stands in the tree with a lock and "Locked"
 
+#### Scenario: Pods without rights
+
+- **WHEN** the reader may not read Pods
+- **THEN** each workload, and each component that holds one, says "Pods not read", and the graph has a box with a
+  lock in the place of its Pods
+
 ### Requirement: The details of an object open at the right
 A press on a line of the tree SHALL open its details in a panel at the right, 480 px wide, and over the whole window up to
 820 px, while the page beside it stays as it was. The address SHALL hold what is open as `node`, so a link opens the same.
@@ -361,6 +367,12 @@ each of this SHALL work as a link.
 
 - **WHEN** the details of an object open that the reader may not read
 - **THEN** the panel shows a lock and why, and neither facts nor events nor YAML
+
+#### Scenario: A box that the graph leaves out
+
+- **WHEN** everything is open in an app of 881 boxes, and the address names an object that is not among the 600 that
+  are drawn
+- **THEN** the panel says that it is not among the boxes, and not that it is gone
 
 ### Requirement: The Overview tells about the app
 "About" SHALL show what the cluster records: the module and its version, or the source, path,

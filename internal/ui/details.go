@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"sigs.k8s.io/yaml"
@@ -34,6 +35,11 @@ type detailsView struct {
 	InGraph string
 	Part    link
 	Follow  string
+	// LeftOut: the app has the object, and the graph has more boxes than it
+	// draws.
+	LeftOut bool
+	// OldRevision: the node is a ReplicaSet at zero, which has no box.
+	OldRevision bool
 	// Problem: the graph could not be read, so nothing is known.
 	Problem *v1.Problem
 }
@@ -52,6 +58,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 	})
 	n := findNode(g, id)
 	if n == nil {
+		d.withoutBox(v, g, id)
 		return d
 	}
 	d.name(n)
@@ -85,6 +92,12 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// withoutBox says why the object has no box. Without a word it is gone.
+func (d *detailsView) withoutBox(v *ownerView, g *v1.Graph, id string) {
+	held, old := v.hasObject(id)
+	d.OldRevision, d.LeftOut = old, held && !old && leavesOut(g)
 }
 
 // componentOf is the component that an object or a Pod belongs to.
@@ -163,4 +176,29 @@ func (h *Handler) yamlOf(r *http.Request, base string, ref v1.ObjectRef) objectY
 // Lines are the lines of the document, without the empty one at its end.
 func (o objectYAML) Lines() []string {
 	return strings.Split(strings.TrimSuffix(o.YAML, "\n"), "\n")
+}
+
+// hasObject says whether the app has the object of the node id, also without a
+// box, and whether it is an old revision.
+func (v *ownerView) hasObject(id string) (held, old bool) {
+	cs := v.allComponents()
+	for i := range cs {
+		for j := range cs[i].Objects {
+			o := &cs[i].Objects[j]
+			if objectNodeID(o.Ref) == id {
+				return true, false
+			}
+			for k := range o.InventoryObject.Children {
+				if ch := &o.InventoryObject.Children[k]; objectNodeID(ch.Ref) == id {
+					return true, isOldRevision(ch)
+				}
+			}
+		}
+	}
+	return false, false
+}
+
+// leavesOut says that the graph has more boxes than it draws.
+func leavesOut(g *v1.Graph) bool {
+	return slices.ContainsFunc(g.Nodes, func(n v1.GraphNode) bool { return n.Group != nil && n.Group.Kind == groupMore })
 }

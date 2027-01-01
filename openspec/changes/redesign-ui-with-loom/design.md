@@ -106,7 +106,7 @@ change. In the document (`api/v1alpha1` and `openapi/`), each field optional:
 | `layout.frames[]` | `group`, `x`, `y`, `width`, `height`: the frame of an open family |
 | `layout.columns[].width` | The width of the boxes of this column |
 | `nodes[].height` | The height of this box |
-| `nodes[].fold` | `open`, `objects`, `objectsState`, `pods`, `podsState`, and `claim` with the verdict of a claim that is not accepted. Only on what can fold: each component of an app whose components fold, and each family, which is a node also while it is open |
+| `nodes[].fold` | `open`, `objects`, `objectsState`, `pods`, `podsState`, `podsUnread` (Pods in it could not be read), and `claim` with the verdict of a claim that is not accepted. Only on what can fold: each component of an app whose components fold, and each family, which is a node also while it is open |
 
 In the scope of a graph by level, the Pods of a parent that are open keep `memberOf` with the id of their group, as today.
 Alternative: folding in the pages. The tree, the graph and any other reader would then each have rules of their own.
@@ -123,8 +123,8 @@ What is open by itself, because it is broken, would fold when it gets well, and 
 page carries in `data-keep` the query of what it shows: `expand` and `close`, `first` with every component in its order, and
 `folds` (`1` or `0`, which become `folded` and `open`). A live refresh, and a press on a link in the page, send these beside
 the address, and the answer to a press names the address without them (`HX-Push-Url`). The address never holds `first` or `folds`, so a page that is loaded again begins with its own order. Links
-inside the page name everything that is open now in `expand`, also the Pods in sight, and what a person folded in `close`.
-Without the Pods, a rollout that makes one more for a moment would fold them while somebody looks.
+inside the page name everything that is open now in `expand`, and what a person folded in `close`. The live update also names the
+Pods that stand one by one because they are few. Without them, a rollout that makes one more would fold them while somebody looks.
 
 The view is kept by the box: the topmost box in sight that OPM applied stays at its place on the screen. What the cluster
 made does not count, because a rollout replaces it.
