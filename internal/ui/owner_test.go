@@ -129,6 +129,8 @@ func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
 	}{
 		{"False", "WatchForbidden", "tone-informational", true},
 		{"Unknown", "DriftCheckForbidden", "tone-informational", true},
+		{"True", "DriftDetected", "tone-informational", true},
+		{"True", "DriftUndoGivenUp", "tone-informational", true},
 		{"False", "InSync", "tone-normal", false},
 	} {
 		t.Run(c.reason, func(t *testing.T) {
@@ -146,7 +148,8 @@ func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
 			if !strings.Contains(applied, `<span class="sb-word">Applied</span>`) {
 				t.Errorf("the Applied card does not read Applied:\n%s", applied)
 			}
-			// Scenarios: The controller may not watch the objects; The account may not do the comparison; Nothing to note
+			// Scenarios: The controller may not watch the objects; The account may not do the comparison; An object was
+			// changed by hand; Nothing to note
 			// Fails when: the card has no line with the reason and its meaning, or has one for InSync.
 			meaning := strings.TrimPrefix(between(li, `<p class="cond-meaning">`, "</p>"), `<p class="cond-meaning">`)
 			line := `<p class="sb-note">Drifted: ` + c.reason + ". " + meaning + "</p>"

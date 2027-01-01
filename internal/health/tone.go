@@ -18,8 +18,9 @@ const (
 	ToneProgressing Tone = "progressing"
 	// ToneInformational: worth knowing, never a failure.
 	ToneInformational Tone = "informational"
-	// ToneUnknown: the status is Unknown, or the portal does not know the
-	// condition type, so it does not guess its polarity.
+	// ToneUnknown: the status is Unknown for another cause than a missing
+	// right at Drifted, or the portal does not know the condition type, so it
+	// does not guess its polarity.
 	ToneUnknown Tone = "unknown"
 )
 

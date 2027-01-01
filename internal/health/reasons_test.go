@@ -145,6 +145,16 @@ func TestExplain_UndoingAndWaiting(t *testing.T) {
 	}
 }
 
+func TestExplain_RefusalsHaveANextStep(t *testing.T) {
+	// Fails when: a reason after which a person has to act says only what happened.
+	for _, reason := range []string{"ApplyRefused", "DuplicateOwner", "DiskRefused", "IdentityChangeUnsettled",
+		"DeletionBlocked", "ProviderUpgradeRefused", "ProviderUpgradePending"} {
+		if e, _ := Explain("Ready", reason); e.NextStep == "" {
+			t.Errorf("%s has no next step", reason)
+		}
+	}
+}
+
 func TestExplain_InSyncNextStepIsAboutUnmanagedFields(t *testing.T) {
 	// Fails when: the next step of InSync asks for something else than a look at the
 	// annotation lines that name no field. When nothing differs there is nothing else to do.
@@ -225,6 +235,18 @@ func TestExplain_TextHoldsInEveryCase(t *testing.T) {
 			[]string{"at the last check", "not seen yet"}, []string{"differs now"}},
 		{"the card shows only the meaning, so it says what to do", "Drifted", "DriftCheckForbidden",
 			[]string{"Give it that right", "admission"}, nil},
+		{"Undo puts back and Report does not", "Drifted", "DriftDetected",
+			[]string{"with Undo it does", "With Report, or without the setting, it stays"}, nil},
+		{"a Job that Kubernetes removes is not created again", "Healthy", "JobFailed",
+			[]string{"A Job ended in failure", "ttlSecondsAfterFinished is not created again"}, nil},
+		{"the instance can go on or go back", "Ready", "NotTakenOver",
+			[]string{"Give the ServiceAccount the right", "spec.owner to cli"}, nil},
+		{"the rights to give", "Drifted", "WatchForbidden",
+			[]string{"the rights list and watch"}, nil},
+		{"how to make the controller try again", "Drifted", "DriftUndoGivenUp",
+			[]string{"opmodel.dev/reconcile-requested-at"}, nil},
+		{"most often there is nothing to do", "Drifted", "InSync",
+			[]string{"Nothing to do, unless"}, nil},
 		{"the package waited for can be missing", "Reconciling", "DependencyNotHealthy",
 			[]string{"not found", "spec.dependsOn"}, []string{"What is already installed"}},
 	} {

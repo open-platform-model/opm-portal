@@ -19,7 +19,7 @@ The applied state is read from these three, so its reason is always the reason o
 looked through all conditions and took the first with that reason, which could be `Drifted`.
 
 ### WatchForbidden is information, not a fault
-Nothing differs, and changes are still found, only later. So the tone is `informational`, like
+Nothing differed at the last check, and changes are still found, only later. So the tone is `informational`, like
 `Drifted=True`, and the applied state does not change.
 
 ### DriftCheckForbidden is a note too
@@ -27,7 +27,8 @@ The account may not do the dry run, so changes are not found at all. That is the
 rights, and only the folded list showed it. The state stays, because the objects are applied. The card
 shows the meaning and not the next step, and controller 1.6.1 writes this reason too, so the meaning
 itself says what to do. `Drifted=Unknown` with another reason stays no note: at `DependencyNotHealthy` the
-card says already that the package waits, and with `ImpersonationFailed` the apply fails and says so.
+card says already that the package waits, and with
+`ImpersonationFailed` the apply mostly fails and says so.
 
 ### The notes stand on the Applied card
 The read API serves them beside the applied state, and no page drew them. One line for each, under the

@@ -83,7 +83,7 @@ type Applied struct {
 	Retrying bool
 	// Notes are informational conditions: ContractsFulfilled=False on a
 	// Platform, which is normal on a fresh install, Drifted=True, and
-	// Drifted=False when the controller may not watch the objects.
+	// a Drifted that is not True because a right is missing.
 	Notes []Note
 }
 

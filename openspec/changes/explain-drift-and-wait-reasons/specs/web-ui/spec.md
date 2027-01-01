@@ -33,6 +33,11 @@ colour. Source: portal:D3:R1/R7/R8.
 - **THEN** the Applied card reads Applied and shows a line that names `Drifted` and `DriftCheckForbidden`
   with its meaning
 
+#### Scenario: An object was changed by hand
+- **WHEN** a browser opens the page of an applied instance with `Drifted=True/DriftDetected`
+- **THEN** the Applied card reads Applied in its own colour and shows a line that names `Drifted` and
+  `DriftDetected` with its meaning
+
 #### Scenario: Nothing to note
 - **WHEN** a browser opens the page of an applied instance with `Drifted=False/InSync`
 - **THEN** the Applied card shows no line about `Drifted`

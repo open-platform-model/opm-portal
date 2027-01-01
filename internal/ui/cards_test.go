@@ -161,6 +161,22 @@ func TestAppliedBlockMeaningIsOfTheDecidingCondition(t *testing.T) {
 	}
 }
 
+// TestAppliedBlockNoteKeepsTheStateAndNamesTheReason: a note changes neither
+// the word nor the colour, and one that the portal cannot explain still names
+// its reason.
+func TestAppliedBlockNoteKeepsTheStateAndNamesTheReason(t *testing.T) {
+	v := ownerView{Package: podinfoPackage("1m"), Reconcile: v1.Reconcile{State: "Applied"}}
+	plain := cardsHandler().appliedBlock(&v)
+	v.Reconcile.Notes = []v1.Condition{{Type: "Drifted", Status: "True", Reason: "SomethingNew"}}
+	b := cardsHandler().appliedBlock(&v)
+	if b.Hue != plain.Hue || b.State != plain.State {
+		t.Errorf("hue %q word %q; want %q %q as without a note", b.Hue, b.State, plain.Hue, plain.State)
+	}
+	if len(b.Notes) != 1 || b.Notes[0].Text != "Drifted: SomethingNew" {
+		t.Errorf("notes %+v; want the condition and its reason", b.Notes)
+	}
+}
+
 // TestWarningCountsAreTheOwnersOwn: of a merged feed, only the Warning events
 // regarding the owner are counted, count first, folded by reason.
 func TestWarningCountsAreTheOwnersOwn(t *testing.T) {
