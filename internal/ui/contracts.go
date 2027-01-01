@@ -170,8 +170,10 @@ type usersView struct {
 	Choose bool
 	// Partial: some apps may be missing. Locked: no list may be read.
 	Partial, Locked bool
-	Problem         *v1.Problem
-	Follow          string
+	// Missing says why some may be missing.
+	Missing string
+	Problem *v1.Problem
+	Follow  string
 }
 
 // userRow is an app with the contracts that it uses.
@@ -219,6 +221,7 @@ func usersOf(u *usesRead, contracts []string, in []catalogs.Use, what, path stri
 	v := usersView{
 		What: what, Picked: f.Values[usersFilter.Name],
 		Partial: !u.whole, Locked: u.locked, Problem: u.problem, Follow: strings.Join(u.topics, " "),
+		Missing: "you may not list the module instances of every namespace",
 	}
 	wanted := contracts
 	if v.Picked != "" {

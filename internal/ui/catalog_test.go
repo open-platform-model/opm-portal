@@ -573,17 +573,56 @@ func TestAVersionThatThePortalDoesNotKnow(t *testing.T) {
 	c := contentsAt(t, mountUnknown(t, apitest.DenyResources("moduleinstances")), catalogPage(opmFive))
 	says(t, "an unknown version without the apps", c.contents, "does not know", "locked")
 	saysNot(t, "an unknown version without the apps", c.contents, "no app uses")
+	// One who sees some of them sees no number, and that there may be more.
+	c = contentsAt(t, mountUnknown(t, onlyInDefault("moduleinstances")), catalogPage(opmFive))
+	head := wordsOf(firstNode(c.contents, isTag("h2")))
+	if len(c.members()) == 0 || strings.ContainsAny(head, "0123456789") {
+		t.Errorf("of a list that is not whole the page shows %d contracts below %q, want some and no number", len(c.members()), head)
+	}
+	says(t, "an unknown version with some of the apps", c.contents, "there may be more")
+	// No answer is no lock.
+	c = contentsAt(t, mountUnknown(t, nil), catalogPage(opmFive))
+	saysNot(t, "an unknown version while the cluster does not answer", c.main, "you may not", "locked", "no module instance records")
+}
+
+// TestAProviderWithoutAnApp: a claim that is accepted and active brings its
+// contract, also where the reader sees no app that holds it.
+func TestAProviderWithoutAnApp(t *testing.T) {
+	for name, s := range map[string]*site{
+		"the app may not be read": newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")),
+		"no app holds it":         claimed(t, apitest.F1(t), func(r *v1.Registration) { r.HeldBy = nil }),
+	} {
+		li := contentsAt(t, s, catalogPage(opmCatalog)).members()[backupTrait]
+		if li == nil {
+			t.Fatalf("%s: the catalog lacks %s", name, backupTrait)
+		}
+		says(t, name, li, "provided by", backupClaim)
+		saysNot(t, name, li, "no provider")
+	}
 }
 
 // mountUnknown is a Platform with a version that nobody knows, for a reader
-// with these rights.
+// with these rights. Without a rule the list of instances fails.
 func mountUnknown(t *testing.T, rule apitest.Rule) *site {
 	t.Helper()
+	fails := rule == nil
+	if fails {
+		rule = apitest.AllowAll
+	}
 	api := apitest.New(t, apitest.F1(t), rule)
 	p := apiDoc[v1.Platform](t, mount(t, api), "/platform")
 	p.Subscriptions, p.Catalogs = nil, nil
 	catalogAt(&p, opmFive, "5.99.0")
-	return mount(t, answering(t, api, map[string]any{"/platform": p}))
+	docs := answering(t, api, map[string]any{"/platform": p})
+	return mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fails && strings.HasSuffix(r.URL.Path, "/instances") {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(failedCluster))
+			return
+		}
+		docs.ServeHTTP(w, r)
+	}))
 }
 
 // TestACatalogOfSomebodyElse: what its claims provide, and that the cluster

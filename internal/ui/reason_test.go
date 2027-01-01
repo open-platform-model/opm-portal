@@ -144,3 +144,42 @@ func TestAReasonThatNothingHas(t *testing.T) {
 		t.Error("an empty reason filters the tree")
 	}
 }
+
+// TestAReasonInAVeryLargeApp: the graph has at most 600 boxes, and the tree
+// shows each object with the reason all the same.
+func TestAReasonInAVeryLargeApp(t *testing.T) {
+	objs := apitest.F1WithHugeApp(t)
+	pods := 0
+	for _, o := range objs {
+		if o.GetKind() == kindPod && o.GetNamespace() == apitest.CommerceNamespace {
+			pods++
+			o.Object["status"] = map[string]any{"phase": "Pending", "containerStatuses": []any{map[string]any{
+				"name": "main", "ready": false, "state": map[string]any{"waiting": map[string]any{"reason": "ImagePullBackOff", "message": "no such image"}},
+			}}}
+		}
+	}
+	o := overviewAt(t, newSite(t, objs, apitest.AllowAll), shopPage+"?reason=ImagePullBackOff")
+	lines := o.lineIDs()
+	shown, found := 0, map[string]bool{}
+	for _, id := range lines {
+		if found[id] {
+			t.Errorf("the line %s is there twice", id)
+		}
+		found[id] = true
+		if strings.HasPrefix(id, "obj:_/Pod/") {
+			shown++
+		}
+	}
+	if pods != 220 || shown != pods {
+		t.Errorf("the tree shows %d of %d Pods", shown, pods)
+	}
+	chain := []string{shopComp("c109"), "obj:apps/Deployment/commerce/commerce-c109", "obj:apps/ReplicaSet/commerce/commerce-c109-7d9f8b6c5", apitest.BoxOfHugeApp}
+	for _, id := range chain {
+		if !found[id] {
+			t.Errorf("the tree lacks %s", id)
+		}
+	}
+	if !t.Failed() {
+		checkChain(t, o, chain)
+	}
+}

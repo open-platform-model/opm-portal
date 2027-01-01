@@ -96,7 +96,8 @@ func claimState(c v1.ProviderClaim) standing {
 	case c.Verdict == verdictAccepted && c.Active:
 		s.Circle, s.Word = circleDone, "provider"
 	case c.Verdict == verdictAccepted:
-		s.Circle, s.Word = circleDone, "accepted, not active"
+		// Nothing of it is there yet.
+		s.Circle, s.Word = circleWork, "accepted, not active"
 	default:
 		s.Circle, s.Word = circleUnknown, "claim not known"
 	}

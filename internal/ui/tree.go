@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -104,7 +105,7 @@ func treeLines(g *v1.Graph, ln appLinks, keep map[string]bool) []treeRow {
 			continue
 		}
 		switch e.Kind {
-		case "sourcedFrom", edgeHasComponent, edgeOwns, "controls":
+		case "sourcedFrom", edgeHasComponent, edgeOwns, edgeControls:
 			b.children[e.From] = append(b.children[e.From], to)
 		}
 	}
@@ -129,7 +130,7 @@ func reasonOfNode(n *v1.GraphNode) string {
 
 // treeWith is the tree of the objects with one reason, below what they belong
 // to. It reads the graph with everything open, because what has the reason can
-// be folded away.
+// be folded away, and adds what the graph has no room for.
 func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appLinks) treeView {
 	t := treeView{Reason: reason, With: healthReasons(v)[reason], All: ln.with(func(q url.Values) { q.Del("reason") })}
 	var g v1.Graph
@@ -137,6 +138,7 @@ func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appL
 	if t.Problem = h.fetch(r, v.Base+"/graph", q, &g); t.Problem != nil {
 		return t
 	}
+	complete(&g, v, reason)
 	made, keep := madeBy(&g), map[string]bool{}
 	for i := range g.Edges {
 		if e := &g.Edges[i]; e.Kind == edgeHasComponent {
@@ -152,6 +154,75 @@ func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appL
 	}
 	t.Lines = treeLines(&g, ln, keep)
 	return t
+}
+
+// complete adds the objects with one reason that g leaves out, with what stands
+// above them. A graph has at most so many boxes, and the document of the app
+// has every object.
+func complete(g *v1.Graph, v *ownerView, reason string) {
+	has := map[string]bool{}
+	for i := range g.Nodes {
+		has[g.Nodes[i].ID] = true
+	}
+	add := func(from, edge string, n v1.GraphNode) {
+		if !has[n.ID] {
+			has[n.ID] = true
+			n.Row = math.MaxInt // after those that the graph has
+			g.Nodes = append(g.Nodes, n)
+			g.Edges = append(g.Edges, v1.GraphEdge{Kind: edge, From: from, To: n.ID})
+		}
+	}
+	for i := range v.Components {
+		c := &v.Components[i]
+		comp := componentNodeID(g.Root, c.Name)
+		for j := range c.Objects {
+			o := &c.Objects[j]
+			if o.Access != v1.AccessOK || o.Health == nil {
+				continue
+			}
+			below := chainsTo(o.Children, reason)
+			if o.Health.Reason != reason && len(below) == 0 {
+				continue
+			}
+			add(g.Root, edgeHasComponent, v1.GraphNode{ID: comp, Kind: kindComponent, Label: firstOf(c.Name, "(no component)"), Health: &v1.GraphHealth{State: c.Health.State, Partial: c.Health.Partial}})
+			add(comp, edgeOwns, v1.GraphNode{
+				ID: objectNodeID(o.Ref), Kind: kindObject, Label: o.Ref.Name, Ref: &o.Ref, Access: o.Access, Missing: o.Health.State == healthMissing,
+				Health: graphHealthOf(o.Health), ChildrenUnread: o.ChildrenUnread,
+			})
+			for _, k := range below {
+				add(objectNodeID(k.Owner), edgeControls, v1.GraphNode{
+					ID: objectNodeID(k.Ref), Kind: kindRuntime, Label: k.Ref.Name, Ref: &k.Ref, Access: v1.AccessOK, Health: graphHealthOf(&k.Health), Replicas: k.Replicas,
+				})
+			}
+		}
+	}
+}
+
+// chainsTo are the children with one reason and those that made them.
+func chainsTo(children []v1.RuntimeChild, reason string) []*v1.RuntimeChild {
+	byID, keep := map[string]*v1.RuntimeChild{}, map[string]bool{}
+	for i := range children {
+		byID[objectNodeID(children[i].Ref)] = &children[i]
+	}
+	for i := range children {
+		if children[i].Health.Reason != reason {
+			continue
+		}
+		for c := &children[i]; c != nil && !keep[objectNodeID(c.Ref)]; c = byID[objectNodeID(c.Owner)] {
+			keep[objectNodeID(c.Ref)] = true
+		}
+	}
+	var out []*v1.RuntimeChild
+	for i := range children {
+		if keep[objectNodeID(children[i].Ref)] {
+			out = append(out, &children[i])
+		}
+	}
+	return out
+}
+
+func graphHealthOf(h *v1.ObjectHealth) *v1.GraphHealth {
+	return &v1.GraphHealth{State: h.State, Reason: h.Reason, Message: h.Message}
 }
 
 // healthReasons counts the objects of the app by the reason of their health.
@@ -325,6 +396,8 @@ const (
 	edgeOwns = "owns"
 	// edgeHasComponent is the edge from the app to a component.
 	edgeHasComponent = "hasComponent"
+	// edgeControls is the edge from an object to what the cluster made for it.
+	edgeControls = "controls"
 )
 
 // groupName is the name of a group and what it counts.

@@ -146,8 +146,8 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or
 Stuck, Health is Degraded or Missing, or a claim is refused. Not known: one of the two states or a
 claim is not known, or an object that counts for Health or a claim could not be read. On its way:
-Applying, Progressing, or a claim that waits or whose removal is blocked. Suspended: the app is suspended. All is well:
-everything else.
+Applying, Progressing, or a claim that waits, that is accepted and not active, or whose removal is blocked. Suspended: the
+app is suspended. All is well: everything else.
 
 #### Scenario: A suspended app that is healthy
 
@@ -635,6 +635,11 @@ SHALL wrap long lines. An app without a Pod SHALL say that logs come from Pods.
 - **THEN** the first container of its first Pod is picked, its lines come in with their numbers, and the state
   reads "Live"
 
+#### Scenario: One more Pod
+
+- **WHEN** a second Pod, whose name comes first, is there while the log of the first is open
+- **THEN** the field offers both, and the log stays and reads "Live"
+
 #### Scenario: Nothing is applied
 
 - **WHEN** the tab opens for an app that has applied nothing
@@ -775,6 +780,11 @@ contract that a provider has to bring SHALL say which app brings it, or that no 
 - **THEN** `backup@v1alpha1` says "Provided by backup-provider", and `backup-command@v1alpha1` that no provider brings
   it here
 
+#### Scenario: A provider whose app may not be read
+
+- **WHEN** the reader may read the claim of `backup@v1alpha1` and not the app that holds it
+- **THEN** the contract names the claim as its provider
+
 #### Scenario: The old tab of claims
 
 - **WHEN** a browser opens a catalog with `tab=claims`
@@ -849,12 +859,17 @@ holds it. For a catalog of somebody else the contracts SHALL be those that its c
 ### Requirement: "Used by" says who cannot stand in it
 "Used by" SHALL say that packages, and apps that the CLI applies, do not record what they use. It SHALL say that it may be
 incomplete where the reader may not list the instances of every namespace, and that it is locked where no list can be read. It
-SHALL say that no app uses it only where the whole list was read.
+SHALL say that no app uses it only where the whole list was read and it is known what the claim provides.
 
 #### Scenario: One namespace only
 
 - **WHEN** the reader may list instances only in `default` and opens the tab Provider of `default/backup-provider`
 - **THEN** the list shows `backup-consumer` and says that it may be incomplete, and no count says "1 app"
+
+#### Scenario: A claim that may not be read
+
+- **WHEN** the reader may not read the claim of `default/backup-provider`, which an app uses
+- **THEN** the tab Provider neither counts apps nor says that no app uses it
 
 #### Scenario: Nobody uses it
 

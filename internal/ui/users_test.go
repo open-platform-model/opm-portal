@@ -20,6 +20,12 @@ const consumerPage = "/instances/default/backup-consumer"
 // usersPage is the tab "Used by" of a catalog.
 func usersPage(path string) string { return catalogPage(path) + "&tab=users" }
 
+// mainAt is all of the page at the address below its head and its side.
+func mainAt(t *testing.T, s *site, address string) *html.Node {
+	t.Helper()
+	return findByID(parsed(t, s.get(t, address).body), "main")
+}
+
 // usersAt is the list of users at the address.
 func usersAt(t *testing.T, s *site, address string) (n *html.Node, rows map[string]*html.Node) {
 	t.Helper()
@@ -164,8 +170,21 @@ func TestUsedBySaysWhoCannotStandInIt(t *testing.T) {
 
 	none, _ := usersAt(t, using(t, twoCatalogs, map[string][]string{"old": {oldContainer}}), usersPage(opmFive))
 	says(t, "a catalog that nobody uses", none, "no app uses it yet")
-	refused, _ := usersAt(t, newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll), refusedPage+"?tab=provider")
-	saysNot(t, "a claim that was refused", refused, "locked", "may be incomplete")
+	// A refused claim provides nothing, so nobody is counted for it.
+	refused := mainAt(t, newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll), refusedPage+"?tab=provider")
+	saysNot(t, "a claim that was refused", refused, "used by", "no app uses", "locked", "may be incomplete")
+}
+
+// TestNobodyIsCountedForAnUnknownClaim: while it is not known what a claim
+// provides, the page does not say that no app uses it. Who uses a claim that
+// is not active stays in the list, because they wait for it.
+func TestNobodyIsCountedForAnUnknownClaim(t *testing.T) {
+	locked := mainAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")), providerPage+"?tab=provider")
+	saysNot(t, "a claim that may not be read", locked, "0 apps", "no app uses")
+	strange := mainAt(t, claimed(t, apitest.F1(t), func(r *v1.Registration) { r.Verdict = "Pondering" }), providerPage+"?tab=provider")
+	saysNot(t, "a verdict that the portal does not know", strange, "0 apps", "no app uses")
+	waits := claimed(t, apitest.F1(t), func(r *v1.Registration) { r.Active = false })
+	checkUsers(t, waits, providerPage+"?tab=provider", "instance/default/backup-consumer")
 }
 
 // TestFromAProviderToAnAppAndBack: through the contract and through its

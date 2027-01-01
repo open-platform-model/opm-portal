@@ -199,16 +199,22 @@ type ownerView struct {
 // as "_" and a literal "_" as "%5F". TestFoldedObjectsFocusTheirOwnNode
 // holds the two to the same ids.
 func objectNodeID(r v1.ObjectRef) string {
-	part := func(s string) string {
-		switch s {
-		case "":
-			return "_"
-		case "_":
-			return "%5F"
-		}
-		return strings.NewReplacer(":", "%3A", "@", "%40").Replace(url.PathEscape(s))
+	return "obj:" + idPart(r.Group) + "/" + idPart(r.Kind) + "/" + idPart(r.Namespace) + "/" + idPart(r.Name)
+}
+
+// componentNodeID is the graph's id of a component of the app with the id root.
+func componentNodeID(root, name string) string {
+	return "comp:" + strings.Replace(root, ":", "/", 1) + "/" + idPart(name)
+}
+
+func idPart(s string) string {
+	switch s {
+	case "":
+		return "_"
+	case "_":
+		return "%5F"
 	}
-	return "obj:" + part(r.Group) + "/" + part(r.Kind) + "/" + part(r.Namespace) + "/" + part(r.Name)
+	return strings.NewReplacer(":", "%3A", "@", "%40").Replace(url.PathEscape(s))
 }
 
 // --- The page ---

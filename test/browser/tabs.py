@@ -259,6 +259,18 @@ class Run:
         page.wait_for_timeout(300)
         after = page.evaluate(SHOWN)
         self.check(kept(after) and after["word"] == "Live", f"a change of the page leaves the log, its place and the focus alone ({after and after['word']})")
+        # A second Pod, whose name comes first, is no reason to call the first one gone.
+        try:
+            self.ctl("render", mode="scaled")
+            self.changed()
+            self.until(lambda: page.locator("#logs select[name=log] option").count() > options, "the second Pod in the field")
+            page.wait_for_timeout(300)
+            after = page.evaluate(SHOWN)
+            self.check(kept(after) and after["word"] == "Live", f"one more Pod is offered, and the log of the first stays and says {after and after['word']!r}")
+        finally:
+            self.ctl("render", mode="ok")
+        self.changed()
+        self.until(lambda: page.locator("#logs select[name=log] option").count() == options, "the field without the second Pod")
         # The sample of the broken rollout has other Pods only.
         try:
             self.ctl("render", mode="broken")

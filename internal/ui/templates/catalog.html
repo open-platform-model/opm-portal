@@ -13,8 +13,10 @@
     {{if .Known}}{{template "filters" .Form}}<p class="note" id="contents-shown">{{.Count}}</p>
     {{else if .Own}}<p class="notice"><span>The portal does not know {{with .About.Version}}the version <span class="mono">{{.}}</span>{{else}}this version{{end}} of the catalog, so it cannot list all that is in it. <a class="link out" data-docs href="{{.Overview}}" target="_blank" rel="noopener noreferrer">All versions in the documentation{{template "icon/external-link" 14}}<span class="said">, in a new tab</span></a></span></p>{{end}}
     {{range .Groups}}<section class="group"{{with .Kind}} data-kind="{{.}}"{{end}}>
-      <h2 class="heading">{{.Heading}}{{if .Members}} <span>{{len .Members}}{{with .Note}}. {{.}}{{end}}</span>{{end}}</h2>
-      {{if .Members}}<div class="sheet"><ul class="list contents">{{range .Members}}<li data-member="{{.Full}}"><span class="grow"><b class="mono">{{template "contract" .}}</b><small>{{.Sentence}}{{if .By}}{{if .Sentence}}. {{end}}Provided by {{range $i, $a := .By}}{{if $i}}, {{end}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{end}}{{else if .None}}{{if .Sentence}}. {{end}}<b class="plain">No provider brings it here</b>{{end}}</small></span>{{if .Used}}<a class="button quiet small" href="{{.Href}}" title="The apps that use it">{{.Used}}</a>{{end}}</li>{{end}}</ul></div>
+      <h2 class="heading">{{.Heading}}{{if and .Members (not .Partial)}} <span>{{len .Members}}{{with .Note}}. {{.}}{{end}}</span>{{end}}</h2>
+      {{if and .Members .Partial}}<p class="note">There may be more: {{$c.Contents.Missing}}.</p>{{end}}
+      {{if .Members}}<div class="sheet"><ul class="list contents">{{range .Members}}<li data-member="{{.Full}}"><span class="grow"><b class="mono">{{template "contract" .}}</b><small>{{.Sentence}}{{if .By}}{{if .Sentence}}. {{end}}Provided by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}{{else if .None}}{{if .Sentence}}. {{end}}<b class="plain">No provider brings it here</b>{{end}}</small></span>{{if .Used}}<a class="button quiet small" href="{{.Href}}" title="The apps that use it">{{.Used}}</a>{{end}}</li>{{end}}</ul></div>
+      {{else if $c.Contents.Problem}}{{template "could-not-read" $c.Contents.Problem}}
       {{else if $c.Contents.Locked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not list module instances, so the portal cannot tell what the apps use.</p></div>
       {{else if $c.Contents.Own}}<div class="empty"><b>Nothing so far</b>No module instance records that it uses something from it.</div>
       {{else if $c.Contents.About.Locked}}<div class="notice" data-locked="claims">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read the claims for this catalog.</p></div>
@@ -30,7 +32,7 @@
       <dt>Comes from</dt><dd>{{template "from" .From}}</dd>
       {{if .Locked}}<dt>Claims</dt><dd>{{template "icon/lock" 16}} Locked</dd>{{else if .Claims}}<dt>{{if eq (len .Claims) 1}}Claim{{else}}Claims{{end}}</dt><dd>{{range .Claims}}<span class="line"><span class="standing">{{template "circle" circle .Standing.Circle 18 true}}<span title="{{.Standing.Title}}">{{.Standing.Word}}</span></span> {{if .Href}}<a class="link" href="{{.Href}}">{{template "breakable" .Name}}</a>{{else}}<span class="mono">{{template "breakable" .Name}}</span>{{end}}{{if .Partial}} <small>and an app that you may not read</small>{{end}}</span>{{end}}</dd>{{end}}
       {{with .Holds}}<dt>Holds</dt><dd>{{range .}}<span class="line">{{.}}</span>{{end}}</dd>{{end}}
-      <dt>Used by</dt><dd>{{if .Used}}<a class="link" href="{{.UsedHref}}">{{.Used}}</a>{{else}}<span class="muted">Not known: you may not list every module instance</span>{{end}}</dd>
+      <dt>Used by</dt><dd>{{if .Used}}<a class="link" href="{{.UsedHref}}">{{.Used}}</a>{{else}}<span class="muted">Not known: {{$c.Contents.Missing}}</span>{{end}}</dd>
     </dl>{{end}}
   </section>
 </div>

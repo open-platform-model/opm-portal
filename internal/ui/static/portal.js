@@ -737,12 +737,19 @@
   // kept is an address with what its page shows now. The graph and the tree
   // name that in data-keep: what is open, and the order of the components. So
   // a live update changes states and never what is open or where it stands.
+  // The tab Logs names the log that is shown: without a name the server gives
+  // the first one, and a new Pod can come before it.
   function kept(address) {
+    var u = new URL(address, location.href);
+    var log = document.querySelector("[data-stay][data-log-topic]");
+    if (log) {
+      u.searchParams.set("log", log.id);
+      return u.pathname + u.search;
+    }
     var el = document.querySelector("[data-keep]");
     if (!el) {
       return address;
     }
-    var u = new URL(address, location.href);
     ["expand", "close", "first", "folds"].forEach(function (k) { u.searchParams.delete(k); });
     new URLSearchParams(el.getAttribute("data-keep")).forEach(function (v, k) { u.searchParams.append(k, v); });
     return u.pathname + u.search;
@@ -1005,7 +1012,7 @@
       }
     });
     if (gone) {
-      fresh.querySelectorAll(":scope > [data-stay], :scope > .empty").forEach(function (n) { n.remove(); });
+      fresh.querySelectorAll(":scope > [data-stay], :scope > .empty, :scope > .log-hint").forEach(function (n) { n.remove(); });
     }
     Array.from(el.childNodes).forEach(function (n) {
       if (old.indexOf(n) < 0) {
