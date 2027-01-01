@@ -61,6 +61,7 @@ var controllerEventOnlyReasons = []string{
 	"Applied", "Pruned", "Resumed", "NoOp", "RenderWarning", "OrphanedOnDeletion", "ClaimsKept",
 	"DriftUndone", "UnmanagedFieldNotFound", "ProviderForceDeleted", "LeftBehind", "SecretKeysRemoved",
 	"FieldsTakenBack", "TaskReplaced", "AdoptedElsewhere", "DeletionUnconfirmed",
+	"InvalidNamespaceMark", "InvalidMark",
 }
 
 func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
