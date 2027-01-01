@@ -508,6 +508,24 @@ func TestTheFieldsOfTheContents(t *testing.T) {
 	}
 }
 
+// TestUsedHereNeedsTheWholeList: who may not read all apps cannot be told which
+// contracts no app uses, so that filter is not offered and has no effect.
+func TestUsedHereNeedsTheWholeList(t *testing.T) {
+	for name, rule := range map[string]apitest.Rule{"one namespace": onlyInDefault("moduleinstances"), "none": apitest.DenyResources("moduleinstances")} {
+		s := newSite(t, apitest.F1(t), rule)
+		all := len(contentsAt(t, s, catalogPage(opmCatalog)).members())
+		for _, used := range []string{"yes", "no"} {
+			c := contentsAt(t, s, catalogPage(opmCatalog)+"&used="+used)
+			if got := len(c.members()); got != all || all == 0 {
+				t.Errorf("%s: used=%s leaves %d of %d contracts, and the portal cannot know", name, used, got, all)
+			}
+			if firstNode(c.main, func(e *html.Node) bool { return e.Data == "select" && attr(e, "name") == "used" }) != nil {
+				t.Errorf("%s: the field Used here is offered", name)
+			}
+		}
+	}
+}
+
 // TestNothingInTheContentsFits: the page says so and offers to clear the
 // filters.
 func TestNothingInTheContentsFits(t *testing.T) {
