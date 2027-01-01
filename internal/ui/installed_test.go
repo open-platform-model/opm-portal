@@ -576,9 +576,9 @@ func TestAHealthWithoutAnObjectIsNotKnown(t *testing.T) {
 func TestNoCountOverAListThatIsLocked(t *testing.T) {
 	for _, denied := range []string{"modulepackages", "moduleinstances"} {
 		body := newSite(t, apitest.F1(t), apitest.DenyResources(denied)).get(t, "/installed").body
-		for _, o := range fieldLabelled(installedFormOf(t, body), "State").optionTexts() {
-			if strings.Contains(o, "(") {
-				t.Errorf("without the right to read %s, State offers %q", denied, o)
+		for _, o := range fieldLabelled(installedFormOf(t, body), "State").options {
+			if strings.Contains(o.text, "(") {
+				t.Errorf("without the right to read %s, State offers %q", denied, o.text)
 			}
 		}
 	}

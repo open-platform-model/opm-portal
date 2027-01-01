@@ -44,7 +44,7 @@ State and the counts of Home.
 | Group | When |
 | --- | --- |
 | wrong | Controller is Failed or Stalled, Health is Degraded or Missing, or a claim is refused |
-| unknown | Controller or Health is unknown, or a claim that the reader may not read or whose verdict is unknown |
+| unknown | Controller or Health is unknown, an object that counts for Health could not be read, or a claim that the reader may not read or whose verdict is unknown |
 | working | Controller is Reconciling, Health is Progressing, or a claim is pending |
 | suspended | Controller is Suspended |
 | fine | everything else |
