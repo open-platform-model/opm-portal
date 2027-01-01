@@ -158,10 +158,70 @@ The details of the app itself show its document, which the `object` read refused
 events of one object already accept the owner. It is the same document that the reader sees with `kubectl`,
 without `spec.values`, under the same two reviews as any other object.
 
-### The old tabs stay in the old frame for now
+### The contents of OPM's catalogs come with the portal
 
-The Overview and the Graph are pages in the new frame. The tabs Resources, Events, Logs, YAML and
-Provider keep the old frame until the sections that rebuild them. Every tab links to every other.
+The cluster records a catalog with its path and version and nothing of what is in it. The docs site is built from public
+data that hold each resource, trait and blueprint with its sentence and its page, one bundle for each minor version from 4.5
+on, signed. `task catalogs:update` pulls them with `.bin/opm-docs pull`, which checks the signature and refuses anything
+else, and `hack/catalogs` writes `internal/catalogs/catalogs.json` from them. The configuration of the pull, with the
+signer that is accepted, is `hack/catalogs/bundles.cue`.
+
+`internal/catalogs` embeds that file and imports no package of the module:
+
+| Name | What it gives |
+| --- | --- |
+| `Contents(path, version)` | The catalog with its `Members` and its `Docs` address, and whether this version is known |
+| `Overview(path)` | The address of the overview of all versions, empty for a catalog that is not one of OPM |
+| `Find(contract, uses)` | The one member that the contract is, among the catalogs in use (`Use{Path, Version}`) |
+
+A `Member` has `Kind` (`resource`, `trait`, `blueprint`), `Name`, `Version`, `Contract` (the full name), `Sentence`, `Page` (the
+whole address) and `ByProvider`. A version is known when its minor version is in the file, because the docs have one page for each
+minor version. A prerelease is not known. When two catalogs in use hold a contract, `Find` takes the higher version.
+
+Alternative: fetch the data while the portal runs. It would then need the internet and talk to somebody else than the cluster.
+
+### A weekly look opens an issue
+
+`.github/workflows/catalogs.yml` runs `task catalogs:check` each week: the same pull, compared with the file. When they differ
+it opens an issue that says to run `task catalogs:update`, or leaves the one that is open. Alternative: a pull request. The
+workflows of this repository may not open one, and a secret that could belongs to the release only.
+
+### One more circle
+
+`circle` gets Loom's `planned`, for a catalog that is named and not in use.
+
+### Where the old tabs lead
+
+`tab=resources` and `tab=yaml` answer with `308` before anything is read, because the address alone says where they go.
+`object` becomes the `node` of this object. `tab=conditions` is new. `/` with its tabs stays as it is until Home takes its place.
+
+### A filter on the tree
+
+With `reason` in the address the page asks for the graph with everything open and keeps what has this reason in its health,
+with all that stands above it. So the filter sees what is folded too. The field stands above the tree when the app folds or a
+reason is set, and its choices come from the inventory.
+
+### Who uses it
+
+`usersOf(contracts)` in `internal/ui` is the one source for every count and every list "Used by". It reads the list of instances
+once for a page. Where that list is not whole there is no count anywhere.
+
+### Names in the markup of section 4
+
+- Every tab of an app has one `section` with the id of the tab: `#events`, `#logs`, `#conditions`, `#provider`, each with `data-follow`.
+- Events: `#events table tbody tr[data-type]` (`Warning` or `Normal`), the fields `resource` and `type`, and `a.chip` for `reason`.
+- Logs: `#logs [data-log-topic][data-log-previous]` holds `pre.code.log-lines`, whose lines are `span[data-n]`, `.log-state` with a
+  `.standing`, and the buttons `[data-log-before]` and `[data-log-wrap]` with `aria-pressed`. The field is `log`.
+- Conditions: `#conditions table[data-of]` with `app` or the name of the registration, each row `tr[data-condition]`.
+- Provider: `#provider article.claim[data-registration]` with `.provides li[data-contract]` and `.claimed`.
+- The list of users: `section#users` with a `tr[data-key]` and `data-group` as on Installed, the field `contract`, and `.users-note`.
+- Providers: `#list tr[data-key="claim/<registration>"]`. Catalogs: `#list tr[data-key="catalog/<path>"]`, and `#missing` for the
+  contracts that no provider brings, each `[data-contract]`.
+- One catalog: `header.head#catalog-head` with `a.back` and `a[data-docs]`, `#trouble`, `nav.tabs`, and `#contents` with `li[data-member]`
+  (the full name of the contract) in `section[data-kind]`, the fields `q`, `kind` and `used` (`yes`, `no`), or `#users`, or
+  `#events`; `#about` beside the contents.
+- Every link to the documentation is `a[data-docs]` with `target="_blank"` and `rel="noopener noreferrer"`.
+- Above the tree: the field `reason`, and `#tree[data-filtered]` when it is set.
 
 ### What is wrong comes from one function
 

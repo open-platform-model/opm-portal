@@ -47,11 +47,11 @@ SemVer: MINOR. The read API only grows. On the 0.x line it ships as `feat(ui)`.
 
 ### New Capabilities
 
-None so far.
+- `catalog-contents`: what the portal knows of the catalogs of OPM, and how that is kept up to date.
 
 ### Modified Capabilities
 
-- `web-ui`: the frame, Installed and its filters, and the page of an app.
+- `web-ui`: the frame, Installed and its filters, the page of an app, and the pages for providers and catalogs.
 - `read-api`: a short title for a known reason, and the document of the app itself.
 
 ## Enhancement

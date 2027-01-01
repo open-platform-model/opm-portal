@@ -557,6 +557,329 @@ Below the graph a key SHALL say which border means "Applied by" and the name of 
 - **WHEN** a browser opens the Graph tab of `web/web` on the F1 capture
 - **THEN** the key says "Applied by opm-cli"
 
+### Requirement: The tabs of an app are in order
+The page of an app SHALL have the tabs Overview, Graph, Events, Logs and Conditions, in this order, and
+Provider after them when the app holds a claim. Each SHALL be a link that the server renders. Events SHALL
+carry its count as before. `tab=resources` SHALL lead to the Overview, and `tab=yaml` to the details with
+the YAML of the object that the address names, else of the app itself, each with `308` and with `node`,
+`focus` and `reason` kept.
+
+#### Scenario: The tabs of a provider
+
+- **WHEN** a signed-in browser opens `/instances/default/backup-provider` on the F1 capture
+- **THEN** the tabs read Overview, Graph, Events, Logs, Conditions and Provider
+
+#### Scenario: An old link to the YAML of an object
+
+- **WHEN** it opens `/instances/default/podinfo?tab=yaml&object=<the Deployment>`
+- **THEN** it is led to the Overview with `node=<the Deployment>` and `view=yaml`, and the YAML is there
+
+#### Scenario: An old link to the resources with a reason
+
+- **WHEN** it opens `/instances/default/podinfo?tab=resources&reason=ImagePullBackOff`
+- **THEN** it is led to the Overview with `reason=ImagePullBackOff`
+
+### Requirement: The tree is filtered by a reason
+Above the tree of an app with more than 40 boxes the Overview SHALL offer the field Reason, with the
+reasons of the health of its objects and how many objects have each. A `reason` in the address SHALL filter the tree of
+any app: it SHALL show each object with this reason, also one that is folded away otherwise, below what it
+belongs to, and say how many there are. One press SHALL take the filter away.
+
+#### Scenario: One reason in a large app
+
+- **WHEN** a reader opens an app of 418 boxes with `reason=ImagePullBackOff`
+- **THEN** the tree shows the Pods with this reason, with their ReplicaSet, Deployment and component above
+  them, and nothing else
+
+#### Scenario: A reason that nothing has
+
+- **WHEN** a reader opens podinfo with `reason=ImagePullBackOff` and every object is healthy
+- **THEN** the tree says that no object has this reason, and offers to show all
+
+### Requirement: The tab Events is a table
+The tab Events SHALL be a table with what happened, to which object, the message, how often and when last,
+the newest first, with a warning told apart by a sign and not by colour alone. The object SHALL be a link that
+filters by it. Fields SHALL filter by resource and by type, and a `reason` in the address SHALL show as a chip that removes
+it. The tab SHALL say that Kubernetes keeps events for about an hour and that no state comes from them.
+
+#### Scenario: From an event to all events of its object
+
+- **WHEN** the user follows the Deployment in a line of podinfo's Events
+- **THEN** only the events of the Deployment are listed, and the field Resource names it
+
+#### Scenario: No event
+
+- **WHEN** an app has no event in the last hour
+- **THEN** the tab says so, and that the history on the Overview goes further back
+
+### Requirement: The tab Logs shows one container
+The tab Logs SHALL have one field that picks a container of a Pod, the lines with their numbers as text, and
+the state of the log as a circle with a word. A button SHALL show the log from before the last restart, and one
+SHALL wrap long lines. An app without a Pod SHALL say that logs come from Pods.
+
+#### Scenario: Podinfo's log
+
+- **WHEN** a browser with script opens podinfo's tab Logs
+- **THEN** the first container of its first Pod is picked, its lines come in with their numbers, and the state
+  reads "Live"
+
+#### Scenario: Nothing is applied
+
+- **WHEN** the tab opens for an app that has applied nothing
+- **THEN** it says that there is no Pod yet, and no log is asked for
+
+### Requirement: The tab Conditions shows what the controller wrote
+The tab Conditions SHALL show each condition of the app in a table: its type, its status as a circle with the
+word of the cluster, its reason with what it means and the message, and since when. The conditions of
+each claim that the app holds SHALL follow in a table of their own. What the reader may not read SHALL say so.
+
+#### Scenario: Podinfo's conditions
+
+- **WHEN** a signed-in browser opens `/instances/default/podinfo?tab=conditions` on the F1 capture
+- **THEN** each condition has a line with its status, its reason, its meaning and its time
+
+#### Scenario: The conditions of a claim
+
+- **WHEN** it opens the same tab of `default/backup-provider`
+- **THEN** below the conditions of the app there is a table for `default.backup-provider`
+
+### Requirement: The tab Provider tells what the app brings
+The tab Provider SHALL show for each claim that the app holds what it provides, each contract with its
+sentence and its documentation where the portal knows them, and with the number of apps that use it. Beside it SHALL
+stand the claim: its state in words, its registration, its catalog as a link, its version, whether the
+Platform has taken the catalog in from it, and the provider that it names when that is another one. The state SHALL be the
+verdict of the controller and never one of the portal.
+
+#### Scenario: An accepted provider
+
+- **WHEN** a signed-in browser opens `/instances/default/backup-provider?tab=provider` on the F1 capture
+- **THEN** it shows "Accepted", the contract `backup@v1alpha1` with "1 app", and a link to the catalog
+
+#### Scenario: A refused provider
+
+- **WHEN** it opens the tab of a package whose claim was refused with `ProviderMismatch`
+- **THEN** it says that OPM refused the claim, with the reason and the message, and that nothing of it can be
+  used until that is solved
+
+#### Scenario: A removal that is blocked
+
+- **WHEN** the verdict of a claim is `RemovalBlocked`
+- **THEN** the state reads "Removal blocked" with the message, and what it provides is still there
+
+#### Scenario: The Platform may not be read
+
+- **WHEN** the reader may list the registrations and not read the Platform
+- **THEN** the tab names the claim with its state, and says that its catalog and its version are locked
+
+### Requirement: Providers is a page of its own
+`/providers` SHALL be a table of the claims that the reader may read, and a page of the side and of the
+bar on the phone. Each line SHALL show the app that holds the claim, its state in words, the contracts
+that it brings, and its catalog with the version, and SHALL lead to the tab Provider of the app. A claim that is not
+accepted or not active SHALL show its reason and that it brings nothing so far. Any other SHALL show by how many apps it is used.
+
+#### Scenario: The F1 capture
+
+- **WHEN** a signed-in browser opens `/providers` on the F1 capture
+- **THEN** `backup-provider` reads "Accepted" and "used by 1 app", and the claim
+  `default.refused-claim-fixture` reads "Refused" with `CatalogUnresolved`
+
+#### Scenario: A claim without an app
+
+- **WHEN** no app that the reader may read holds a claim
+- **THEN** its line has the name of the registration and says so, and leads to its catalog
+
+#### Scenario: The claims may not be read
+
+- **WHEN** the reader may not list TransformerRegistrations
+- **THEN** the page says that they are locked, and never that there are none
+
+#### Scenario: The users cannot be counted
+
+- **WHEN** the reader may not list the instances of every namespace
+- **THEN** no line says by how many apps a claim is used
+
+### Requirement: Catalogs is a page of its own
+`/catalogs` SHALL be a table of the catalogs that the Platform subscribes to, has taken in, or that a claim
+names, and a page of the side and of the bar on the phone. Each line SHALL show the path, the state "In use",
+"Not in use", "Switched off" or "Not loaded", the version, and where the catalog comes from, and SHALL lead to its page.
+"Not in use" SHALL be a catalog that only a claim names, and "Not loaded" one that the Platform wants and does not have.
+
+#### Scenario: The F1 capture
+
+- **WHEN** a signed-in browser opens `/catalogs` on the F1 capture
+- **THEN** `opmodel.dev/catalogs/opm@v4` is "In use" and the Platform subscribes to it, the backup catalog is
+  "In use" and brought by `backup-provider`, and the catalog of the refused claim is "Not in use"
+
+#### Scenario: Two versions of a catalog
+
+- **WHEN** the Platform uses `opmodel.dev/catalogs/opm@v4` 4.11.0 and `opmodel.dev/catalogs/opm@v5` 5.0.0
+- **THEN** each has a line and a page of its own
+
+#### Scenario: The Platform may not be read
+
+- **WHEN** the reader may not read the Platform
+- **THEN** the page says that it is locked and names no catalog
+
+### Requirement: Catalogs names what no provider brings
+When the Platform says that contracts have no provider, `/catalogs` SHALL say so below the table, with the
+name of each contract that the message of the controller holds, and the message itself folded below. It SHALL be told as
+something that waits and not as an error.
+
+#### Scenario: The F1 capture
+
+- **WHEN** a signed-in browser opens `/catalogs` on the F1 capture
+- **THEN** a notice says that no provider brings `backup-command@v1alpha1` yet
+
+#### Scenario: A message in another form
+
+- **WHEN** the message of the controller has a form that the portal does not know
+- **THEN** the notice says that some contracts have no provider, and shows the message whole
+
+### Requirement: Old filters of providers and catalogs still apply
+The parameters `pq`, `pstatus` and `provides` SHALL filter `/providers`, and `cq`, `csource` and `claimed` SHALL filter
+`/catalogs`. They have no field, so each SHALL show as a chip that says its name and value and removes it. Each page SHALL
+then say how many lines it shows of how many. The pages SHALL not remember them.
+
+#### Scenario: Refused claims only
+
+- **WHEN** a browser opens `/providers?pstatus=refused`
+- **THEN** only refused claims are listed, and a chip "State: Refused" removes the filter
+
+### Requirement: The page of a catalog shows what it holds
+`/catalog?path=` SHALL open on the tab Contents. For a catalog of OPM in a version that the portal knows it SHALL list
+every resource, trait and blueprint of this version in groups, each with its name, its version, one sentence and a link to its
+documentation, and a button SHALL lead to the documentation of this version. This SHALL need no internet. A
+contract that a provider has to bring SHALL say which app brings it, or that no provider does.
+
+#### Scenario: Two versions side by side
+
+- **WHEN** the Platform uses opm 4.11.0 and 5.0.0 and a reader opens the page of each
+- **THEN** the first lists `container@v1beta1` and the second `container@v1beta2`, and each links to
+  the documentation of its own version
+
+#### Scenario: A contract that a provider brings
+
+- **WHEN** a signed-in browser opens the page of `opmodel.dev/catalogs/opm@v4` on the F1 capture
+- **THEN** `backup@v1alpha1` says "Provided by backup-provider", and `backup-command@v1alpha1` that no provider brings
+  it here
+
+#### Scenario: The old tab of claims
+
+- **WHEN** a browser opens a catalog with `tab=claims`
+- **THEN** the tab Contents is open
+
+### Requirement: The contents are filtered
+The contents SHALL be filtered by a search in name and sentence, by kind, and by whether an app here uses them, with the
+filters in the address. Each contract that apps use SHALL show by how many, which leads to the tab "Used by"
+with this contract. A blueprint SHALL have no such count, and the page SHALL say that the cluster records only the resources and
+traits in it. Where the instances of every namespace cannot be listed there SHALL be no count.
+
+#### Scenario: What is used here
+
+- **WHEN** a browser opens the page of `opmodel.dev/catalogs/opm@v4` with `used=yes` on the F1 capture
+- **THEN** it lists only resources and traits that an app uses, each with its number of apps
+
+#### Scenario: Nothing fits
+
+- **WHEN** a search finds nothing
+- **THEN** the page says so and offers to clear the filters
+
+### Requirement: A catalog that the portal does not know says so
+For a catalog of OPM in a version that the portal does not know, the page SHALL say so, show the contracts that the apps here use
+from it, and link to the overview of all its versions. It SHALL never show the contents of another version. For
+any other catalog it SHALL show what the claims for it provide, and say that the rest is not known.
+
+#### Scenario: A newer version
+
+- **WHEN** the Platform uses `opmodel.dev/catalogs/opm@v5` 5.99.0
+- **THEN** the page says that this portal does not know the version, lists what the apps here use, and links to
+  `https://open-platform-model.github.io/opmodel.dev/catalogs/opm/`
+
+#### Scenario: A catalog of somebody else
+
+- **WHEN** a signed-in browser opens the page of the backup catalog on the F1 capture
+- **THEN** it lists `backup@v1alpha1`, and says that the cluster does not tell what else is in the catalog
+
+### Requirement: The page of a catalog tells about the catalog
+Beside the contents "About" SHALL show the version, where the catalog comes from, each claim for it with its state and its
+app, how much it holds, and by how many apps it is used. A catalog that was refused or not loaded SHALL begin with a part as the
+page of an app has: the reason, the message, since when, what to do where the portal knows that, and a link to the events
+with this reason. The tab Events SHALL list the events of the Platform and of the claims, with fields for
+type and reason.
+
+#### Scenario: A refused catalog
+
+- **WHEN** a signed-in browser opens the page of the catalog that `default.refused-claim-fixture` claims
+- **THEN** the page begins with `CatalogUnresolved` and the message of the controller, and its link opens the tab Events
+  filtered by this reason
+
+#### Scenario: The claims may not be read
+
+- **WHEN** the reader may read the Platform and not list the registrations
+- **THEN** "About" says that the claims are locked, and the state of the Platform's own catalogs is shown
+
+### Requirement: "Used by" is a list like Installed
+The tab "Used by" of a catalog, and the tab Provider of an app, SHALL list the apps that use its contracts with the name, the
+namespace, Controller and Health as on Installed, what they use and when they were last applied, and a press SHALL lead to the
+app. A field Contract SHALL filter the list. What an app uses SHALL belong to the one catalog in use that
+holds it. For a catalog of somebody else the contracts SHALL be those that its claims provide.
+
+#### Scenario: From a provider to an app and back
+
+- **WHEN** a browser opens the tab Provider of `default/backup-provider` and presses `backup-consumer` in "Used by"
+- **THEN** the page of `backup-consumer` opens, and the contract `backup` in its "About" and its catalog lead back
+
+#### Scenario: One contract
+
+- **WHEN** the tab "Used by" opens with a `contract`
+- **THEN** it lists only the apps that use this contract, and the field names it
+
+### Requirement: "Used by" says who cannot stand in it
+"Used by" SHALL say that packages, and apps that the CLI applies, do not record what they use. It SHALL say that it may be
+incomplete where the reader may not list the instances of every namespace, and that it is locked where no list can be read. It
+SHALL say that no app uses it only where the whole list was read.
+
+#### Scenario: One namespace only
+
+- **WHEN** the reader may list instances only in `default` and opens the tab Provider of `default/backup-provider`
+- **THEN** the list shows `backup-consumer` and says that it may be incomplete, and no count says "1 app"
+
+#### Scenario: Nobody uses it
+
+- **WHEN** no app uses the contracts of a catalog and every list was read
+- **THEN** the tab says that no app uses it yet
+
+### Requirement: What an app uses leads to its documentation
+Each contract under "Uses" on the Overview SHALL be a link to its page in the documentation, in the version of
+the catalog that the Platform uses and that holds it. When two catalogs in use hold it, the higher version SHALL
+count. Where the portal knows no such page, or the reader may not read the Platform, it SHALL be plain text. A link to
+the documentation SHALL open a new tab and SHALL tell the site neither the address of the page nor anything about the
+cluster.
+
+#### Scenario: The version that the Platform uses
+
+- **WHEN** an app uses `opmodel.dev/catalogs/opm/resources/container@v1beta1` and the Platform uses opm 4.11.0 and 5.0.0
+- **THEN** the link leads to `…/catalogs/opm/4.11/resources/container/`
+
+#### Scenario: A contract of somebody else
+
+- **WHEN** an app uses a contract of a catalog that the portal does not know
+- **THEN** its name is plain text
+
+### Requirement: The tab Events carries a count
+The tab Events of an app SHALL show after its label the number of lines that it lists without a filter, when every
+object's events could be read, and no number else. The other tabs of an app and of a catalog SHALL have none.
+
+#### Scenario: A filter does not change the count
+
+- **WHEN** a browser opens podinfo's page with `tab=events&type=Warning`
+- **THEN** the count is the number without the filter, and the list shows only warnings
+
+#### Scenario: Events left out
+
+- **WHEN** the events of some objects could not be read
+- **THEN** the tab has no count, and the list says that some are left out
+
 ## MODIFIED Requirements
 
 ### Requirement: The theme is chosen per browser
@@ -752,6 +1075,134 @@ and what is open; a page tab not shown SHALL be rendered fresh when opened.
   Health reads Degraded and Controller still reads Applied, and the Graph tab stays open with its
   zoom
 - **AND** opening the Resources tab then lists the new ReplicaSet and the waiting Pod
+
+### Requirement: Tabs are underlined
+
+Every tab strip SHALL be drawn as the tabs of Loom's stylesheet: no box around a tab, the current one marked
+by a line below it and by the colour of its text. A tab SHALL be a link that works without script, and the current one SHALL
+say so to a screen reader.
+
+#### Scenario: A tab without script
+
+- **WHEN** a browser with script off follows podinfo's tab Events
+- **THEN** the page opens on that tab, drawn with the line below it
+
+### Requirement: A region a tab opens has no visible heading
+
+A region a tab opens SHALL not show a visible heading that repeats the name of the tab, and SHALL have that name for
+assistive technology.
+
+#### Scenario: A region named by its tab
+
+- **WHEN** podinfo's tab Events is open
+- **THEN** no visible heading repeats "Events" above the list, and the region's accessible name
+  starts with "Events"
+
+### Requirement: No tab makes the page scroll sideways at 360 px
+At 360 px wide, no tab of an app or of a catalog, and neither Providers nor Catalogs, SHALL make the page scroll
+sideways. Every table SHALL lay out each row as a card on the phone.
+
+#### Scenario: Owner tabs at 360 px
+
+- **WHEN** a browser 360 px wide opens the tabs of `backup-provider`, the two pages and the page of a catalog
+- **THEN** the page does not scroll sideways on any of them, and each row of a table is a card
+
+### Requirement: A node panel is re-rendered with its page
+
+The details of an object SHALL be rendered again with the other regions of the page when a topic that the page follows
+changes, from the same one fetch, without being announced again. A refresh SHALL not replace them while a
+request into them is open, and SHALL keep the reader's focus, including focus on a link in the details.
+
+#### Scenario: A selected node changes health
+
+- **WHEN** the details of podinfo's Deployment are open and read Progressing, and the Deployment becomes Healthy
+- **THEN** without a reload the page and the details both read Healthy, the details stay open and
+  the address still carries `node`
+
+#### Scenario: Focus on a panel link survives a refresh
+
+- **WHEN** a keyboard user has focus on the details' YAML tab and a followed topic changes
+- **THEN** after the refresh the focus is on the YAML tab of the new details
+
+#### Scenario: A request into the panel is open
+
+- **WHEN** a followed topic changes while a request for the details is open
+- **THEN** the refresh leaves the details alone and those that the request returns are shown
+
+#### Scenario: A locked node
+
+- **WHEN** the reader may not read Services, the details of a Service are open, and a followed topic
+  changes
+- **THEN** the details still show it locked, with no YAML and no events
+
+#### Scenario: The selected node is gone
+
+- **WHEN** the object of the open details is deleted and a followed topic changes
+- **THEN** the details say that it is not there any more
+
+### Requirement: The banner and the stale note print their time like every other time
+
+The time in the line of a lost stream SHALL have the form of the `time` partial: relative
+text, the ISO time in `datetime` and the absolute time in UTC in `title`. It SHALL keep counting
+like every other relative time.
+
+#### Scenario: The time carries both forms
+
+- **WHEN** the banner shows the last message of 10:42:07 UTC, 20 seconds old
+- **THEN** its `time` carries `datetime="2026-10-11T10:42:07Z"` and the `title`
+  "2026-10-11 10:42:07 UTC", and reads "20s ago"
+
+#### Scenario: The banner keeps counting
+
+- **WHEN** the banner shows "Showing data read 20s ago." and the stream stays down for 60 more
+  seconds
+- **THEN** the banner reads "Showing data read 1m ago."
+
+### Requirement: Every fact on a page comes from a read API document
+Every fact about the cluster that a page shows SHALL come from a read API document fetched through the read API's own
+handler chain, in-process, with the caller's session, so a client holding the same identity can read
+the same fact with the same filtering. What a catalog of OPM holds comes with the portal and is the same for
+every reader. Source: portal:D2:R1.
+
+#### Scenario: The UI reads through the API
+
+- **WHEN** a signed-in browser requests `/instances/default/podinfo`
+- **THEN** the page is built from the `Instance`, `Graph` and `EventList` documents the read API
+  serves for that session
+
+#### Scenario: A condition's meaning
+
+- **WHEN** a page shows a condition with a reason the portal explains
+- **THEN** the meaning and next step it shows are the `meaning` and `nextStep` of that condition
+  in the read API's document
+
+### Requirement: The UI imports only the read API types
+Among this module's packages, `internal/ui` SHALL import only `api/v1alpha1` and `internal/catalogs`, which holds no
+fact about a cluster and imports no package of the module, and a test SHALL fail
+when a file of `internal/ui` imports any other package of the module. Source: portal:D2:R1.
+
+#### Scenario: The import rule
+
+- **WHEN** a file under `internal/ui` imports `internal/readmodel` or `internal/health`
+- **THEN** the UI's test suite fails
+
+### Requirement: In-cluster pages omit the controller's messages
+Pages served over an `in-cluster` read API SHALL show no condition message (the conditions of a
+registration included), reconcile message, history message, registration message or note of an event
+the controller reported, because the read API does not serve them. Source: owner answer to portal:OQ8
+(portal:D8:R5); its scope is the supervisor ruling recorded under portal:D8.
+
+#### Scenario: The broken podinfo page in-cluster
+
+- **WHEN** the instance page of the image-break sample is rendered over an in-cluster read API
+- **THEN** it shows Controller and Health, each condition's reason, meaning and next
+  step, and no message text the controller wrote
+
+#### Scenario: Attempt dots and the Provider tab in-cluster
+
+- **WHEN** backup-provider's page is rendered over an in-cluster read API
+- **THEN** its recorded runs keep their outcomes, the conditions of its registration show type, status,
+  reason and meaning, and no message text the controller wrote appears
 
 ## REMOVED Requirements
 
@@ -1011,3 +1462,248 @@ their place.
 
 **Reason**: The graph is drawn by level: "A line opens and folds in place" replaces it.
 **Migration**: None.
+
+### Requirement: The instance page shows its graph, resources and conditions
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: The package page shows the same for a ModulePackage
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: The Resources tab folds configuration components and idle ReplicaSets
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: Resources is a table of inventory objects and runtime children
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: Resources rows are marked and link to the graph
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: A package's Resources start with its source
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The Overview shows what an app is made of", "The tree folds and locks as the graph does", "The details show one object".
+
+### Requirement: Resources folds configuration and filters by reason
+
+**Reason**: The tree of the Overview and the details at the right take the place of the tab Resources and its panel.
+**Migration**: "The tree is filtered by a reason".
+
+### Requirement: The instance page shows its history, contracts and events
+
+**Reason**: The parts stand on the Overview and in tabs.
+**Migration**: "The Overview tells about the app", "The Overview tells the history", "The tab Events is a table".
+
+### Requirement: The details panel rests on the node that needs attention
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: The details panel rests on the node the graph rests on
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: Clear selection returns the details panel to the resting node
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: The panel request keeps its own swap selection, and a locked node fills it
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: The details panel of the item's own node shows identity facts
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: The details panel shows an instance's inventory and its revision
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: A slow panel request marks the details panel busy
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: The details panel keeps its links
+
+**Reason**: The details of an object open only when somebody asks for them, and nothing is shown at rest.
+**Migration**: "The details of an object open at the right", "The details show one object".
+
+### Requirement: A YAML or Events view says when it is old
+
+**Reason**: The details are live, also their events and their YAML, so no note is needed.
+**Migration**: "A node panel is re-rendered with its page".
+
+### Requirement: YAML opens on the selected object and shows no Secret
+
+**Reason**: YAML is a tab of the details of each object.
+**Migration**: "The details show one object", "The tabs of an app are in order".
+
+### Requirement: Instance and package pages offer their tabs in order
+
+**Reason**: The tabs are others, and in another order.
+**Migration**: "The tabs of an app are in order".
+
+### Requirement: Tabs carry their counts
+
+**Reason**: Only Events keeps a count.
+**Migration**: "The tab Events carries a count".
+
+### Requirement: Events filter by type and reason
+
+**Reason**: The tab is one table in the new form.
+**Migration**: "The tab Events is a table".
+
+### Requirement: Events are a table with the regarded resource
+
+**Reason**: The tab is one table in the new form.
+**Migration**: "The tab Events is a table".
+
+### Requirement: The Logs tab picks a Pod and container
+
+**Reason**: The tab shows one log in the new form.
+**Migration**: "The tab Logs shows one container".
+
+### Requirement: A holder of a registration shows a Provider pill, card and tab
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The provider standing is the registration's own
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: A disagreeing providerRef is shown beside the holder
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab opens with a sentence about the provider
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab shows each registration's standing once
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab shows a grid of facts
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Contracts fact counts what is provided and in use
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab tabulates what the registration provides
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: A claim not yet active says that nothing is provided yet
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: A claim whose removal is blocked says so
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: A claim of unknown standing says it is not known
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab renders locked what the Platform document holds
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "The page of an app opens on an overview", "The tab Provider tells what the app brings".
+
+### Requirement: The Provider tab shows the registration's conditions
+
+**Reason**: The conditions of a claim stand with those of the app.
+**Migration**: "The tab Conditions shows what the controller wrote".
+
+### Requirement: Provider tab rows are cards below 760 px
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "No tab makes the page scroll sideways at 360 px".
+
+### Requirement: Each contract lists its first three users
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "'Used by' is a list like Installed", "'Used by' says who cannot stand in it".
+
+### Requirement: A contract nobody uses says so
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "'Used by' is a list like Installed", "'Used by' says who cannot stand in it".
+
+### Requirement: An incomplete list of users says it may be incomplete
+
+**Reason**: The tab Provider is rebuilt: what the claim brings, the claim, and who uses it.
+**Migration**: "'Used by' is a list like Installed", "'Used by' says who cannot stand in it".
+
+### Requirement: The Catalog page shows any catalog the Platform knows
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page shows the catalog's origin and source
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page shows the catalog's enablement
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page shows whether the catalog is resolved
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: An unresolved catalog shows the time since it was refused
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: Each refusal reason links to the filtered Events tab
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page lists the registrations that claim it
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page tabulates the events of the Platform and its claimants
+
+**Reason**: The page of a catalog is rebuilt, and shows what the catalog holds.
+**Migration**: "The page of a catalog shows what it holds", "The page of a catalog tells about the catalog".
+
+### Requirement: The Catalog page says what is not recorded
+
+**Reason**: The contents of the catalogs of OPM come with the portal.
+**Migration**: "The page of a catalog shows what it holds", "A catalog that the portal does not know says so".
