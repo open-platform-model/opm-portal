@@ -7,9 +7,9 @@ type Explanation struct {
 	NextStep string
 }
 
-// Explain returns the explanation for a controller condition reason. A reason
-// the portal does not know returns false; callers show it raw.
-func Explain(reason string) (Explanation, bool) {
+// Explain returns the explanation for a reason at a condition of the given
+// type. A reason the portal does not know returns false; callers show it raw.
+func Explain(_, reason string) (Explanation, bool) {
 	e, ok := reasonExplanations[reason]
 	return e, ok
 }

@@ -148,6 +148,41 @@ func TestReadApplied_DriftIsANote(t *testing.T) {
 	}
 }
 
+// A comparison that found nothing is a note only when the controller may not
+// watch the objects, and it never changes the state.
+func TestReadApplied_DriftedFalseIsANoteWithoutTheRightToWatch(t *testing.T) {
+	// Scenarios: The controller may not watch the objects; Nothing differs
+	// Fails when: WatchForbidden is no note, any other Drifted that is not True is one, or one of them moves the state.
+	ready := func() map[string]any { return cond("Ready", "True", "ReconciliationSucceeded") }
+	tests := []struct {
+		name  string
+		obj   *unstructured.Unstructured
+		state AppliedState
+		notes []string
+	}{
+		{"may not watch", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "False", "WatchForbidden")), AppliedStateApplied, []string{"WatchForbidden"}},
+		{"may not watch, package", controllerObject("ModulePackage", nil, ready(), cond("Drifted", "False", "WatchForbidden")), AppliedStateApplied, []string{"WatchForbidden"}},
+		{"may not watch, failed", controllerObject("ModuleInstance", nil, cond("Ready", "False", "ApplyFailed"), cond("Drifted", "False", "WatchForbidden")), AppliedStateFailed, []string{"WatchForbidden"}},
+		{"nothing differs", controllerObject("ModuleInstance", nil, ready(), cond("Drifted", "False", "InSync")), AppliedStateApplied, nil},
+		{"nothing compared", controllerObject("ModulePackage", nil, ready(), cond("Reconciling", "True", "DependencyNotHealthy"), cond("Drifted", "Unknown", "DependencyNotHealthy")), AppliedStateReconciling, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ReadApplied(tt.obj)
+			if got.State != tt.state {
+				t.Errorf("state %s, want %s", got.State, tt.state)
+			}
+			var notes []string
+			for _, n := range got.Notes {
+				notes = append(notes, n.Reason)
+			}
+			if !reflect.DeepEqual(notes, tt.notes) {
+				t.Errorf("notes %v, want %v", notes, tt.notes)
+			}
+		})
+	}
+}
+
 func TestReadApplied_FailureCountersChangeNothing(t *testing.T) {
 	for _, file := range []string{"mi-podinfo-image-broken.yaml", "mi-apply-failed.yaml", "mp-source-not-ready.yaml"} {
 		t.Run(file, func(t *testing.T) {
