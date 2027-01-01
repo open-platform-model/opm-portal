@@ -116,14 +116,23 @@ on the page of a package and of an instance. Source: portal:D2:R2.
 The prune line of an identity card SHALL carry an explanation, reachable by pointer and
 keyboard, that says: the controller deletes the objects of the package or instance when it is deleted, and
 those that a new version no longer has; volumes stay unless `dataPolicy` is `Delete`; Namespaces and
-CRDs always stay. Beside a decision the explanation SHALL say that objects marked `opmodel.dev/keep`
-always stay too. Without one it SHALL NOT name that annotation, because an older controller can
-delete such an object. Source: portal:D2:R2.
+CRDs always stay. Source: portal:D2:R2.
 
 #### Scenario: The explanation of Prune
 
 - **WHEN** a browser opens the page of a package, or of an instance with a decision
 - **THEN** "Prune" on its identity card is a control whose description says what prune does
+
+### Requirement: The explanation of Prune names the keep annotation only beside a decision
+
+Beside a decision of the controller, the explanation of Prune SHALL say that objects marked
+`opmodel.dev/keep` always stay too. Without a decision it SHALL NOT name that annotation, because an
+older controller can delete such an object. Source: portal:D2:R2.
+
+#### Scenario: The keep annotation beside a decision
+
+- **WHEN** the controller reported its decision for a package or an instance
+- **THEN** the explanation says that objects marked `opmodel.dev/keep` always stay
 
 #### Scenario: The keep annotation and an older controller
 
