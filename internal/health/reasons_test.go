@@ -198,6 +198,45 @@ func TestExplain_DriftIsNotUndoneByItself(t *testing.T) {
 	}
 }
 
+func TestExplain_TextHoldsInEveryCase(t *testing.T) {
+	// Fails when: a text leads to harm, or claims a cause, a setting or an account that is not there in every
+	// case in which the controller writes the reason.
+	for _, c := range []struct {
+		name, typ, reason string
+		want, not         []string
+	}{
+		{"a CLI instance loses its objects with opm instance delete", "Ready", "DuplicateOwner",
+			[]string{"message", "not with opm instance delete"}, []string{"set its spec.prune"}},
+		{"a restart is only one cause", "Drifted", "DependencyNotHealthy",
+			[]string{"for example"}, []string{"was restarted meanwhile"}},
+		{"controller 1.6 has no driftCorrection", "Drifted", "DriftDetected",
+			[]string{"With newer controllers, spec.rollout.driftCorrection"}, nil},
+		{"a right can be missing while an object differs", "Drifted", "DriftDetected",
+			[]string{"list and watch"}, nil},
+		{"the controller itself can lack the right", "Drifted", "WatchForbidden",
+			[]string{"ServiceAccount", "the controller itself"}, nil},
+		{"the Job is not back at once", "Healthy", "JobFailed",
+			[]string{"at its next check"}, nil},
+		{"an object can be refused or deleted again", "Drifted", "DriftUndoGivenUp",
+			[]string{"refused", "deleted"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, _ := Explain(c.typ, c.reason)
+			text := e.Meaning + " " + e.NextStep
+			for _, want := range c.want {
+				if !strings.Contains(text, want) {
+					t.Errorf("%s at %s lacks %q: %q", c.reason, c.typ, want, text)
+				}
+			}
+			for _, not := range c.not {
+				if strings.Contains(text, not) {
+					t.Errorf("%s at %s still says %q: %q", c.reason, c.typ, not, text)
+				}
+			}
+		})
+	}
+}
+
 // TestControllerReasonsMatchSource compares the copied lists with the reason
 // constants of an opm-controller checkout. It runs only when OPM_CONTROLLER_SRC
 // names that checkout, because CI has no sibling repo.

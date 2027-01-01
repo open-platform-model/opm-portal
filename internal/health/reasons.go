@@ -23,7 +23,7 @@ var typedExplanations = map[string]map[string]Explanation{
 	conditionDrifted: {
 		// At Reconciling and Ready the reason says that the package waits.
 		"DependencyNotHealthy": {
-			Meaning:  "Whether an object was changed by hand is not known. A new version waits for another package, and the controller was restarted meanwhile, so changes are not looked for until the new version is applied.",
+			Meaning:  "Whether an object was changed by hand is not known. A new version waits for another package, and the controller does not have the applied version at hand to compare with, for example because it was restarted. So changes are not looked for until the new version is applied.",
 			NextStep: "Repair the package that the Reconciling condition names. This package then goes on by itself.",
 		},
 	},
@@ -51,11 +51,11 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"DriftDetected": {
 		Meaning:  "Some applied objects differ from what the controller applied last.",
-		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. With Report, or without the setting, it stays at least until the next apply.",
+		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. With newer controllers, spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. With Report, or without the setting, it stays at least until the next apply. When the message also says that the rights list and watch are missing, give them: until then a change is found only at the regular check.",
 	},
 	"DriftUndoGivenUp": {
 		Meaning:  "An object was changed again after each undo, or the API server refused each undo, so the controller stopped putting that object back. It still puts the others back.",
-		NextStep: "Decide who sets the field that the message names. Stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. To make the controller try again, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
+		NextStep: "Read the message. When it names a field, decide who sets it: stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. When it says that the undo was refused, or that the object was deleted, remove the cause of that. To make the controller try again, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
 	},
 	"InSync": {
 		Meaning:  "No object differs from what the module describes, apart from the fields that the annotation opmodel.dev/unmanaged-fields leaves alone.",
@@ -63,7 +63,7 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"WatchForbidden": {
 		Meaning:  "No object differs now, but the controller may not watch the objects. It finds a change made by hand only at its regular check, not within seconds.",
-		NextStep: "Give the ServiceAccount that the message names the rights list and watch on the kinds it names. This report then goes away by itself.",
+		NextStep: "Give the account that the message names, a ServiceAccount or the controller itself, the rights list and watch on the kinds it names. This report then goes away by itself.",
 	},
 
 	// ModuleInstance and ModulePackage failures.
@@ -85,7 +85,7 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"DuplicateOwner": {
 		Meaning:  "Another ModuleInstance or ModulePackage already applies this same instance, so nothing was applied.",
-		NextStep: "Keep one of the two. To remove the other without its objects, set its spec.prune to false and delete it.",
+		NextStep: "Keep one of the two, and follow the message: it says how to remove the other without its objects. Remove an instance of the CLI not with opm instance delete, because that removes its objects too.",
 	},
 	"WaitingForRender": {
 		Meaning: "The controller renders only a few modules at a time, and this one waits for its turn.",
@@ -176,7 +176,7 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"JobFailed": {
 		Meaning:  "A Job ended in failure, and Kubernetes does not start it again.",
-		NextStep: "Read the log and the events of the Job that the message names, and repair the cause. Then delete the Job, and the controller creates it again. A Job with ttlSecondsAfterFinished is not created again: Kubernetes removes it after that time, and it runs again only when a new version or new values change it.",
+		NextStep: "Read the log and the events of the Job that the message names, and repair the cause. Then delete the Job, and the controller creates it again at its next check, which can take a while. A Job with ttlSecondsAfterFinished is not created again: Kubernetes removes it after that time, and it runs again only when a new version or new values change it.",
 	},
 	"ProgressDeadlineExceeded": {
 		Meaning:  "A Deployment reports that its rollout stalled past its progress deadline.",
