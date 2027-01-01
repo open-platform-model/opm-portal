@@ -39,6 +39,8 @@ type filterParam struct {
 	// Chip formats the chip text of a value; nil uses Text or the value. The
 	// chip's title always holds the full value.
 	Chip func(string) string
+	// Place is where the filter stands in the form of Installed.
+	Place string
 }
 
 // filterView is a view whose filters live in its URL query.
@@ -50,20 +52,57 @@ type filterView struct {
 	Params []filterParam
 }
 
-// installedFilters are the Installed list's filters.
+// The places of a filter in the form of Installed. A filter without a place
+// stands in the first row.
+const (
+	placeMore = "more" // behind "More"
+	placeChip = "chip" // no field: a filter of an old link, shown while it applies
+)
+
+// stateValues and stateTexts are the values of the filter State: the groups,
+// then the words of each state with the name of the state before them, because
+// "Not known" is a word of both.
+var stateValues, stateTexts = stateChoices()
+
+func stateChoices() (values []string, texts map[string]string) {
+	texts = map[string]string{}
+	add := func(value, text string) { values, texts[value] = append(values, value), text }
+	for _, g := range groupWords {
+		add(string(g.Group), g.Word)
+	}
+	for _, w := range controllerWords {
+		add("controller:"+w.Value, "Controller: "+w.Word)
+	}
+	for _, w := range healthWords {
+		add("health:"+w.Value, "Health: "+w.Word)
+	}
+	return values, texts
+}
+
+// chipWords names each value of an axis for a chip.
+func chipWords(words []axisWord) map[string]string {
+	out := make(map[string]string, len(words))
+	for _, w := range words {
+		out[w.Value] = w.Word
+	}
+	return out
+}
+
+// installedFilters are the Installed list's filters. The last three have no
+// field: links from before still carry them.
 var installedFilters = filterView{Key: "installed", Path: "/installed", Params: []filterParam{
 	{Name: "q", Label: "Search"},
-	{Name: "kind", Label: "Kind", Any: "Any kind", Values: []string{"instance", "package"},
-		Text: map[string]string{"instance": "Instance", "package": "Package"}},
-	{Name: "provider", Label: "Provider", Any: "Anything", Values: []string{"yes", "no"},
-		Text: map[string]string{"yes": "Provider", "no": "Not a provider"}},
-	{Name: "uses", Label: "Uses", Any: "Anything", Choices: true, Option: contractShort, Chip: contractShort},
 	{Name: "namespace", Label: "Namespace", Any: "All namespaces", Choices: true},
-	{Name: "health", Label: "Health", Any: "Any health", Values: healthValues, Text: healthText},
-	{Name: "applied", Label: "Applied", Any: "Any state", Values: appliedValues, Text: appliedText},
-	{Name: "owner", Label: "Owner", Any: "Anyone", Values: []string{"controller", "cli"},
-		Text: map[string]string{"controller": "controller", "cli": "cli"}},
-	{Name: "module", Label: "Module", Any: "Any module", Choices: true, Chip: moduleChip},
+	{Name: "state", Label: "State", Any: "Any state", Values: stateValues, Text: stateTexts},
+	{Name: "kind", Label: "Kind", Any: "Any kind", Values: []string{instanceKind.Topic, packageKind.Topic, kindProvider},
+		Text: map[string]string{instanceKind.Topic: instanceKind.Title, packageKind.Topic: packageKind.Title, kindProvider: "Provider"}},
+	{Name: "uses", Label: "Uses", Any: "Anything", Place: placeMore, Choices: true, Option: contractShort, Chip: contractShort},
+	{Name: "owner", Label: "Managed by", Any: "Either", Place: placeMore, Values: []string{ownerController, ownerCLI},
+		Text: map[string]string{ownerController: "opm-controller", ownerCLI: "opm-cli"}},
+	{Name: "module", Label: "Module", Any: "Any module", Place: placeMore, Choices: true, Chip: moduleChip},
+	{Name: "applied", Label: "Controller", Place: placeChip, Values: appliedValues, Text: chipWords(controllerWords)},
+	{Name: "health", Label: "Health", Place: placeChip, Values: healthValues, Text: chipWords(healthWords)},
+	{Name: "provider", Label: "Provider", Place: placeChip, Values: []string{"yes", "no"}},
 }}
 
 // providerFilters and catalogFilters are the Platform page's two tabs.
@@ -112,6 +151,7 @@ func filterSpec() string {
 // link that drops it.
 type filterChip struct {
 	Name  string
+	Place string
 	Label string
 	// Value is the full value, which the chip's title holds; Text is the
 	// words the chip shows.
@@ -151,7 +191,7 @@ func parseFilters(v *filterView, q url.Values) filters {
 		if val == "" {
 			continue
 		}
-		chip := filterChip{Name: p.Name, Label: p.Label, Value: val, Text: val}
+		chip := filterChip{Name: p.Name, Place: p.Place, Label: p.Label, Value: val, Text: val}
 		if slices.Contains(ignored, p.Name) {
 			chip.Remove = linkWithout(v.Path, q, p.Name)
 			f.Ignored = append(f.Ignored, chip)
@@ -205,6 +245,9 @@ type selectOption struct {
 // field is one control of a filter form, in the view's parameter order.
 type field struct {
 	ID, Name, Label string
+	// Place is where the control stands, and Current the words of what it is
+	// set to.
+	Place, Current string
 	// Search marks the view's free-text search, drawn wide with its
 	// magnifier.
 	Search bool
@@ -238,6 +281,9 @@ type formInput struct {
 	// Omit names the parameters whose control the form leaves out: a filter
 	// over rows the caller may not read, such as Claimed over locked claims.
 	Omit map[string]bool
+	// Hide names the values of a select that nothing has, parameter then
+	// value, which the select leaves out unless one of them is set.
+	Hide map[string]map[string]bool
 	// Suggest are the suggestions of a text input (a datalist).
 	Suggest      map[string][]string
 	Placeholders map[string]string
@@ -272,7 +318,7 @@ func (f *filters) fields(in formInput) []field {
 		}
 		id := "f-" + p.Name
 		cur := f.Values[p.Name]
-		fld := field{ID: id, Name: p.Name, Label: p.Label, Search: p.Label == "Search"}
+		fld := field{ID: id, Name: p.Name, Label: p.Label, Place: p.Place, Current: f.current(p), Search: p.Label == "Search"}
 		choices, haveChoices := in.Choices[p.Name]
 		switch {
 		case p.Values != nil:
@@ -292,16 +338,31 @@ func (f *filters) fields(in formInput) []field {
 	return out
 }
 
+// current is the words of what p is set to. Beside its label a closed field
+// needs no more than "Any"; its first option says it in full.
+func (f *filters) current(p filterParam) string {
+	for _, c := range f.Active {
+		if c.Name == p.Name {
+			return c.Text
+		}
+	}
+	return "Any"
+}
+
+// anyWord is the empty choice of p in words.
+func anyWord(p filterParam) string {
+	if p.Any == "" {
+		return "Any"
+	}
+	return p.Any
+}
+
 // options returns the options of p's select: the empty choice in words,
 // then each value as "Text (n)" when a count is known, and a value in the
 // URL that is not among them as an extra selected option, so the form never
 // silently drops a filter.
 func (f *filters) options(p filterParam, in formInput, values []string, cur string) []selectOption {
-	empty := p.Any
-	if empty == "" {
-		empty = "Any"
-	}
-	opts := []selectOption{{Value: "", Text: empty, Selected: cur == ""}}
+	opts := []selectOption{{Value: "", Text: anyWord(p), Selected: cur == ""}}
 	text := func(v string) string {
 		switch {
 		case p.Text[v] != "":
@@ -316,6 +377,9 @@ func (f *filters) options(p filterParam, in formInput, values []string, cur stri
 		counts = nil
 	}
 	for _, v := range values {
+		if in.Hide[p.Name][v] && v != cur {
+			continue
+		}
 		t := text(v)
 		if n, ok := counts[v]; ok {
 			t = fmt.Sprintf("%s (%d)", t, n)
@@ -398,6 +462,33 @@ type filterForm struct {
 	Follow       string
 	// ClearText is the words of the link that drops every filter.
 	ClearText string
+}
+
+// FieldsAt are the form's controls at one place, "" the first row.
+func (f *filterForm) FieldsAt(place string) []field {
+	var out []field
+	for i := range f.Fields {
+		if f.Fields[i].Place == place {
+			out = append(out, f.Fields[i])
+		}
+	}
+	return out
+}
+
+// MoreSet says that a filter behind "More" applies, which opens it.
+func (f *filterForm) MoreSet() bool {
+	return slices.ContainsFunc(f.Filters.Active, func(c filterChip) bool { return c.Place == placeMore })
+}
+
+// Chips are the filters that apply and have no field.
+func (f *filterForm) Chips() []filterChip {
+	var out []filterChip
+	for _, c := range f.Filters.Active {
+		if c.Place == placeChip {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // newChoiceForm builds a view's filter form from its filters and what the

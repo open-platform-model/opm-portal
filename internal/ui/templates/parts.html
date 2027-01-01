@@ -1,0 +1,25 @@
+{{/* The parts of the pages in Loom's look. */}}
+
+{{/* circle has the shapes of Loom's state.js; portal.css gives the colors. */}}
+{{define "circle" -}}
+<svg class="state" data-state="{{.State}}" width="{{.Size}}" height="{{.Size}}" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" {{if .Worded}}aria-hidden="true"{{else}}role="img" aria-label="{{.Says}}"{{end}}><circle cx="12" cy="12" r="10" stroke-width="{{.RingWidth}}"{{with .Dashes}} stroke-dasharray="{{.}}"{{end}}/><path d="{{.Line}}" fill="none" stroke-width="{{.LineWidth}}"/><circle cx="{{.DotX}}" cy="{{.DotY}}" r="{{.DotR}}"/></svg>
+{{- end}}
+
+{{/* standing is a circle with its word. The word says the state, so a screen
+     reader skips the circle. */}}
+{{define "standing" -}}
+<span class="stated" data-axis="{{.Axis}}"><span class="axis">{{.Name}}</span><span class="standing">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{with .Notes}}<small>{{.}}</small>{{end}}</span>
+{{- end}}
+
+{{/* could-not-read says why a list or a document is missing. */}}
+{{define "could-not-read" -}}
+<div class="notice" data-by="error">{{template "icon/triangle-alert" 18}}<p>{{if eq .Code "not_readable_by_portal"}}The portal holds no readable copy of this right now: it may not watch it, or its first read is not done.{{else}}The cluster did not answer when this was read. It is read again as soon as it answers.{{end}} <span class="mono">{{.Code}}</span></p></div>
+{{- end}}
+
+{{/* pick is one filter as Loom's select: the words of what is chosen, and the
+     select of the browser over them. */}}
+{{define "pick" -}}
+{{if .IsSelect}}<label class="select"><span>{{.Label}}</span><b>{{.Current}}</b>{{template "icon/chevron-down" 16}}<select id="{{.ID}}" name="{{.Name}}" aria-label="{{.Label}}">{{range .Select}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Text}}</option>{{end}}</select></label>
+{{else}}<label class="typed"><span>{{.Label}}</span><input class="field" id="{{.ID}}" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}"{{with .List}} list="{{.}}"{{end}} autocomplete="off" spellcheck="false">{{if .List}}<datalist id="{{.List}}">{{range .Suggestions}}<option value="{{.}}">{{end}}</datalist>{{end}}</label>
+{{end}}
+{{- end}}

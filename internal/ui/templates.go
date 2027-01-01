@@ -8,10 +8,22 @@ import (
 
 // baseTemplates are parsed into every page: the layout and the shared
 // partials. Every other file defines one page's "content".
-var baseTemplates = []string{"layout.html", "partials.html", "panel-body.html"}
+var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html", "panel-body.html"}
 
 // pageTemplates name each page and fragment by its file.
 var pageTemplates = []string{"platform", "installed", "owner", "catalog", "message", "object", "events", "panel", "problem"}
+
+// rebuilt are the pages in Loom's look. Every other page still has the old
+// layout and the old stylesheet.
+var rebuilt = map[string]bool{"installed": true}
+
+// layoutOf is the layout that the page name stands in.
+func layoutOf(name string) string {
+	if rebuilt[name] {
+		return "layout"
+	}
+	return "layout-old"
+}
 
 // parsePages parses one template set per page, each the base templates and
 // the page's own file.
@@ -23,6 +35,9 @@ func parsePages(fm template.FuncMap) (map[string]*template.Template, error) {
 	base, err := template.New("base").Funcs(fm).ParseFS(templateFS, paths...)
 	if err != nil {
 		return nil, fmt.Errorf("ui: parsing the layout: %w", err)
+	}
+	if err := parseIcons(base, staticFS); err != nil {
+		return nil, err
 	}
 	pages := make(map[string]*template.Template, len(pageTemplates))
 	for _, name := range pageTemplates {

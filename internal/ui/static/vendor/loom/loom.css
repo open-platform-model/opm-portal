@@ -1,0 +1,924 @@
+/* loom.css: how every product of Loom looks.
+
+   The page index.html beside this file shows each part, and says what it does, how it behaves and how it looks.
+   Two attributes steer it, on the root of a page or on a part of one:
+
+     data-theme   great-grey-owl (also when it is missing), tawny-owl, blue-green, forest, graphite
+     data-mode    light, dark. When it is missing, the computer decides.
+
+   A value with a light and a dark form is written light-dark(<light>, <dark>).
+   site/build.py stops when a text is too pale for its ground, and when a copy of this file differs from it. */
+
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(fonts/ibm-plex-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-display:swap;src:url(fonts/ibm-plex-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(fonts/ibm-plex-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:700;font-display:swap;src:url(fonts/ibm-plex-sans-latin-700-normal.woff2) format("woff2")}
+
+/* ---------- what is the same in every theme ---------- */
+:root{
+  color-scheme:light dark;
+
+  /* Letters: six sizes. */
+  --letters:"IBM Plex Sans",system-ui,sans-serif;
+  --code:ui-monospace,"Noto Sans Mono",SFMono-Regular,Menlo,monospace;
+  --small:12.5px; --second:13.5px; --body:14.5px; --lead:16px; --title:19px; --big:26px;
+
+  /* Corners: --round for what lies on a page, --round-2 for what is pressed or filled in. */
+  --round:16px; --round-2:10px;
+
+  /* Movement. */
+  --press:70ms; --open:200ms; --ease:cubic-bezier(.2,.8,.3,1);
+
+  /* Status. Orange is only for what needs the person, red only for an error. */
+  --you:#f6b638; --you-ink:#2b1c04; --you-line:light-dark(#bd7c08,#c98f2a); --you-edge:light-dark(#bd7c08,#f6b638); --you-text:light-dark(#7a4e00,#f7c45e);
+  --error:light-dark(#ab2a22,#e5887b); --error-ink:light-dark(#fff,#2a0f0a);
+  /* Green is only for what is finished, and for what is healthy. */
+  --done:light-dark(#2c8540,#6fbf5a);
+
+  /* Types of work. */
+  --bug:light-dark(#e4e2f1,#38365a); --bug-ink:light-dark(#4d4590,#c9c5f0);
+  --enhancement:light-dark(#dfe9df,#2b4a3a); --enhancement-ink:light-dark(#2f5b45,#b0d6bd);
+  --docs:light-dark(#dcebef,#234552); --docs-ink:light-dark(#1d5a6d,#a9d5e3);
+  --debt:light-dark(#eeddc8,#523a22); --debt-ink:light-dark(#7a4e24,#ecc99c);
+
+  /* The words in code. A comment is muted, and everything else has the colour of text. */
+  --code-keyword:light-dark(#3a4fc0,#8fa8ff); --code-text:light-dark(#3a6a1e,#8fc46a); --code-number:light-dark(#a32a74,#ef8abf);
+
+  /* A terminal is black in every theme. */
+  --terminal:#000; --terminal-ink:#ddd;
+
+  /* The shadow of what lies above, and what covers the page behind a window. */
+  --shade:light-dark(#1c1b1917,#0000004d); --veil:light-dark(#1c1b1959,#0000008c);
+
+  /* The logo of GitHub. Its owner wants it black or white. */
+  --github:light-dark(#000000,#ffffff);
+}
+.github{fill:var(--github);stroke:none}
+[data-mode=light]{color-scheme:light}
+[data-mode=dark]{color-scheme:dark}
+
+/* ---------- the themes ---------- */
+/* Great grey owl */
+:root,[data-theme=great-grey-owl]{
+  --ground:light-dark(#fbf5ec,#151922); --side:light-dark(#27344a,#0f131b); --list:light-dark(#f3eadd,#1a1f2a); --surface:light-dark(#fffdf9,#212836); --cards:light-dark(#f2e7d9,#2b3445); --strip:light-dark(#f6eee3,#202633); --ink:light-dark(#1d2430,#f3eadd); --ink-2:light-dark(#4a4440,#d3c8ba); --muted:light-dark(#6b5d52,#aba196); --line:light-dark(#e2d5c3,#3a4355); --hair:light-dark(#ede3d5,#2d3545);
+  --act:light-dark(#38517c,#a9bfe0); --act-ink:light-dark(#fff,#17202e); --act-tint:light-dark(#e6ecf6,#28334a); --act-text:light-dark(#2d4470,#bccfeb);
+  --quiet:light-dark(#ecdfcd,#39445a); --quiet-ink:light-dark(#5a4434,#c9c5bf); --quiet-line:light-dark(#867a70,#918a83); --quiet-tint:light-dark(#f3eade,#30394c); --error-tint:light-dark(#f6e6e1,#37333e);
+  --nav:light-dark(#b5c3d8,#a3a9b4); --nav-on:light-dark(#fff,#f3eadd); --nav-ground:light-dark(#3d4e6b,#28303d); --nav-line:light-dark(transparent,#3a4355); --side-line:light-dark(#27344a,#2a3140); --logo:light-dark(#fbf5ec,#ece8e2); --logo-ink:light-dark(#27344a,#14171d); --count:light-dark(#fbf5ec,#ece8e2); --count-ink:light-dark(#27344a,#14171d);
+}
+/* Tawny owl */
+[data-theme=tawny-owl]{
+  --ground:light-dark(#faf4eb,#1a130e); --side:light-dark(#40291b,#130d09); --list:light-dark(#f3e8d9,#201811); --surface:light-dark(#fffdf9,#2a2018); --cards:light-dark(#f2e7d7,#382b21); --strip:light-dark(#f6eee1,#281e17); --ink:light-dark(#2a1c13,#f5eadc); --ink-2:light-dark(#523d2f,#dac9b6); --muted:light-dark(#705a4a,#b3a18f); --line:light-dark(#e3d3be,#4c3b2e); --hair:light-dark(#eee2d1,#3a2d23);
+  --act:light-dark(#8a4a24,#e8cdb2); --act-ink:light-dark(#fff,#2a1a0f); --act-tint:light-dark(#f8e8d8,#41301f); --act-text:light-dark(#743b1a,#edcfb0);
+  --quiet:light-dark(#eddfcb,#4a392c); --quiet-ink:light-dark(#523d2f,#dac9b6); --quiet-line:light-dark(#8a776a,#9a8a7a); --quiet-tint:light-dark(#f4eadc,#3e3024); --error-tint:light-dark(#f6e6e1,#3f2b23);
+  --nav:light-dark(#d8c0aa,#b8a797); --nav-on:light-dark(#fff,#f5eadc); --nav-ground:light-dark(#613f2a,#35271d); --nav-line:light-dark(transparent,#4c3b2e); --side-line:light-dark(#40291b,#3a2c21); --logo:light-dark(#faf4eb,#f5eadc); --logo-ink:light-dark(#40291b,#1a130e); --count:light-dark(#faf4eb,#f5eadc); --count-ink:light-dark(#40291b,#1a130e);
+}
+/* Blue-green */
+[data-theme=blue-green]{
+  --ground:light-dark(#f1f5f4,#0f1918); --side:light-dark(#0d3a3a,#091211); --list:light-dark(#e3ecea,#13201f); --surface:light-dark(#fff,#1a2a29); --cards:light-dark(#e0e9e7,#233633); --strip:light-dark(#e9efee,#192725); --ink:light-dark(#132424,#e6f1ef); --ink-2:light-dark(#2f4545,#c0d3d0); --muted:light-dark(#546a69,#95aca9); --line:light-dark(#c3d4d0,#304947); --hair:light-dark(#cddbd8,#243836);
+  --act:light-dark(#0f6e6e,#83d0c7); --act-ink:light-dark(#fff,#06201e); --act-tint:light-dark(#ddefed,#1c403d); --act-text:light-dark(#0b5757,#a0e0d8);
+  --quiet:light-dark(#d5e2df,#2f4744); --quiet-ink:light-dark(#2f4545,#c8dad7); --quiet-line:light-dark(#738584,#7f9592); --quiet-tint:light-dark(#e5edeb,#273c3a); --error-tint:light-dark(#f6e8e7,#303432);
+  --nav:light-dark(#a9c9c5,#9db4b1); --nav-on:light-dark(#fff,#e6f1ef); --nav-ground:light-dark(#1a5352,#1e3331); --nav-line:light-dark(transparent,#304947); --side-line:light-dark(#0d3a3a,#223634); --logo:light-dark(#f1f5f4,#e6f1ef); --logo-ink:light-dark(#0d3a3a,#0f1918); --count:light-dark(#f1f5f4,#e6f1ef); --count-ink:light-dark(#0d3a3a,#0f1918);
+}
+/* Forest */
+[data-theme=forest]{
+  --ground:light-dark(#f4eee3,#16120e); --side:light-dark(#f8f3e9,#1b1611); --list:light-dark(#faf6ee,#1b1611); --surface:light-dark(#fffcf5,#221c16); --cards:light-dark(#efe8dc,#312820); --strip:light-dark(#f2ebe0,#231d17); --ink:light-dark(#2a231b,#f0e7d9); --ink-2:light-dark(#51463a,#cfc1ad); --muted:light-dark(#6f6355,#a89a87); --line:light-dark(#ddd0bc,#4a3d30); --hair:light-dark(#e9dfce,#332a21);
+  --act:light-dark(#7b4b6d,#cf9cc2); --act-ink:light-dark(#fff,#271b24); --act-tint:light-dark(#f2e7ee,#33232f); --act-text:light-dark(#6a3d5d,#dcb3d1);
+  --quiet:light-dark(#ece5d8,#41362b); --quiet-ink:light-dark(#51463a,#cfc1ad); --quiet-line:light-dark(#897f72,#908373); --quiet-tint:light-dark(#ebe3d3,#352c23); --error-tint:light-dark(#f6e5de,#372821);
+  --nav:light-dark(#6f6355,#a89a87); --nav-on:light-dark(#2a231b,#f0e7d9); --nav-ground:light-dark(#fffcf5,#2a231b); --nav-line:light-dark(#ddd0bc,#4a3d30); --side-line:light-dark(#ddd0bc,#4a3d30); --logo:light-dark(#7b4b6d,#cf9cc2); --logo-ink:light-dark(#fff,#271b24); --count:light-dark(#2a231b,#f0e7d9); --count-ink:light-dark(#f4eee3,#16120e);
+}
+/* Graphite */
+[data-theme=graphite]{
+  --ground:light-dark(#f5f5f4,#131314); --side:light-dark(#1b1c1e,#0c0c0d); --list:light-dark(#ededec,#19191b); --surface:light-dark(#ffffff,#202023); --cards:light-dark(#e8e8e6,#2a2a2e); --strip:light-dark(#f0f0ee,#26262a); --ink:light-dark(#18181a,#f1f1ef); --ink-2:light-dark(#3f4044,#cdcdca); --muted:light-dark(#5f6065,#a3a3a2); --line:light-dark(#d6d6d3,#3b3b40); --hair:light-dark(#e4e4e1,#2f2f33);
+  --act:light-dark(#26272b,#ececea); --act-ink:light-dark(#fff,#17171a); --act-tint:light-dark(#e4e5e8,#35363b); --act-text:light-dark(#26272b,#f1f1ef);
+  --quiet:light-dark(#dfdfdc,#3a3a3f); --quiet-ink:light-dark(#3f4044,#cdcdca); --quiet-line:light-dark(#7e7f83,#8b8b8c); --quiet-tint:light-dark(#ebebe9,#2f2f34); --error-tint:light-dark(#f7e8e6,#38292a);
+  --nav:light-dark(#b9babd,#a5a5a6); --nav-on:light-dark(#fff,#f1f1ef); --nav-ground:light-dark(#38393d,#29292d); --nav-line:light-dark(transparent,#3b3b40); --side-line:light-dark(#1b1c1e,#2a2a2e); --logo:light-dark(#f5f5f4,#ececea); --logo-ink:light-dark(#1b1c1e,#131314); --count:light-dark(#f5f5f4,#ececea); --count-ink:light-dark(#1b1c1e,#131314);
+}
+
+/* ---------- the page ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body,[data-theme],[data-mode]{color:var(--ink)}
+body{background:var(--ground);font:400 var(--body)/21px var(--letters);overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0}
+ul,ol{list-style:none;padding:0}
+b,strong{font-weight:600}
+svg{display:block;flex:none}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+input,textarea{border:0;background:none}
+button{appearance:none;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:disabled{cursor:default}
+code,pre{font-family:var(--code)}
+time{font-variant-numeric:tabular-nums}
+small{font-size:var(--small)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+
+/* ---------- button ---------- */
+.button{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;border-radius:var(--round-2);font-size:var(--body);line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer;transition:transform .16s var(--ease)}
+/* The fill fades only under the pointer, so that a change of the theme shows everywhere at once. */
+.button:hover{transition:transform .16s var(--ease),background .12s}
+.button.strong{background:var(--act);color:var(--act-ink)}
+.button.clear{background:var(--act-tint);color:var(--act-text)}
+.button.quiet{background:var(--quiet-tint);color:var(--ink-2)}
+.button.stop{background:var(--error-tint);color:var(--error)}
+.button.stop.strong{background:var(--error);color:var(--error-ink)}
+.button.only{width:36px;padding:0}
+.button.strong:where(:hover){background:color-mix(in srgb,var(--act) 86%,var(--ink))}
+.button.clear:where(:hover){background:color-mix(in srgb,var(--act-tint) 86%,var(--act))}
+.button.quiet:where(:hover){background:color-mix(in srgb,var(--quiet-ink) 8%,var(--quiet-tint))}
+.button.stop:where(:hover){background:color-mix(in srgb,var(--error) 12%,var(--surface))}
+.button.stop.strong:where(:hover){background:color-mix(in srgb,var(--error) 86%,var(--ink))}
+/* In a line with words, and at the head of a page. */
+.button.small{height:32px;padding:0 12px;font-size:var(--second)}
+.button.small.only{width:32px;padding:0}
+/* Only the icon, until the pointer is on it. */
+.button.bare{background:none;font-weight:500;color:var(--ink-2)}
+.button.bare:where(:hover){background:var(--quiet-tint)}
+.button:active,.button.press{transform:scale(.96);transition-duration:var(--press)}
+/* One of several that is picked: a strong frame, no fill. */
+.button[aria-checked=true]{background:none;color:var(--act-text);box-shadow:inset 0 0 0 2px var(--act)}
+.button:disabled,.button.stop.strong:disabled{background:none;color:var(--muted);font-weight:500;outline:1px dashed color-mix(in srgb,var(--muted) 55%,var(--surface));outline-offset:-1px;transform:none;cursor:default}
+
+/* A press inside a text. */
+.link{color:var(--act-text);font-weight:500;cursor:pointer}
+.link:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- card ---------- */
+/* Cards always lie on a field. */
+.cards{display:grid;gap:10px;align-content:start;padding:10px;border-radius:20px;background:var(--cards)}
+.cards>header{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;font-weight:600}
+.cards>header span{color:var(--muted);font-weight:400}
+
+.card{--outline:transparent;position:relative;display:flex;flex-direction:column;gap:8px;width:100%;min-width:0;padding:14px;overflow:hidden;border-radius:var(--round);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;transition:transform .16s var(--ease),box-shadow .16s;-webkit-tap-highlight-color:transparent}
+.card::after{content:"";position:absolute;inset:0;border:1.5px solid var(--outline);border-radius:inherit;pointer-events:none}
+.card h3{font-size:var(--body);line-height:20px;font-weight:600}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px var(--shade)}
+.card[aria-expanded=true]{transform:none;box-shadow:0 0 0 2px var(--act)}
+.card:active,.card.press{transform:scale(.98);transition-duration:var(--press)}
+.card.drag{opacity:.45}
+
+/* One that opens a page, and not its details, has an arrow beside its title. */
+a.card h3{position:relative;padding-right:24px;overflow-wrap:anywhere}
+a.card h3 svg{position:absolute;top:2px;right:0;color:var(--muted)}
+
+/* A long name of a project ends in dots, and the time stays in sight. */
+a.card .about b{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* The first line of a card and of an opened one: the type of the work, where it comes from, the time that is left. */
+.about{display:flex;align-items:center;gap:8px;min-width:0;font-size:var(--small);line-height:20px;color:var(--muted);white-space:nowrap}
+.about b{color:var(--ink-2)}
+/* The words of it. In a narrow card they take a second line, and are never cut. */
+.about .words{display:flex;flex-wrap:wrap;gap:0 8px;min-width:0;line-height:17px}
+.about .left{margin-left:auto}
+/* In a card that is too narrow for it, the time that is left takes a line of its own. */
+.card{container-type:inline-size}
+@container (max-width:206px){.about:has(.left){flex-wrap:wrap}.about .words{flex:1}.about .left{flex:0 0 100%;margin-left:0;padding-left:36px;line-height:16px}}
+
+/* Words that somebody gave to an item. */
+.tags{font-size:var(--small);line-height:18px;color:var(--muted)}
+.tag:not(:last-child)::after{content:", "}
+
+/* Cuts a text that is too long for its line. */
+.cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- choice ---------- */
+/* The answers that somebody picks from. The picked one has a strong frame and a round tick, and no fill. */
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.choice{position:relative;display:grid;gap:2px;align-content:start;padding:11px 44px 11px 13px;border:1px solid var(--line);border-radius:var(--round-2);text-align:left;cursor:pointer}
+.choice b{font-weight:600;line-height:20px}
+.choice small{font-size:var(--second);line-height:19px;color:var(--muted)}
+.choice em{margin-top:4px;font-size:var(--small);line-height:18px;font-style:normal;font-weight:500;color:var(--act-text)}
+.choice:hover{border-color:var(--muted)}
+/* The strong frame is drawn inside, so that picking changes no size: a scaled screen rounds the width of a border. */
+.choice:is([aria-pressed=true],[aria-checked=true]){border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
+.tick{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:10px;background:var(--act);color:var(--act-ink)}
+.choice .tick{position:absolute;right:11px;top:10px}
+/* It cannot be picked now, and looks as a button that cannot be pressed. */
+.choice:disabled,.choice:disabled:hover{border:1px dashed color-mix(in srgb,var(--muted) 55%,var(--surface));color:var(--muted);cursor:default}
+
+/* ---------- field ---------- */
+/* Where somebody writes. It has a frame, and a button has none. */
+.field{width:100%;height:36px;padding:0 11px;border:1px solid var(--line);border-radius:var(--round-2);background:var(--surface);font-size:var(--body);line-height:20px;color:var(--ink);outline:0}
+textarea.field{display:block;height:auto;min-height:64px;padding:7px 11px;resize:vertical}
+.field:focus,.composer:focus-within,.select:focus-within{border-color:var(--act);box-shadow:0 0 0 1px var(--act)}
+::placeholder{color:var(--muted);opacity:1}
+/* One of several, from a list that the computer draws. The select lies over it, and cannot be seen. */
+.select{position:relative;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 11px;border:1px solid var(--line);border-radius:var(--round-2);background:var(--surface);font-size:var(--second);color:var(--ink)}
+.select :is(span,svg){color:var(--muted)}
+.select select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+/* A field with things beside the words: what goes along, and the button that sends. */
+.composer{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);color:var(--ink)}
+.composer :is(input,textarea){min-width:0;padding:0;border:0;outline:0;background:none}
+.composer textarea{width:100%;min-height:72px;line-height:24px;resize:none}
+/* The same in one line. */
+.composer.low{display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 7px 5px 15px}
+.composer.low>input{flex:1;height:36px}
+/* The button that sends comes with the first letter. */
+.composer.low>input:placeholder-shown~.button{display:none}
+
+/* The name of a field stands above it. */
+.label{display:grid;gap:4px;font-size:var(--second);color:var(--muted)}
+
+/* ---------- files that go along ---------- */
+/* In a composer, above the words: a picture shows itself, and another file its name, its kind and its size. */
+.along{display:flex;flex-wrap:wrap;gap:12px}
+.along li{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:148px;height:76px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--round-2);background:var(--surface);font-size:var(--second);line-height:18px}
+.along small{color:var(--muted)}
+.along .name{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.along li:has(img){width:76px;padding:0}
+.along img{width:100%;height:100%;object-fit:cover;border-radius:9px}
+/* It takes a file away. It is small, and a finger can hit it from 9 px around it. */
+.along .button{position:absolute;top:-10px;right:-10px;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink-2)}
+.along .button::before{content:"";position:absolute;inset:-9px}
+/* While somebody drags files over it. */
+.composer.drop{padding:15px;border:2px dashed var(--act)}
+.drop>.here{display:grid;place-items:center;min-height:120px;font-weight:600;color:var(--act-text)}
+
+/* ---------- switch ---------- */
+/* On or off, at once. */
+.switch{flex:none;width:36px;height:20px;padding:2px;border-radius:10px;background:var(--muted);cursor:pointer}
+.switch i{display:block;width:16px;height:16px;border-radius:8px;background:var(--surface);transition:margin .12s var(--ease)}
+.switch[aria-checked=true]{background:var(--act)}
+.switch[aria-checked=true] i{margin-left:16px}
+/* The same in a list, where several can be on. */
+.check{flex:none;display:grid;place-items:center;width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px;color:var(--act-ink)}
+[aria-checked=true]>.check{background:var(--act);border-color:var(--act)}
+
+/* ---------- type ---------- */
+.type{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--quiet);color:var(--quiet-ink)}
+.type[data-type=bug]{background:var(--bug);color:var(--bug-ink)}
+.type[data-type=enhancement]{background:var(--enhancement);color:var(--enhancement-ink)}
+.type[data-type=docs]{background:var(--docs);color:var(--docs-ink)}
+.type[data-type=debt]{background:var(--debt);color:var(--debt-ink)}
+
+/* ---------- status ---------- */
+/* A badge: round ends, and only to read. A strong fill: the work stands still, until somebody or something acts. No fill: it goes on, and waits for something. Pale: nothing is needed. The words say whether the person paused it, or whether the agent is at rest. */
+.status{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:26px;padding:0 12px 0 8px;border:1.5px solid transparent;border-radius:13px;background:var(--quiet);color:var(--quiet-ink);font-size:var(--small);line-height:16px;font-weight:600;white-space:nowrap}
+.status .phase{display:flex;align-items:center;align-self:stretch;margin-right:3px;padding-right:9px;border-right:1px solid color-mix(in srgb,currentColor 45%,transparent);font-weight:500}
+/* A filled badge has no frame, so that the line reaches its edges. */
+.status:not([data-level=need]){padding:0 13.5px 0 9.5px;border:0}
+.status[data-level=need]{background:none;color:var(--muted);border-color:color-mix(in srgb,var(--muted) 45%,var(--surface))}
+.status[data-level=need][data-by=you]{color:var(--you-text);border-color:var(--you-line)}
+.status[data-level=blocked]{background:var(--muted);color:var(--surface)}
+.status[data-level=blocked][data-by=you]{background:var(--you);color:var(--you-ink)}
+.status[data-level=blocked][data-by=error]{background:var(--error);color:var(--error-ink)}
+
+/* In a card it is a strip along the lower edge. One outline in its colour goes around the whole card. A card without a status has none. */
+.card>.status{display:flex;align-items:center;gap:0;flex:none;max-width:none;height:auto;min-height:36px;margin:auto -14px -14px;padding:0 14px;border:0;border-top:1.5px solid var(--outline);border-radius:0}
+/* On a narrow card what it waits for takes a second line, beside the phase. No word is ever cut. */
+.card>.status svg{margin-right:7px}
+.card>.status .phase{flex:none;margin-right:9px}
+.card>.status .cut{padding:9px 0;white-space:normal;overflow:visible}
+.card:has(>.status)>:nth-last-child(2){margin-bottom:6px}
+.card>.status[data-level=need]{background:var(--strip)}
+.card:has(>.status){--outline:var(--quiet-line)}
+.card:has(>.status[data-level=need][data-by=you]){--outline:var(--you-line)}
+.card:has(>.status[data-level=blocked][data-by=you]){--outline:var(--you-edge)}
+.card:has(>.status[data-level=blocked][data-by=error]){--outline:var(--error)}
+
+/* ---------- state circle ---------- */
+/* The circle is drawn by state.js. Here is the word beside it. It takes its look from the circle, so the two always say the same. */
+.standing{display:inline-flex;vertical-align:middle;align-items:center;gap:7px;max-width:100%;font-size:var(--second);line-height:20px;font-weight:600;color:var(--ink);white-space:nowrap}
+.standing>svg{flex:none}
+.standing>span{overflow:hidden;text-overflow:ellipsis}
+.standing:has(>[data-state=planned]){color:var(--muted)}
+.standing:has(>[data-state=error]){color:var(--error)}
+.standing[data-in=colour]{height:26px;padding:0 12px 0 4px;border:1.5px solid var(--quiet-line);border-radius:13px;background:var(--surface)}
+.standing[data-in=colour]:has(>[data-state=work]){border-color:var(--act);color:var(--act-text)}
+.standing[data-in=colour]:has(>[data-state=you]){border-color:var(--you-edge);background:var(--you);color:var(--you-ink)}
+.standing[data-in=colour]:has(>[data-state=stopped]){border-color:var(--ink-2);background:var(--ink-2);color:var(--surface)}
+.standing[data-in=colour]:has(>[data-state=done]){border-color:var(--done);background:var(--done);color:var(--surface)}
+.standing[data-in=colour]:has(>[data-state=error]){border-color:var(--error);background:var(--error);color:var(--error-ink)}
+
+/* ---------- list of threads ---------- */
+/* Threads below one another. A press on one opens it beside the list. The open one lies on the colour of a card, with a bar at its left edge. */
+.threads{background:var(--list)}
+.thread{position:relative;display:grid;gap:6px;padding:12px 20px 14px;border-bottom:1px solid var(--hair);cursor:pointer}
+.thread:hover{background:color-mix(in srgb,var(--surface) 50%,var(--list))}
+.thread[aria-current]{background:var(--surface)}
+.thread[aria-current]::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--act)}
+.thread:focus-visible{outline-offset:-2px}
+.thread .from{display:flex;justify-content:space-between;gap:12px;font-size:var(--small);line-height:18px;color:var(--muted)}
+.thread h3{font-size:var(--body);line-height:20px;font-weight:600}
+.thread .state{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;font-size:var(--small);line-height:18px;color:var(--muted)}
+/* It is answered, and not sent yet. The status stays as it is until then. */
+.thread .done{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--act-text)}
+/* What the threads below have in common. */
+.threads h2{padding:18px 20px 8px;border-bottom:1px solid var(--hair);font-size:var(--small);line-height:18px;font-weight:400;color:var(--muted)}
+
+/* ---------- way ---------- */
+/* The time of a thread. What is done is filled, what is estimated is hatched. A timeline has the same two fills and the same mark. */
+.spent{background:var(--ink-2)}
+.ahead{background:repeating-linear-gradient(135deg,var(--quiet) 0 4px,color-mix(in srgb,var(--quiet-line) 45%,var(--quiet)) 4px 6px)}
+/* How much of something is used, such as the limit of an account. */
+.meter{display:block;height:8px;overflow:hidden;border-radius:4px;background:var(--quiet)}
+.meter i{display:block;height:100%;background:var(--ink-2)}
+/* Where the person is needed: filled for now, dashed for later, pale for where they were needed. A number stands beside the sign when there is more than one thing. */
+.visit{--on:var(--ground);display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:24px;height:24px;border:1.5px solid transparent;border-radius:12px;background:var(--ink);background-clip:border-box;color:var(--ground);box-shadow:0 0 0 2px var(--on);font-size:var(--small);line-height:16px;font-style:normal;font-weight:600}
+.visit:has(b){padding:0 6px 0 4px}
+.visit[data-when=later]{background:var(--on);color:var(--ink-2);border:1.5px dashed var(--ink-2)}
+.visit[data-when=past]{background:var(--quiet);color:var(--quiet-ink)}
+/* One part for each phase, as wide as its time. */
+/* No part is narrower than its words. */
+.way{--least:min-content;display:grid;gap:0 3px}
+.way .part{position:relative;display:block;height:14px}
+.way>:first-child .part{border-radius:7px 0 0 7px}
+.way>:last-child .part{border-radius:0 7px 7px 0}
+.way .spent{position:absolute;inset:0 auto 0 0;border-radius:inherit}
+.way .visit{position:absolute;z-index:1;top:-5px;transform:translateX(-50%)}
+.way>:last-child .visit[data-when=later]{transform:translateX(-100%)}
+.way .phase-name,.way .phase-time{display:block;padding-right:8px;white-space:nowrap}
+.way>:last-child .phase-name,.way>:last-child .phase-time{padding-right:0}
+.way .phase-name{margin-top:10px;font-weight:600}
+.way .phase-time{font-size:var(--second);line-height:18px;color:var(--muted)}
+/* In a card: only the bar. */
+.way.small{--least:6px}
+.way.small .part{height:6px}
+/* By phase, where no time is estimated: a point for each phase, or for each part of a large work. Full is done, a ring with a dot is at work, and empty comes later. */
+.points{display:flex;align-items:center;justify-content:space-between;height:14px;background:linear-gradient(var(--quiet-line) 0 0) 50% 50%/calc(100% - 12px) 2px no-repeat}
+.points i{flex:none;width:12px;height:12px;border:2px solid var(--quiet-line);border-radius:6px;background:var(--surface)}
+.points [data-step=done]{border-color:var(--ink-2);background:var(--ink-2)}
+.points [data-step=now]{border-color:var(--ink-2);background:radial-gradient(var(--ink-2) 0 2px,var(--surface) 2.6px)}
+/* The words below it: how long it still takes, and when the person is needed. */
+.way-words{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;margin-top:16px;font-size:var(--second);line-height:20px;color:var(--muted)}
+.way-words p{text-wrap:pretty}
+.way-words b{color:var(--ink)}
+/* On a phone the names stand below the bar as lines. A bar without names keeps no room for them. */
+@media (max-width:600px){
+  .way:has(.phase-name){--least:12px;position:relative;padding-bottom:calc(8px + 26px*var(--parts))}
+  .way .phase-name,.way .phase-time{position:absolute;top:calc(24px + 26px*var(--part));margin:0;padding:0;font-size:var(--second);line-height:26px}
+  .way .phase-name{left:0}
+  .way .phase-time{right:0}
+}
+
+/* ---------- graph ---------- */
+/* A figure over time. The large number says it for now, or for the moment that somebody points at. The product places the points and the line of the moment, in percent. */
+.graph{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;min-width:0}
+.graph h3{font-size:var(--body);line-height:20px;font-weight:600}
+.graph .is{font-size:var(--second);line-height:30px;color:var(--muted)}
+.graph .is b{margin-right:6px;font-size:var(--big);font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;font-size:var(--small);line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.plot .scale{display:flex;flex-direction:column;justify-content:space-between;margin:-8px 0;text-align:right}
+.plot .times{grid-column:2;display:flex;justify-content:space-between}
+/* A finger that moves sideways reads the graph, and one that moves up or down scrolls the page. */
+.plot .area{position:relative;height:150px;background:linear-gradient(var(--hair) 0 0) 0 0/100% 1px,linear-gradient(var(--hair) 0 0) 0 50%/100% 1px,linear-gradient(var(--line) 0 0) 0 100%/100% 1px;background-repeat:no-repeat;outline-offset:4px;touch-action:pan-y}
+/* The drawing is 100 by 100 and stretches to its room. The line keeps its width. */
+.plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plot .run{fill:none;stroke:var(--ink-2);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.plot .under{fill:var(--ink-2);opacity:.1}
+.plot .dot{position:absolute;width:10px;height:10px;margin:-5px;border-radius:5px;background:var(--ink-2);box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+.plot .dot[data-by=error],.graph .marks i{background:var(--error)}
+.plot .hair{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:var(--muted);pointer-events:none}
+/* What a red point means stands below the graph. */
+.graph .marks{display:flex;align-items:baseline;gap:8px;font-size:var(--second);line-height:19px;color:var(--ink-2)}
+.graph .marks i{flex:none;width:10px;height:10px;border-radius:5px}
+/* The same figures as a table. */
+.graph summary{width:fit-content;cursor:pointer}
+.graph .table{max-height:260px;margin-top:8px;overflow:auto;border-radius:var(--round-2)}
+.graph .table td{height:32px}
+.graph .table tbody tr{cursor:auto}
+.graph .table tbody tr:hover{background:none}
+
+/* ---------- sheet and table ---------- */
+/* What lies on a page and is no card: a table, a chart, a group of settings. Nothing happens when it is pressed. */
+.sheet{padding:16px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface)}
+.table{padding:0;overflow-x:auto}
+.table table{width:100%;border-collapse:collapse;font-size:var(--second)}
+.table th{height:36px;padding:0 12px;background:var(--list);font-size:var(--small);font-weight:600;color:var(--muted);text-align:left;white-space:nowrap}
+.table td{height:48px;padding:0 12px;border-top:1px solid var(--hair);white-space:nowrap}
+.table :is(th,td):first-child{padding-left:16px}
+.table tbody tr{cursor:pointer}
+.table tbody tr:hover{background:var(--list)}
+.table tr:focus-visible{outline-offset:-2px}
+
+/* ---------- list ---------- */
+/* Lines below one another on a sheet: strong words, muted words below them, and at the right what can be done. */
+.list>li{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;border-top:1px solid var(--hair)}
+.list>li:first-child{border-top:0}
+.list :is(b,small){display:block}
+.list b{font-weight:600}
+.list small{color:var(--muted)}
+/* What happened. The whole line is one press. */
+.events{padding:4px 16px}
+.events>li+li{border-top:1px solid var(--hair)}
+.event{display:grid;grid-template-columns:28px minmax(12em,1fr) fit-content(50%);align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0;text-align:left}
+.event b{font-size:var(--second);line-height:20px;font-weight:600}
+.event small{font-size:var(--second);color:var(--muted)}
+.event:hover b{text-decoration:underline}
+@media (max-width:820px){.event{grid-template-columns:28px minmax(0,1fr);gap:0 12px;padding:10px 0}.event small{grid-column:2}}
+/* Names and their values, such as the account and the branch of a thread. */
+.facts{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px 12px;align-items:baseline;margin:0;font-size:var(--second)}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+
+/* ---------- files ---------- */
+/* Where something stands: each part leads there, and the last one is what is open. */
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:0 7px;line-height:32px;color:var(--muted)}
+.path>*{min-width:0;overflow-wrap:anywhere}
+.path b{color:var(--ink)}
+/* What a folder holds. A press on a line opens it. One that cannot be opened is no link. */
+.folder{padding:6px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface)}
+.folder :is(a,.no){display:grid;grid-template-columns:18px minmax(0,1fr) auto 88px;align-items:center;gap:12px;min-height:40px;padding:6px 10px;border-radius:var(--round-2)}
+.folder svg{color:var(--muted)}
+.folder a:not([aria-current]):hover{background:var(--quiet-tint)}
+.folder .name{min-width:0;overflow-wrap:anywhere}
+.folder :is(small,time){font-size:var(--second);line-height:18px;color:var(--muted);text-align:right;white-space:nowrap}
+.folder time{white-space:normal}
+/* Below a name: where a link leads, or the folder of a file that a search found. */
+.folder .name small{display:block;text-align:left;white-space:normal}
+.folder [aria-current]{background:var(--act-tint);color:var(--act-text);font-weight:600}
+.folder [aria-current] svg{color:inherit}
+/* Beside an open file there is room only for the names. */
+.folder.narrow :is(a,.no){grid-template-columns:18px minmax(0,1fr)}
+.folder.narrow :is(a,.no)>:is(small,time){display:none}
+@media (max-width:820px){
+  .folder :is(a,.no){grid-template-columns:18px minmax(0,1fr) auto;min-height:44px}
+  .folder :is(a,.no)>time{display:none}
+}
+
+/* ---------- code ---------- */
+/* A sheet with a head for the name and the buttons. Code stands in it, a version, or a terminal. */
+.framed{padding:0;overflow:hidden}
+.framed>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:52px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}
+.framed>header small{font-size:var(--second);color:var(--muted)}
+.framed>p{padding:10px 16px;border-bottom:1px solid var(--hair);font-size:var(--second);line-height:20px;color:var(--ink-2)}
+@media (max-width:820px){.framed>header>.grow:has(b){flex:1 0 100%}}
+/* Each line is an element with its number. The number stays in sight while a long line slides, and is not copied along. */
+.code{display:grid;grid-template-columns:minmax(max-content,1fr);padding:10px 0;overflow:auto;font:400 var(--second)/21px var(--code);tab-size:4}
+.code [data-n]{display:grid;grid-template-columns:58px minmax(0,1fr);width:max-content;min-width:100%;white-space:pre}
+.code [data-n]::before{content:attr(data-n);position:sticky;left:0;padding-right:16px;background:var(--surface);color:var(--muted);text-align:right}
+.code [data-n]>span{padding-right:16px}
+.code.wrap{grid-template-columns:minmax(0,1fr)}
+.code.wrap [data-n]{width:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:820px){
+  .code [data-n]{grid-template-columns:44px minmax(0,1fr)}
+  .code [data-n]::before{padding-right:10px}
+}
+/* What a word is, where the product knows it. Everything else has no mark, such as the name of a function. */
+.code i{font-style:normal}
+.code [data-word=comment]{color:var(--muted);font-style:italic}
+.code [data-word=keyword]{color:var(--code-keyword)}
+.code [data-word=text]{color:var(--code-text)}
+.code [data-word=number]{color:var(--code-number)}
+
+/* ---------- two versions ---------- */
+/* Two of the same thing beside each other. On a phone one of them shows, and two buttons switch. They stay at the top while the page scrolls below them. */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.either{display:none;gap:4px}
+.either .button{flex:1}
+@media (max-width:820px){
+  .pair{grid-template-columns:minmax(0,1fr)}
+  .pair>[data-off]{display:none}
+  .either{display:flex;position:sticky;top:8px;z-index:5;margin-bottom:8px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 6px 18px var(--shade)}
+}
+
+/* ---------- terminal ---------- */
+/* Black in every theme. The product puts its own terminal in it. */
+.terminal{min-height:200px;padding:12px 14px;overflow:auto;background:var(--terminal);font:400 var(--second)/19px var(--code);white-space:pre;color:var(--terminal-ink)}
+
+/* ---------- empty ---------- */
+/* What stands where nothing is. It says why, and what comes next. */
+.empty{padding:40px 16px;border:1px dashed var(--line);border-radius:var(--round);background:var(--list);text-align:center;color:var(--muted)}
+.empty b{display:block;line-height:24px;color:var(--ink)}
+
+/* ---------- opened card ---------- */
+/* It slides in at the right, and the page stays where it is. */
+.panel{position:fixed;z-index:9;inset:0 0 0 auto;display:flex;flex-direction:column;gap:16px;width:384px;max-width:100vw;padding:20px 24px 24px;overflow:auto;border-left:1px solid var(--line);background:var(--surface);box-shadow:-8px 0 28px var(--shade)}
+.panel>*{flex:none}
+.panel h2{font-size:var(--title);line-height:26px;font-weight:600}
+.panel>.status{align-self:flex-start}
+@media (max-width:600px){.panel{width:100%;border-left:0}}
+.panel.opens{animation:opens var(--open) var(--ease)}
+@keyframes opens{from{transform:translateX(28px);opacity:0}}
+
+/* ---------- window ---------- */
+/* It lies over the page until it is answered or closed. */
+.veil{position:fixed;inset:0;z-index:50;background:var(--veil)}
+.window{position:fixed;z-index:51;left:50%;top:18vh;display:grid;gap:12px;width:min(680px,calc(100vw - 32px));padding:20px;border-radius:var(--round);background:var(--ground);box-shadow:0 16px 48px var(--shade);transform:translateX(-50%)}
+.window>header .button{flex:none}
+.window>header{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:var(--body);line-height:20px;font-weight:600}
+
+/* ---------- document ---------- */
+/* A long text, such as a plan. It is plain HTML, as Markdown gives it. */
+.document{max-width:700px;line-height:23px;overflow-wrap:anywhere}
+/* A long text may be cut into sections. The gaps stay the same. */
+.document>*,.document>section>*{margin-block:12px 0}
+.document>section{margin-top:0}
+/* The same inside a quote, an item of a list, and a part that opens. */
+.document :is(li,blockquote,details)>:is(p,ul,ol,pre,blockquote,div,details){margin-block:12px 0}
+.document h1{font-size:var(--big);line-height:34px;font-weight:700;letter-spacing:-.01em}
+.document h2{margin-top:28px;font-size:var(--title);line-height:26px;font-weight:700}
+.document h3{margin-top:20px;font-size:var(--lead);line-height:24px;font-weight:600}
+.document :is(h4,h5,h6){margin-top:16px;font-size:var(--body);line-height:23px;font-weight:600}
+.document hr{border:0;border-top:1px solid var(--line)}
+.document>:first-child,.document>section:first-child>:first-child,.document :is(li,blockquote,details)>:first-child{margin-top:0}
+.document :is(h1,h2,h3,h4,h5,h6)+*{margin-top:8px}
+.document ul{padding-left:20px;list-style:disc}
+.document ol{padding-left:24px;list-style:decimal}
+.document li+li,.document li>:is(ul,ol){margin-top:4px}
+.document li::marker{color:var(--muted)}
+.document a{color:var(--act-text);font-weight:500}
+.document a:hover{text-decoration:underline;text-underline-offset:3px}
+/* Graphite has no colour for a link that differs from the text around it, so there the line is always seen: in a document, a paragraph, and a list of sentences. */
+[data-theme=graphite] :is(.document a,p>.link,ul:not([class])>li>.link){text-decoration:underline;text-underline-offset:3px}
+.document code{padding:1px 5px;border-radius:5px;background:var(--quiet-tint);font-size:var(--second)}
+.document pre{padding:12px 14px;overflow:auto;border-radius:var(--round-2);background:var(--list);font-size:var(--second);line-height:20px;overflow-wrap:normal}
+.document pre code{padding:0;background:none}
+.document blockquote{margin-inline:0;padding-left:14px;border-left:3px solid var(--line);color:var(--ink-2)}
+.document img{max-width:100%;height:auto}
+/* A table in it is to read, and slides sideways in its frame when it is wide. */
+.document .table{border-radius:var(--round-2)}
+.document .table :is(th,td){height:auto;padding:9px 12px;line-height:20px;vertical-align:top;white-space:normal;overflow-wrap:normal}
+.document .table tbody tr{cursor:auto}
+.document .table tbody tr:hover{background:none}
+
+/* ---------- steps ---------- */
+/* What the steps of a thread are, and how each of them stands. A step can hold steps. */
+.steps{display:grid;gap:8px}
+.steps li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px 10px;line-height:20px;font-weight:600}
+/* The circle of a step has its own colours. This is for the crossed circle of a dropped one. */
+.steps svg{margin-top:1px;color:var(--muted)}
+.steps small{display:inline-block;width:100%;font-size:var(--second);font-weight:400;color:var(--muted)}
+.steps .steps{grid-column:2}
+.steps .steps li{font-weight:400}
+.steps .steps [data-step=now]{font-weight:600}
+.steps li:is([data-step=later],[data-step=dropped]){font-weight:400;color:var(--muted)}
+.steps [data-step=dropped]>span{text-decoration:line-through}
+/* Orange, because this one waits for the person. */
+.steps [data-step=asks]>span{color:var(--you-text)}
+
+/* ---------- notice ---------- */
+/* A line above the page: something goes on, or something failed. It goes by itself when that is over. */
+.notice{display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:var(--round-2);background:var(--quiet-tint);line-height:20px;color:var(--ink-2)}
+.notice svg{margin-top:1px}
+.notice[data-by=error]{background:var(--error-tint);color:var(--error)}
+
+/* ---------- chapter ---------- */
+/* One phase in the story of a thread. When it is over it is folded in, and one or two sentences say what came of it. */
+.chapters{display:grid;gap:20px;align-content:start}
+.chapter{position:relative;display:grid;gap:20px;padding-top:16px;border-top:1px solid var(--line)}
+.chapter:first-child{padding-top:0;border-top:0}
+.chapter>button:first-child{position:relative;display:grid;grid-template-columns:1fr auto;column-gap:16px;width:100%;line-height:20px;text-align:left}
+.chapter h2{font-size:var(--body);line-height:20px;font-weight:700}
+.chapter h2 span{font-weight:400;color:var(--muted)}
+.chapter .sum{grid-column:1/-1;margin-top:4px;font-size:var(--second);line-height:24px;color:var(--muted)}
+/* The sign that stands in the margin before a line: open or folded in, answered, asked. */
+.margin{position:absolute;left:-23px;top:2px;color:var(--muted)}
+time{font-size:var(--small);line-height:20px;color:var(--muted);white-space:nowrap}
+/* A line in it: what the agent did, and what was asked and answered. */
+.line{position:relative;display:grid;grid-template-columns:1fr auto;column-gap:16px;font-size:var(--second);color:var(--muted)}
+.line b{color:var(--ink)}
+.line small{grid-column:1/-1;justify-self:start;font-size:var(--second);line-height:20px}
+.line.work{width:100%;padding-left:17px;font-size:var(--small);text-align:left}
+.line.work:hover{color:var(--ink)}
+.line.work .margin{left:-3px}
+.line.live{color:var(--ink)}
+.line.ask{font-size:var(--body);color:var(--ink)}
+.line.ask small,.line.ask .margin,.line[data-by=you]{color:var(--you-text)}
+.line[data-by=error]{color:var(--error)}
+/* The work goes to the agent of the next phase. */
+.handoff{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 15px;border:1px solid var(--line);border-radius:var(--round-2);background:var(--list);font-size:var(--second);color:var(--muted)}
+.handoff .link{margin-left:auto;white-space:nowrap}
+
+/* ---------- message (not final) ---------- */
+/* What the agent says is plain text. What the person says stands at the right, on a pale fill. */
+.message p+p,.message .button{margin-top:8px}
+.message.yours{display:grid;gap:8px;justify-self:end;max-width:82%;padding:10px 16px;border-radius:var(--round) var(--round) 4px var(--round);background:var(--quiet);overflow-wrap:anywhere}
+.message.yours time{color:var(--quiet-ink)}
+/* The words of the person have the fill of a quiet button. So a document in them has the colour of a card. */
+.message.yours .button{justify-self:start;margin:0;background:var(--surface)}
+
+/* ---------- question (not final) ---------- */
+/* It says how long it has waited and whether the work stands still, then what is asked, then the answers. */
+.question{display:grid;gap:12px;padding:15px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface)}
+.question>header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}
+.question>header .why{display:flex;align-items:center;gap:8px;font-size:var(--second);line-height:20px;font-weight:500;color:var(--muted)}
+.question h3{font-size:var(--body);line-height:24px;font-weight:650}
+.question .context{margin-top:4px;color:var(--muted)}
+
+/* ---------- what needs you ---------- */
+/* The first thing on Home: how many things need the person. One is open to answer, and each other one is a line. */
+.needs{border:1px solid var(--line);border-radius:var(--round);background:var(--surface);box-shadow:0 1px 2px var(--shade),0 8px 28px var(--shade)}
+.needs>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:22px 28px 14px}
+.needs>header h2{font-size:var(--big);line-height:34px;font-weight:700;letter-spacing:-.01em}
+.needs>header span{color:var(--muted)}
+.needs [tabindex]:focus{outline:none}
+/* Nothing needs the person: one line says so. */
+.needs>p{padding:14px 20px;color:var(--ink-2)}
+/* The open one. The block is its frame, and its thread stands above it with the status. */
+.needs .question{padding:0 28px 22px;border:0;border-radius:0;background:none}
+.needs .question>header{font-weight:500;color:var(--ink-2)}
+.needs .question>header a:hover{text-decoration:underline}
+.needs .question h3{font-size:var(--lead)}
+.needs .question .context{color:var(--ink-2)}
+/* Each other one: what is asked and in which thread, its status, and the button that opens it here. */
+.need{display:grid;grid-template-columns:minmax(0,1fr) 236px 112px;align-items:center;gap:20px;padding:14px 28px;border-top:1px solid var(--line)}
+.needs .need~.question{padding-top:18px;border-top:1px solid var(--line)}
+.need h3{font-size:var(--body);line-height:20px;font-weight:600}
+.need small{display:block;margin-top:2px;font-size:var(--second);line-height:18px;color:var(--muted)}
+.need>.status{justify-self:start}
+/* In a window that is a little wider than a phone the status stands below the words, so that they have room. */
+@media (min-width:821px) and (max-width:1100px){
+  .need{grid-template-columns:minmax(0,1fr) auto;row-gap:8px}
+  .need>.status{grid-area:2/1}
+  .need>.button{grid-area:1/2/span 2}
+}
+/* What the person picked for it, and did not send yet. */
+.said{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:var(--second);line-height:20px;color:var(--ink-2)}
+@media (max-width:820px){
+  .needs>header{padding:18px 16px 12px}
+  .needs .question{padding:0 16px 18px}
+  .needs .need~.question{padding-top:16px}
+  .needs .question .row{row-gap:0}
+  .need{display:flex;flex-wrap:wrap;gap:10px;padding:14px 16px}
+  .need>div{flex:0 0 100%}
+  .need>.button{margin-left:auto}
+}
+/* The foot of what can be answered: how many answers are ready, and the one button that sends them all. */
+.sends{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--second)}
+.sends .button{flex:none}
+.needs>.sends{padding:14px 28px}
+@media (max-width:820px){.needs>.sends{flex-wrap:wrap;gap:10px 16px;padding:14px 16px}}
+
+/* ---------- side ---------- */
+/* The left edge of every page: the name of the product, the Inbox, the Project with its pages, and You. */
+.side{display:flex;flex-direction:column;gap:4px;padding:20px 12px 16px;background:var(--side);border-right:1px solid var(--side-line);color:var(--nav)}
+.side>.logo{margin:0 8px 14px}
+.logo{display:flex;align-items:center;gap:10px;color:var(--nav-on)}
+.logo i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:var(--logo);color:var(--logo-ink);font-size:var(--body);font-style:normal;font-weight:700}
+.logo b{display:block;font-size:var(--lead);line-height:18px;font-weight:700}
+.logo small{display:block;font-size:var(--small);line-height:16px;font-weight:500;color:var(--nav)}
+.entry{display:flex;align-items:center;gap:11px;width:100%;height:36px;padding:0 10px;border:1px solid transparent;border-radius:var(--round-2);color:var(--nav);font-weight:500;white-space:nowrap;cursor:pointer}
+.entry:hover,.entry[aria-expanded=true]{color:var(--nav-on)}
+.entry[aria-current]{background:var(--nav-ground);border-color:var(--nav-line);color:var(--nav-on)}
+.entry .count{margin-left:auto}
+.side :focus-visible{outline-color:var(--nav-on)}
+/* The one thing that is started from every page. The thin edge parts it from a dark side. */
+.side>.button.strong{margin-bottom:8px;box-shadow:0 0 0 1px var(--nav)}
+/* Somebody, by a letter. */
+.av{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:10px;background:var(--nav);color:var(--side);font-size:var(--small);font-style:normal;font-weight:700}
+/* A number of things. It is never in the colour of a status. */
+.count{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--quiet);color:var(--quiet-ink);font-size:var(--small);line-height:20px;font-weight:600;text-align:center}
+.side .count{background:var(--count);color:var(--count-ink)}
+
+/* ---------- page ---------- */
+/* The side at the left, and beside it the page. Its head is the title, with a few words beside it. The way back stands above the title. */
+.shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:100vh}
+.shell>.side{position:sticky;top:0;z-index:20;height:100vh}
+.shell>.main{min-width:0;padding:24px 24px 40px}
+.back{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px -2px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-bottom:16px}
+.head h1{font-size:var(--title);line-height:28px;font-weight:700;letter-spacing:-.01em}
+/* Muted words may stand beside the title. A status there keeps its own colours. */
+.head span:where(:not(.status,.status *)){color:var(--muted)}
+/* The heading of a group of things on a page. */
+.heading{margin-bottom:10px;font-size:var(--lead);line-height:26px;font-weight:700}
+header>.heading{margin-bottom:0}
+.heading span{margin-left:4px;font-size:var(--second);font-weight:400;color:var(--muted)}
+/* A Project, by its first letter. */
+.sqr{flex:none;width:22px;height:22px;border-radius:7px;background:var(--quiet);color:var(--ink);display:grid;place-items:center;font-size:var(--small);font-weight:700;line-height:20px}
+.sqr.e{background:none;border:1px solid var(--line)}
+/* In a low window only the pages scroll. The Inbox, the Project and "You" stay in sight. */
+.side>*{flex:none}
+.pages{display:flex;flex-direction:column;gap:4px}
+.side>.pages{flex:0 1 auto;min-height:36px;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--nav) transparent}
+.pages>*{flex:none}
+.pages .entry:focus-visible{outline-offset:-2px}
+.pages hr{width:100%;height:1px;margin:6px 0;border:0;background:var(--nav-ground)}
+.side .you{margin-top:auto}
+/* On a narrow screen the side is one thin row at the top, with the Project, You, and the figures of the computer. The bar at the lower edge leads to the pages. */
+.shell>.bar{display:none}
+@media (max-width:820px){
+  .shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  .shell>.main{padding:16px 16px 32px}
+  .shell>.side{position:static;z-index:21;height:auto;flex-direction:row;align-items:center;padding:8px 12px;border-right:0;border-bottom:1px solid var(--side-line)}
+  .shell>.side>.logo{margin:0 4px 0 0}
+  .shell>.side>:is(a.entry,.pages),.shell>.side>.button.strong,.shell>.side>.logo span,.shell>.side .you .entry span{display:none}
+  .shell>.side .entry{width:auto;min-width:0}
+  .shell>.side>.pop:not(.you){flex:0 1 auto;min-width:0}
+  .shell>.side .you{margin:0 0 0 auto}
+  .shell>.side>.pop:not(.you)>.menu{top:calc(100% + 12px);max-width:calc(100vw - 80px)}
+  .shell>.bar{display:grid;position:sticky;bottom:0;z-index:20}
+  /* What the keyboard reaches comes to stand above the bar, not behind it. */
+  :root:has(.shell>.bar){scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- figures ---------- */
+/* How full the computer is that a product runs on, in sight on every page: at the foot of the side, and on a phone in the row at the top. One element for both. */
+.figures{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;margin-top:auto;padding:10px;border:solid color-mix(in srgb,var(--nav) 28%,transparent);border-width:1px 0;font-size:var(--small);line-height:18px;color:var(--nav);font-variant-numeric:tabular-nums}
+.figures b{color:var(--nav-on)}
+.figures .says-it{grid-column:1/-1;display:flex;justify-content:space-between}
+.figures:hover .says-it b{text-decoration:underline}
+.figures .brief{display:none}
+.figures .meter{height:6px;background:color-mix(in srgb,var(--nav) 28%,transparent)}
+.figures .meter i{background:var(--nav)}
+/* The word gets strong when it matters. It is never orange. */
+.figures[data-full] .says-it span{font-weight:600;color:var(--nav-on)}
+.side>.figures~.you{margin-top:0}
+@media (max-width:820px){
+  .shell>.side>.figures{display:flex;gap:12px;margin:0 0 0 auto;padding:6px 0;border:0}
+  .shell>.side>.figures :is(.meter,.full,.says-it b),.shell>.side>.figures .says-it{display:none}
+  .shell>.side>.figures .brief{display:inline}
+  .shell>.side>.figures[data-full] .says-it{order:9;display:flex}
+  .shell>.side>.figures~.you{margin-left:0}
+  /* A Project keeps its name there. The numbers go, and the word stands beside it when it matters. */
+  .shell>.side:has(>.pop:not(.you))>.figures .brief{display:none}
+  .shell>.side:has(>.pop:not(.you))>.figures:not([data-full]){visibility:hidden}
+}
+@media (max-width:380px){.shell>.side>.figures{gap:8px}}
+
+/* ---------- bar ---------- */
+/* The lower edge of a page on a phone: the places that a person goes to most, and "More" with the rest. With five pages or fewer each has a place, and there is no "More". */
+.bar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--side-line);background:var(--side);color:var(--nav)}
+.place{position:relative;isolation:isolate;display:grid;justify-items:center;gap:6px;width:100%;padding:8px 0 4px;border-radius:var(--round-2);color:var(--nav);font-size:var(--small);line-height:18px;font-weight:500;cursor:pointer}
+.place:hover,.place[aria-expanded=true]{color:var(--nav-on)}
+.place[aria-current]{color:var(--nav-on);font-weight:600}
+.place[aria-current]::before{content:"";position:absolute;z-index:-1;top:4px;left:calc(50% - 29px);width:58px;height:30px;border:1px solid var(--nav-line);border-radius:var(--round-2);background:var(--nav-ground)}
+.place .count{position:absolute;top:0;left:calc(50% + 6px);background:var(--count);color:var(--count-ink)}
+.bar .pop{display:grid}
+.bar .menu{top:auto;bottom:calc(100% + 12px)}
+.bar :focus-visible{outline-color:var(--nav-on)}
+.bar .menu :focus-visible{outline-color:var(--act)}
+
+/* Things beside one another. Those in "end" stand at the right. */
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row>.end{display:flex;gap:8px;margin-left:auto}
+.grow{flex:1;min-width:0}
+
+/* ---------- tabs ---------- */
+/* Several views of the same thing, of which one is open. */
+.tabs{display:flex;flex-wrap:wrap;gap:0 24px;border-bottom:1px solid var(--line)}
+.tabs>*{display:inline-flex;align-items:center;gap:8px;height:36px;margin-bottom:-1px;border-bottom:2px solid transparent;font-weight:500;color:var(--muted);white-space:nowrap}
+.tabs>:hover{color:var(--ink)}
+.tabs>:is([aria-current],[aria-selected=true]){border-color:var(--ink);color:var(--ink)}
+@media (max-width:480px){.tabs{gap:0 20px}}
+
+/* ---------- menu ---------- */
+/* A list that opens at what was pressed. The two stand together in a "pop". */
+.pop{position:relative;display:inline-flex}
+.side .pop{display:flex}
+.menu.rt{left:auto;right:0}
+.menu{position:absolute;z-index:40;top:calc(100% + 6px);left:0;display:grid;width:max-content;min-width:240px;max-width:min(420px,calc(100vw - 24px));padding:8px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);color:var(--ink);box-shadow:0 12px 32px var(--shade)}
+.menu :is(a,button){display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:var(--round-2);color:var(--ink)}
+.menu :is(a,button):hover{background:var(--quiet-tint)}
+.menu button:disabled{background:none;color:var(--muted)}
+.menu hr{width:100%;height:1px;margin:6px 0;border:0;background:var(--hair)}
+.menu :focus-visible{outline-color:var(--act)}
+.menu [aria-current]{font-weight:600}
+/* Words above some of its lines, and a line that ends something. */
+.menu .title{padding:8px 10px 4px;font-size:var(--small);line-height:16px;font-weight:600;color:var(--muted)}
+.menu .stop{font-weight:600;color:var(--error)}
+.menu .stop:hover{background:var(--error-tint)}
+.menu small{color:var(--muted)}
+.menu .count{background:var(--quiet);color:var(--quiet-ink)}
+/* What belongs to the person opens beside the foot of the side, and on a phone over the lower edge. */
+.menu.own{top:auto;bottom:0;left:calc(100% + 20px);width:484px;max-width:none;max-height:calc(100vh - 32px);gap:12px;padding:20px;overflow:auto}
+.menu.own h2{font-size:var(--lead);line-height:22px;font-weight:600}
+.menu.own h3{margin-bottom:-2px;font-size:var(--second);line-height:20px;font-weight:600;color:var(--muted)}
+.menu.own p{margin:-8px 0 0 38px;font-size:var(--small);line-height:18px;color:var(--muted)}
+.menu.own hr{margin:2px 0}
+@media (max-width:820px){.menu.own{position:fixed;left:12px;right:12px;bottom:12px;width:auto;max-height:calc(100vh - 24px);overflow:auto}}
+
+/* ---------- field that searches ---------- */
+/* What it finds opens below it as a menu, as wide as the field. The line that Enter takes has a fill. */
+.finds{position:relative;display:block}
+.finds>.menu{right:0;width:auto;max-width:none;max-height:300px;overflow:auto}
+.finds [role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:6px 10px;border-radius:var(--round-2);cursor:pointer}
+.finds [role=option]>span{min-width:0;overflow-wrap:anywhere}
+.finds [role=option] small{flex:none}
+.finds [role=option] b{color:var(--act-text)}
+.finds [aria-selected=true]{background:var(--quiet-tint)}
+
+/* ---------- picker ---------- */
+/* One of a few. The picked one has a strong frame and a tick, and no fill. */
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.menu .theme,.theme{display:grid;gap:0;align-content:start;padding:0;border-radius:var(--round-2);background:none;font-weight:600}
+.theme-look{display:grid;grid-template-columns:1fr 1fr;height:92px;margin-bottom:8px;overflow:hidden;border-radius:var(--round-2);box-shadow:0 0 0 1px var(--line)}
+.theme:hover .theme-look{box-shadow:0 0 0 1px var(--muted)}
+.theme[aria-checked=true] .theme-look{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--act)}
+.theme-look i{background:linear-gradient(var(--side) 0 0) 0 0/16% 100%,linear-gradient(var(--ink) 0 0) 45% 12px/50% 6px,linear-gradient(var(--line) 0 0) 71% 25px/66% 6px,linear-gradient(var(--you) 0 0) 71% 38px/66% 12px,linear-gradient(var(--act) 0 0) 71% 57px/66% 15px,var(--ground);background-repeat:no-repeat}
+.theme>span:not(.theme-look){display:flex;justify-content:space-between;align-items:center;min-height:21px}
+.theme small{font-size:var(--small);line-height:18px;font-weight:400;color:var(--muted)}
+.modes{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px}
+.menu .mode,.mode{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;min-height:0;padding:0 12px;border-radius:var(--round-2);color:var(--muted);font-weight:500;white-space:nowrap}
+.menu .mode[aria-checked=true],.mode[aria-checked=true]{color:var(--act-text);box-shadow:inset 0 0 0 2px var(--act)}
+@media (max-width:480px){.menu .mode,.mode{gap:5px;padding:0 4px}}
+/* Two or three short words, without an icon, are as wide as they need. */
+.modes:not(:has(svg)){display:inline-grid;grid-template-columns:none;grid-auto-flow:column}
+.modes:not(:has(svg))>.mode{padding:0 12px}
+
+/* The high contrast setting of a computer takes the shadows away and gives every tab the same line. There a line around it says what is picked. */
+@media (forced-colors:active){
+  /* Fills go away there. So the points and the line of a graph take the colour of text, and a bar gets a line around it. */
+  .plot .run{stroke:CanvasText}
+  .plot .under{fill:CanvasText}
+  .plot :is(.dot,.hair),.graph .marks i{forced-color-adjust:none;background:CanvasText;box-shadow:none}
+  .plot .dot[data-by=error],.graph .marks i{border-radius:0}
+  .folder [aria-current]{outline:2px solid Highlight;outline-offset:-2px}
+  .points i{forced-color-adjust:none;border-color:CanvasText;background:Canvas}
+  .points [data-step=done]{background:CanvasText}
+  .points [data-step=now]{background:radial-gradient(CanvasText 0 2px,Canvas 2.6px)}
+  .finds [aria-selected=true]{outline:2px solid Highlight;outline-offset:-2px}
+  .meter{border:1px solid CanvasText}
+  :is(.meter,.figures .meter) i{forced-color-adjust:none;background:CanvasText}
+  .tabs>*{border-color:Canvas}
+  .tabs>:is([aria-current],[aria-selected=true]){border-color:Highlight}
+  :is(.button,.mode)[aria-checked=true]:not(:focus-visible){outline:2px solid Highlight;outline-offset:-2px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,::before,::after{transition:none!important;animation:none!important}
+  .card:hover,.card:active,.card.press,.button:active,.button.press{transform:none}
+}
+
+/* ---------- diagram ---------- */
+/* The set of colours, for a diagram that has to tell things apart. They are taken in this order. Any two can be told apart with weak
+   sight for red or green, and none is close to the orange of what needs the person or to the red of an error. With a sixth that was
+   not so any more. The first is for a line or a frame, and "fill" for a ground with words on it. */
+:root{
+  --d-blue:light-dark(#0895da,#44a5f2); --d-blue-fill:light-dark(#d3ecf8,#2a4962);
+  --d-green:light-dark(#30a560,#45b570); --d-green-fill:light-dark(#daefe2,#2a4f36);
+  --d-violet:light-dark(#564291,#7668ad); --d-violet-fill:light-dark(#e1ddeb,#3b354b);
+  --d-olive:light-dark(#616201,#7e7721); --d-olive-fill:light-dark(#e3e3d1,#3d3a1b);
+  --d-pink:light-dark(#af609a,#d778be); --d-pink-fill:light-dark(#f1e2ed,#5c3a50);
+}
+/* Drawn by hand: one SVG with these classes, on a sheet. What Mermaid draws gets the same look from mermaid.js. */
+/* It has the width of its parent. In a parent that is only as wide as its content, such as an inline-block, that is 0 and nothing shows. */
+.diagram{display:grid;gap:14px;justify-items:center;width:100%;container-type:inline-size}
+.diagram .drawing{display:block;max-width:100%;height:auto;font:400 var(--second)/18px var(--letters)}
+.diagram .drawing text{fill:var(--ink-2);text-anchor:middle}
+.diagram .drawing .name{fill:var(--ink);font-size:var(--body);font-weight:600}
+.diagram .drawing .more{fill:var(--muted);font-size:var(--small)}
+.diagram .drawing .group-name{fill:var(--muted);font-size:var(--small);font-weight:600;text-anchor:start}
+.diagram .drawing :is(.box,.store){fill:var(--list);stroke:var(--quiet-line);stroke-width:1.5}
+.diagram .drawing .box{rx:var(--round-2)}
+.diagram .drawing .group{fill:var(--strip);stroke:var(--line);rx:var(--round)}
+.diagram :is(.drawing,.map) .wire{fill:none;stroke:var(--muted);stroke-width:1.5}
+/* The head of an arrow has the colour of its line. An old browser draws it grey. */
+.diagram :is(.drawing,.map) .tip{fill:var(--muted);fill:context-stroke;stroke:none}
+/* The words on an arrow lie on the colour of what is behind them, so that the line does not run through them. */
+.diagram .drawing .word{paint-order:stroke;stroke:var(--surface);stroke-width:6px;stroke-linejoin:round}
+.diagram .drawing .word[data-on=group]{stroke:var(--strip)}
+/* What the diagram is about, what is at work, what needs the person, what is stopped, what is planned, and what is outside. What is finished has the frame of a plain box. */
+.diagram .drawing :is(.box,.store):is([data-is=main],[data-is=work]){fill:var(--act-tint);stroke:var(--act);stroke-width:2}
+.diagram .drawing :is([data-is=main],[data-is=work],[data-colour])~.more{fill:var(--ink-2)}
+.diagram .drawing :is(.box,.store)[data-is=you]{stroke:var(--you-edge);stroke-width:2}
+.diagram .drawing :is(.box,.store)[data-is=stopped]{stroke:var(--ink-2);stroke-width:2}
+.diagram .drawing :is(.box,.store)[data-is=planned]{stroke:var(--line);stroke-width:1}
+.diagram .drawing [data-is=planned]~.name{fill:var(--muted);font-weight:500}
+.diagram .drawing :is(.box,.store)[data-is=out]{stroke-dasharray:5 4}
+.diagram :is(.drawing,.map) .wire[data-is=on]{stroke:var(--act)}
+.diagram .drawing .wire[data-is=later]{stroke-dasharray:5 4}
+.diagram [data-colour=blue]{--colour:var(--d-blue);--colour-fill:var(--d-blue-fill)}
+.diagram [data-colour=green]{--colour:var(--d-green);--colour-fill:var(--d-green-fill)}
+.diagram [data-colour=violet]{--colour:var(--d-violet);--colour-fill:var(--d-violet-fill)}
+.diagram [data-colour=olive]{--colour:var(--d-olive);--colour-fill:var(--d-olive-fill)}
+.diagram [data-colour=pink]{--colour:var(--d-pink);--colour-fill:var(--d-pink-fill)}
+.diagram .drawing :is(.box,.store)[data-colour]{fill:var(--colour-fill);stroke:var(--colour)}
+/* What each colour or each look means. */
+.diagram .key{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:var(--second);line-height:20px;color:var(--ink-2)}
+.diagram .key li{display:flex;align-items:center;gap:7px}
+.diagram .key li::before{content:"";flex:none;width:14px;height:14px;border:1.5px solid var(--colour);border-radius:4px;background:var(--colour-fill)}
+.diagram .key li[data-is]::before{border:1.5px solid var(--quiet-line);background:var(--list)}
+.diagram .key li[data-is=you]::before{border:2px solid var(--you-edge)}
+.diagram .key li[data-is=stopped]::before{border:2px solid var(--ink-2)}
+.diagram .key li[data-is=planned]::before{border:1px solid var(--line)}
+.diagram .key li[data-is=out]::before{border-style:dashed}
+.diagram .key li[data-is=later]::before{width:22px;height:0;border:0;border-top:1.5px dashed var(--muted);border-radius:0;background:none}
+/* What Mermaid draws, and its text for as long as it is not drawn. */
+.diagram .drawn{width:100%}
+.diagram .drawn>svg{display:block;margin:0 auto}
+.diagram pre.mermaid{white-space:pre-wrap;font-size:var(--small);line-height:20px;color:var(--ink-2)}
+/* A wide drawing is at most 760 px wide. It has a second, tall one, which shows as soon as the figure has less room than that. */
+.diagram .drawing.tall{display:none}
+@container (max-width:759.98px){
+  .diagram .drawing.tall{display:block}
+  .diagram:has(.drawing.tall)>.drawing:not(.tall){display:none}
+}
+/* A map of cards: the same boxes and marks, made of cards of the page. Each row is a div. A script draws the arrows between them. */
+.diagram .map{position:relative;display:grid;gap:56px;width:100%}
+.diagram .map>div{display:flex;flex-wrap:wrap;justify-content:center;gap:24px}
+.diagram .map>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.diagram .map .box{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:center;flex:1 1 140px;max-width:220px;min-width:0;padding:10px 14px;border:1.5px solid var(--quiet-line);border-radius:var(--round-2);background:var(--list);text-align:start;overflow-wrap:anywhere}
+.diagram .map .name{font-size:var(--body);line-height:20px;font-weight:600;color:var(--ink)}
+.diagram .map .more{font-size:var(--small);line-height:17px;color:var(--muted)}
+.diagram .map .box:is([data-is=main],[data-is=work]){background:var(--act-tint);border:2px solid var(--act)}
+.diagram .map .box:is([data-is=main],[data-is=work],[data-colour]) .more{color:var(--ink-2)}
+.diagram .map .box[data-is=you]{border:2px solid var(--you-edge)}
+.diagram .map .box[data-is=stopped]{border:2px solid var(--ink-2)}
+.diagram .map .box[data-is=planned]{border:1px solid var(--line)}
+.diagram .map .box[data-is=planned] .name{color:var(--muted);font-weight:500}
+.diagram .map .box[data-is=out]{border-style:dashed}
+.diagram .map .box[data-colour]{background:var(--colour-fill);border-color:var(--colour)}
+.diagram .map .standing{justify-self:start;margin:4px 0 5px}
+/* On a phone a switch above the map also shows its cards as a list, without the arrows. Then each card says what it needs. */
+.diagram .forms,.diagram .map .awaits{display:none}
+@media (max-width:820px){
+  .diagram .forms{display:block;width:100%}
+  .diagram .map[data-form=list]{gap:16px}
+  .diagram .map[data-form=list]>svg{display:none}
+  .diagram .map[data-form=list]>div{flex-flow:column;gap:16px}
+  .diagram .map[data-form=list] .box{flex:none;width:100%;max-width:none}
+  .diagram .map[data-form=list] .awaits{display:block}
+}

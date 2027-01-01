@@ -1,12 +1,12 @@
 ## 1. The frame and Installed
 
-- [ ] 1.1 Copy the files of Loom with their checksums, and test that each is unchanged
-- [ ] 1.2 Draw the circles on the server, and hold their shapes against `state.js`
-- [ ] 1.3 Add the new frame beside the old one: side, bar, menus, light and dark, the line of a lost stream
-- [ ] 1.4 Decide the group of an app in one function
-- [ ] 1.5 Rebuild Installed: table, State filter, less used filters behind "More", chips for old links
-- [ ] 1.6 Keep the order of the rows through a live refresh
-- [ ] 1.7 Hold contrast, 390 px width and the menus in tests, and try it on the fixture cluster
+- [x] 1.1 Copy the files of Loom with their checksums, and test that each is unchanged
+- [x] 1.2 Draw the circles on the server, and hold their shapes against `state.js`
+- [x] 1.3 Add the new frame beside the old one: side, bar, menus, light and dark, the line of a lost stream
+- [x] 1.4 Decide the group of an app in one function
+- [x] 1.5 Rebuild Installed: table, State filter, less used filters behind "More", chips for old links
+- [x] 1.6 Keep the order of the rows through a live refresh
+- [x] 1.7 Hold contrast, 390 px width and the menus in tests, and try it on the fixture cluster
 
 ## 2. The page of an app
 

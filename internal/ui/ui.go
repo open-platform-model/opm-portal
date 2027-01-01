@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
@@ -122,16 +124,28 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	layout := layoutOf(name)
+	if boosted(r) && layout != layoutAt(r.Header.Get("HX-Current-URL")) {
+		// The page that is open has the other look, so its frame and its
+		// stylesheet cannot take this one: the browser loads it whole.
+		w.Header().Set("HX-Redirect", r.URL.RequestURI())
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	p.Path = r.URL.RequestURI()
 	if p.Canonical == "" {
 		p.Canonical = r.URL.Path
 	}
 	p.StreamURL = h.cfg.APIBase + "/stream"
 	p.Header = h.header(r)
+	if layout == "layout" {
+		p.Header.Controller = h.controllerVersion(r)
+	}
 	p.FilterSpec = filterSpec()
 	p.Now = h.cfg.Now().UTC().Format(time.RFC3339)
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "layout", p); err != nil {
+	if err := t.ExecuteTemplate(&buf, layout, p); err != nil {
 		h.log.Error("rendering a page", "page", name, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -139,11 +153,22 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 	writeHTML(w, status, buf.Bytes(), h.log)
 }
 
+// boosted says that a link or a form of an open page asked for the page.
+func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true" }
+
+// layoutAt is the layout of the page open at address.
+func layoutAt(address string) string {
+	if u, err := url.Parse(address); err == nil && u.Path == installedFilters.Path {
+		return layoutOf("installed")
+	}
+	return layoutOf("")
+}
+
 // renderFragment writes one fragment template: alone for htmx, inside the
 // layout for a plain request, so every fragment link also works without
 // script.
 func (h *Handler) renderFragment(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
-	if r.Header.Get("HX-Request") != "true" || r.Header.Get("HX-Boosted") == "true" {
+	if r.Header.Get("HX-Request") != "true" || boosted(r) {
 		h.render(w, r, status, name, p)
 		return
 	}
@@ -222,6 +247,78 @@ type header struct {
 	InCluster bool
 	Username  string
 	Version   string
+	// Controller is the version of the controller, from the Platform
+	// document; empty when it could not be read.
+	Controller string
+}
+
+// clusterFact is one line of the cluster menu. An empty value is not known.
+type clusterFact struct{ Name, Value string }
+
+// ClusterWord is the name of the cluster in the side.
+func (hd header) ClusterWord() string {
+	if !hd.OK || hd.Cluster == unknownWord {
+		return notKnown
+	}
+	return hd.Cluster
+}
+
+// Facts are the lines of the cluster menu.
+func (hd header) Facts() []clusterFact {
+	known := func(s string) string {
+		if s == unknownWord {
+			return ""
+		}
+		return s
+	}
+	out := []clusterFact{{"Context", known(hd.Cluster)}}
+	if hd.InCluster {
+		out[0] = clusterFact{"Reads from", "inside the cluster"}
+	}
+	if hd.Entry != "" {
+		out = append(out, clusterFact{"Cluster", hd.Entry})
+	}
+	return append(out, clusterFact{"Kubernetes", known(hd.Version)}, clusterFact{"Controller", known(hd.Controller)})
+}
+
+// Reader is who the portal reads as.
+func (hd header) Reader() string {
+	if hd.Username == "" {
+		return notKnown
+	}
+	return hd.Username
+}
+
+// Letter stands for the reader in the side.
+func (hd header) Letter() string {
+	for _, r := range hd.Username {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
+}
+
+// controllerVersion is the version of the controller as the Platform
+// document gives it, or empty.
+func (h *Handler) controllerVersion(r *http.Request) string {
+	var p v1.Platform
+	if h.fetch(r, "/platform", nil, &p) != nil {
+		return ""
+	}
+	return p.ControllerVersion
+}
+
+// navPage is one page of the side and of the bar, with the size of its icon.
+type navPage struct {
+	Key, Href, Name string
+	Size            int
+}
+
+// navPages are the pages of the side and of the bar.
+func navPages(size int) []navPage {
+	return []navPage{
+		{"platform", "/", "Platform", size},
+		{"installed", "/installed", "Installed", size},
+	}
 }
 
 // header reads the Cluster document for the caller of r.

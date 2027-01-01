@@ -1,0 +1,9 @@
+# SHA-256 of every file here, checked by internal/ui's tests.
+#
+# lucide-static@1.96.0 icons/<name>.svg, the icons that Loom does not have, and its licence (ISC)
+3dc732c47aade12f2091c7b5cd5a1232a4f7ec3df9b753f586845dd195560efd  boxes.svg
+004bc12137b2124075fbad574618f92d312b398dec84b73d4bf497a7cec74656  box.svg
+5900eafcc5d895280e55574a9097f062377ca9e5dc2bd233af1348a489fa0b89  library.svg
+b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57  LICENSE.txt
+3afe5a7a53959d3efbff611d9479c073501f3905b3c4449afb60b411524aa989  package.svg
+9d2de3a5657c50c3771bfae2ae1dcc99c0a67a3ef33c15860fb0bbed64942b5d  plug.svg

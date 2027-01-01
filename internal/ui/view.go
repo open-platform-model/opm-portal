@@ -355,6 +355,8 @@ func plural(n int, one, many string) string {
 func isSecret(r v1.ObjectRef) bool { return r.Group == "" && r.Kind == "Secret" }
 
 var funcs = template.FuncMap{
+	"circle":        circle,
+	"navPages":      navPages,
 	"appliedBadge":  appliedBadge,
 	"healthBadge":   healthBadge,
 	"stateBadge":    stateBadge,
@@ -392,4 +394,14 @@ func newestFirst(x, y *time.Time) int {
 		return -1
 	}
 	return y.Compare(*x)
+}
+
+// providerPills builds one provider badge for each registration an item
+// holds. The tooltip ids are unique on the page.
+func providerPills(kind string, ref v1.ObjectRef, claims []v1.ProviderClaim) []tipData {
+	out := make([]tipData, 0, len(claims))
+	for i, c := range claims {
+		out = append(out, providerPill(c, fmt.Sprintf("tip-prov-%s-%s-%s-%d", kind, ref.Namespace, ref.Name, i)))
+	}
+	return out
 }

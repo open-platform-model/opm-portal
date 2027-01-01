@@ -32,7 +32,7 @@
     /* The ring has ten gaps, because nobody knows what is inside. */
     unknown: { says: 'Not known', at: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 0, 12, 12, 0, 1.8, 3.08], ground: 'var(--surface)', ring: 'var(--muted)', sign: 'var(--muted)' }
   };
-  /* What a box of a drawing can be marked with. The words "error" and "unknown" mean something else there. */
+  /* What a box of a drawing can be marked with. The other two tell of something that runs, and a drawing does not. */
   var MARKS = ['planned', 'work', 'you', 'stopped', 'done'];
   /* The ring is 62.8 long, so a tenth of it is a dash and a gap. */
   var TENTH = 2 * Math.PI;

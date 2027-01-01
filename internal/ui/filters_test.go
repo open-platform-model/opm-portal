@@ -162,9 +162,9 @@ func TestFilterChipsReadLabelAndKeepTheFullValue(t *testing.T) {
 		got[c.Label] = [2]string{c.Text, c.Value}
 	}
 	want := map[string][2]string{
-		"Uses":    {"traits/backup@v1alpha1", backup},
-		"Module":  {"web_app@v1", "opmodel.dev/modules/web_app@v1"},
-		"Applied": {"Failed", "Failed"},
+		"Uses":       {"traits/backup@v1alpha1", backup},
+		"Module":     {"web_app@v1", "opmodel.dev/modules/web_app@v1"},
+		"Controller": {"Failed", "Failed"},
 	}
 	for label, w := range want {
 		if got[label] != w {

@@ -40,15 +40,29 @@
     });
   }
 
-  // A click outside closes the theme menu; Escape closes it too (the one
+  // A click outside closes an open menu; Escape closes it too (the one
   // Escape handler, under Graph view).
   document.addEventListener("click", function (evt) {
-    var open = document.querySelector("details.theme[open]");
-    if (open && !open.contains(evt.target)) {
-      open.open = false;
-    }
+    document.querySelectorAll("details.theme[open], details.pop[open]").forEach(function (open) {
+      if (!open.contains(evt.target)) {
+        open.open = false;
+      }
+    });
   });
   markTheme();
+
+  // closeMenu closes a menu and puts the focus back on what opened it.
+  function closeMenu(menu) {
+    if (!menu) {
+      return;
+    }
+    var inside = menu.contains(document.activeElement);
+    menu.open = false;
+    var opener = menu.querySelector("summary");
+    if (inside && opener) {
+      opener.focus();
+    }
+  }
 
   document.addEventListener("click", function (evt) {
     var b = evt.target.closest && evt.target.closest("[data-theme-choice]");
@@ -64,10 +78,7 @@
       document.documentElement.removeAttribute("data-mode");
     }
     markTheme();
-    var menu = b.closest("details");
-    if (menu) {
-      menu.open = false;
-    }
+    closeMenu(b.closest("details"));
   });
 
   // ---- Header ----
@@ -427,6 +438,22 @@
     }
   });
 
+  // "More" of a filter form stays as the reader left it when a filter
+  // applies and the page is swapped.
+  var moreOpen = null;
+  document.addEventListener("htmx:beforeSwap", function (evt) {
+    var more = document.getElementById("more-filters");
+    moreOpen = more && evt.detail && evt.detail.requestConfig && evt.detail.requestConfig.elt &&
+      more.parentElement.contains(evt.detail.requestConfig.elt) ? more.open : null;
+  });
+  document.addEventListener("htmx:afterSettle", function (evt) {
+    var more = document.getElementById("more-filters");
+    if (isMainSettle(evt) && moreOpen !== null && more) {
+      more.open = moreOpen;
+      moreOpen = null;
+    }
+  });
+
   // isMainSettle says an htmx:afterSettle is the one of the swapped page. A
   // boosted request settles twice, once for #nav (hx-select-oob) and once for
   // #main, with the same detail; what must happen once per request acts on
@@ -494,12 +521,12 @@
       setLiveNote("");
       return;
     }
-    // The count is the one inside the form that made the request: a page
-    // with two filter forms (the Platform page) has two counts. A form that
-    // shows none (a list the caller may not read) announces nothing, never
-    // another form's count.
+    // The count is the one inside the form that made the request, or the one
+    // it names (data-count): a page with two filter forms (the Platform page)
+    // has two counts. A form that shows none (a list the caller may not read)
+    // announces nothing, never another form's count.
     var form = filterChange ? document.querySelector('form[data-filters="' + CSS.escape(filterChange) + '"]') : null;
-    var count = form && form.querySelector(".shown");
+    var count = form && (document.getElementById(form.getAttribute("data-count") || "") || form.querySelector(".shown"));
     filterChange = null;
     setLiveNote(count ? (count.textContent || "").replace(/\s+/g, " ").trim() : "");
   });
@@ -794,6 +821,7 @@
           return;
         }
         keepOpen(el, next);
+        keepOrder(el, next);
         keepViews(el, views);
         var fresh = document.importNode(next, true);
         var shown = fresh;
@@ -883,6 +911,31 @@
         twin.open = d.open;
       }
     });
+  }
+
+  // keepOrder puts the rows of a fresh render into the order that is on the
+  // screen, so that no row jumps away under the pointer. A row that is new
+  // stands behind the one that the server put before it. The next load of the
+  // page has the order of the server again.
+  function keepOrder(from, to) {
+    var shown = from.querySelector("[data-keep-order]");
+    var fresh = to.querySelector("[data-keep-order]");
+    if (!shown || !fresh) {
+      return;
+    }
+    var rows = Array.from(fresh.children);
+    var place = new Map();
+    Array.from(shown.children).forEach(function (row, i) { place.set(row.getAttribute("data-key"), i); });
+    var known = function (row) { return place.has(row.getAttribute("data-key")); };
+    var order = rows.filter(known).sort(function (a, b) {
+      return place.get(a.getAttribute("data-key")) - place.get(b.getAttribute("data-key"));
+    });
+    rows.forEach(function (row, i) {
+      if (!known(row)) {
+        order.splice(i === 0 ? 0 : order.indexOf(rows[i - 1]) + 1, 0, row);
+      }
+    });
+    order.forEach(function (row) { fresh.appendChild(row); });
   }
 
   // focusKey names the focused element when a refreshed region holds it:
@@ -2089,7 +2142,7 @@
     }
   });
 
-  // Escape steps back one thing per press: a shown info tip, the theme
+  // Escape steps back one thing per press: a shown info tip, an open
   // menu, an open hover card, a selection that is not the resting node, an
   // open configuration group (as Overview does), then full screen.
   document.addEventListener("keydown", function (evt) {
@@ -2100,7 +2153,7 @@
       evt.preventDefault();
       return;
     }
-    var menu = document.querySelector("details.theme[open]");
+    var menu = document.querySelector("details.theme[open], details.pop[open]");
     if (menu) {
       menu.open = false;
       var s = menu.querySelector("summary");
