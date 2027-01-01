@@ -14,7 +14,6 @@ import (
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
-	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
@@ -33,7 +32,7 @@ var (
 // so one refresh brings the Pod's row and its log pane together.
 func TestALatePodGetsALogPane(t *testing.T) {
 	const late = "podinfo-podinfo-794bd8c7fb-cc5ql"
-	before := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=graph").body)
+	before := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=resources").body)
 	if strings.Contains(before, late) {
 		t.Fatalf("%s is already on the page before the rollout", late)
 	}
@@ -156,32 +155,6 @@ func TestOldRevisionsFoldHasAnID(t *testing.T) {
 	}
 }
 
-// TestNodeLinesFitTheirBox: the three lines of a node are clipped to what
-// fits a 216 px box, the kind line short enough to leave the applied
-// square its corner, and a clipped name keeps its tail, which tells
-// siblings apart.
-func TestNodeLinesFitTheirBox(t *testing.T) {
-	d := &drawing{g: &v1.Graph{Layout: v1.GraphLayout{NodeWidth: 216, NodeHeight: 72}}, byID: map[string]*v1.GraphNode{}}
-	ready := v1.Reconcile{}
-	n := d.nodeOf(&v1.GraphNode{
-		ID: "a", Kind: "object", Label: "a-very-long-name-that-is-not-short-enough-podinfo-7c9d8f",
-		Ref:       &v1.ObjectRef{Kind: "MutatingWebhookConfigurationList", Name: "x"},
-		Reconcile: &ready,
-		Health:    &v1.GraphHealth{State: "Degraded", Reason: "ProgressDeadlineExceededAtTheRolloutOfTheDeployment"},
-	})
-	for name, got := range map[string]struct {
-		text string
-		max  int
-	}{"kind": {n.Kind, maxKind}, "name": {n.Label, maxLabel}, "status": {n.Status, maxStatus}} {
-		if r := len([]rune(got.text)); r > got.max {
-			t.Errorf("%s line %q is %d characters, want at most %d", name, got.text, r, got.max)
-		}
-	}
-	if !strings.HasSuffix(n.Label, "8f") || !n.Applied {
-		t.Errorf("name %q lost its tail, or the applied square is missing (%v)", n.Label, n.Applied)
-	}
-}
-
 // TestContractsBannerIsNeutral: unfulfilled contracts on the Platform read
 // as neutral information, in the banner as in the informational condition
 // tone, never in a state color.
@@ -297,13 +270,13 @@ func hasClass(n *html.Node, class string) bool {
 
 // TestARefreshKeepsTheTabAndTheFocus: a refresh fetches the page's own
 // address, which carries the tab and the focus, so the fresh render holds
-// every region the open page follows, with the same ids, the same tab and
-// the same spotlight; regions of other tabs are not in it.
+// every region the open page follows, with the same ids; regions of other tabs
+// are not in it.
 func TestARefreshKeepsTheTabAndTheFocus(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
 	followed := regexp.MustCompile(`<[a-z]+ [^>]*id="([^"]+)"[^>]*data-follow="([^"]+)"`)
 	for _, path := range []string{
-		"/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo",
+		"/instances/default/podinfo?tab=resources&focus=obj:apps/Deployment/default/podinfo-podinfo",
 		"/instances/default/podinfo?tab=resources&reason=ImagePullBackOff",
 		"/instances/default/podinfo?tab=events&type=Warning",
 		"/instances/default/podinfo?tab=logs",
@@ -324,16 +297,6 @@ func TestARefreshKeepsTheTabAndTheFocus(t *testing.T) {
 				t.Errorf("%s: no %s to refresh", path, card)
 			}
 		}
-	}
-	focused := mainOf(s.get(t, "/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo").body)
-	if !regexp.MustCompile(`data-node="obj:apps/Deployment/default/podinfo-podinfo"[^>]*aria-current="true"`).MatchString(focused) ||
-		!strings.Contains(focused, `class="node kind-object health-degraded dim"`) && !strings.Contains(focused, " dim\"") {
-		t.Error("the focused render does not mark the node or dim the rest")
-	}
-	// The shown link ends its tag right after the focus key; the hidden one
-	// the toolbar renders with no node focused carries a hidden attribute.
-	if !regexp.MustCompile(`data-clear-selection data-focus-key="clear-[^"]+">Clear selection</a>`).MatchString(focused) {
-		t.Error("the focused render offers no visible Clear selection")
 	}
 }
 
@@ -388,28 +351,6 @@ func TestANewEventReplacesTheTabCountAndNothingElse(t *testing.T) {
 	strip := func(s string) string { return count.ReplaceAllString(tabsOf(s), "") }
 	if strip(before) != strip(after) {
 		t.Errorf("the strips differ beyond the count:\n%s\n%s", strip(before), strip(after))
-	}
-}
-
-// TestARefreshKeepsTheOpenGroupAndTheSelection: the refresh fetches the
-// page's own address, so the fresh render holds the same open group, the
-// same frame and the same selected node as the page it replaces.
-func TestARefreshKeepsTheOpenGroupAndTheSelection(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	path := "/instances/cert-manager/cert-manager?tab=graph&expand=" + url.QueryEscape(cmRBAC)
-	page := mainOf(s.get(t, path).body)
-	member := regexp.MustCompile(`data-node="([^"]*)" data-member-of=`).FindStringSubmatch(page)
-	if member == nil {
-		t.Fatal("no member in the open group")
-	}
-	path += "&node=" + url.QueryEscape(member[1])
-	for i, body := range []string{mainOf(s.get(t, path).body), mainOf(s.get(t, path).body)} {
-		if strings.Count(body, `class="group-frame-box"`) != 1 || !strings.Contains(body, `data-frame-for="`+cmRBAC+`"`) {
-			t.Errorf("render %d: the open group has no frame", i)
-		}
-		if !regexp.MustCompile(`data-node="` + regexp.QuoteMeta(member[1]) + `"[^>]*aria-current="true"`).MatchString(body) {
-			t.Errorf("render %d: the selected member is not marked", i)
-		}
 	}
 }
 

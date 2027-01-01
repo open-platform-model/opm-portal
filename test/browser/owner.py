@@ -1,4 +1,4 @@
-"""owner.py: the owner page's details panel, selection and Resources hand-off, in a real browser.
+"""owner.py: the details panel of the old frame and the Resources hand-off, in a real browser.
 
 Usage: python3 owner.py <browser> <site URL> [<counted site URL> <unread site URL>]
 
@@ -6,15 +6,13 @@ The site is the portal's UI over the F1 capture, under the portal's page policy,
 eval inside the page: the script waits with selectors and URL predicates. Checks, each printing
 one line, exiting 1 on the first failure:
 
-1. podinfo's Graph tab opens with the ModuleInstance in #detail (never an empty placeholder),
+1. podinfo's Resources tab opens with the ModuleInstance in #detail (never an empty placeholder),
    and #detail names the panel Clear selection brings back. The ModuleInstance's panel reads
-   Inventory `2 objects` and Inventory revision `1`; with the Deployment selected the panel
-   shows neither, and Clear selection brings both back.
-2. A click on the Deployment node (from the keyboard where the engine cannot hit-test an SVG
-   link) shows podinfo-podinfo in #detail, and Clear selection brings the ModuleInstance back.
-3. After that click, the YAML tab link carries the selection and opens the Deployment's YAML.
-4. A Resources row, followed by a click anywhere on the row (the link is stretched over it),
-   opens the Graph tab focused, with the panel filled.
+   Inventory `2 objects` and Inventory revision `1`; at ?node=<Deployment> the panel shows
+   neither, and Clear selection brings both back and takes the node out of the address.
+2. At ?node=<Deployment> the YAML tab link carries the selection and opens the Deployment's YAML.
+3. A click anywhere on a Resources row (the link is stretched over it) opens the Graph tab, in the
+   frame with the side, with the box of that object in full and the Service faint.
 
 5. The Events tab: the Type select applies on change with no button press and narrows the table,
    Clear filters brings the whole feed back, and a Resource cell is a link that narrows the table
@@ -23,10 +21,8 @@ one line, exiting 1 on the first failure:
 6. The Events, Logs and YAML panels inset every section by the same 20 px: no direct child of the
    tab panel (a note, the form, the table, a log or YAML pane) touches the panel's left or right edge.
 
-7. A page opened at ?node=<Deployment> (a graph node's own link, "open in new tab", a shared
-   link) then a selection of the Service: the address and the tab links carry node=<Service> and
-   no focus (a click selects with node=), so the YAML tab opens the Service's YAML, not the Deployment's; and Clear selection
-   drops both, in the address and in the tab links, so a reload rests on the ModuleInstance.
+7. Clear selection at ?node=<Deployment> drops the node in the address and in the tab links, so a
+   reload rests on the ModuleInstance.
 
 8. A Logs select change swaps the page in place (the document is not reloaded), the swapped pane
    follows its own topic with no click, and the stream is told to add that topic and drop the old
@@ -35,7 +31,7 @@ one line, exiting 1 on the first failure:
 
 9. A Service's Endpoints fact (show-service-endpoints). Run only when the two extra sites are given:
    the F1 capture plus the recorded EndpointSlice, once for a caller who may list EndpointSlices and
-   once for a caller who may not. Selecting podinfo's Service node (from the keyboard) shows the
+   once for a caller who may not. At ?node=<Service> the panel shows the
    Endpoints fact `2 ready` on the first, in plain text beside the Service's Type and Ports, and
    `Could not be read` on the second with the same Type and Ports, never `0 ready`, and no text on
    the second panel that names EndpointSlices or says what is denied.
@@ -46,7 +42,7 @@ With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
 import json
 import os
 import sys
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -91,52 +87,37 @@ def inventory_facts(page):
     return out
 
 
-def activate(page, selector):
-    """Activates a graph node from the keyboard, as a keyboard user does."""
-    page.locator(selector).first.focus()
-    page.keyboard.press("Enter")
-
-
 def run(p, engine, base, extra=()):
     browser = getattr(p, engine).launch()
     page = browser.new_context(viewport={"width": 1440, "height": 900}).new_page()
     try:
-        # 1. The panel at rest.
-        page.goto(base + PODINFO + "?tab=graph")
+        # 1. The panel at rest, of the Deployment, and at rest again.
+        page.goto(base + PODINFO + "?tab=resources")
         panel_is(page, ROOT)
         kicker = page.locator("#detail .kicker").first.text_content().strip()
         root_panel = page.get_attribute("#detail", "data-root-panel")
         if not check(engine, kicker == "Instance" and (root_panel or "").endswith("/node?id=mi%3Adefault%2Fpodinfo"),
-                     f"the Graph tab rests on the ModuleInstance: kicker {kicker!r}, root panel {root_panel!r}"):
+                     f"the Resources tab rests on the ModuleInstance: kicker {kicker!r}, root panel {root_panel!r}"):
             return False
         facts = inventory_facts(page)
         if not check(engine, facts == {"Inventory": "2 objects", "Inventory revision": "1"},
                      f"the ModuleInstance's panel at rest reads its inventory and revision: {facts}"):
             return False
-
-        # 2. Select the Deployment, then Clear selection.
-        activate(page, f'.node[data-node="{DEPLOY}"]')
+        page.goto(base + PODINFO + "?tab=resources&node=" + quote(DEPLOY, safe=""))
         panel_is(page, DEP)
-        selected = page.evaluate("!!document.querySelector('.node[aria-current=\"true\"]')")
-        if not check(engine, selected, "a node click shows podinfo-podinfo in #detail and marks the node"):
-            return False
         facts = inventory_facts(page)
         if not check(engine, facts == {"Inventory": None, "Inventory revision": None},
                      f"the Deployment's panel shows neither inventory fact: {facts}"):
             return False
         page.locator("#detail [data-clear-selection]").click()
         panel_is(page, ROOT)
-        placeholder = page.locator("#detail .muted", has_text="Select a graph node").count()
-        if not check(engine, placeholder == 0, "Clear selection brings the ModuleInstance back, not a placeholder"):
-            return False
         facts = inventory_facts(page)
-        if not check(engine, facts == {"Inventory": "2 objects", "Inventory revision": "1"},
-                     f"Clear selection brings the inventory and revision back: {facts}"):
+        if not check(engine, facts == {"Inventory": "2 objects", "Inventory revision": "1"} and "node=" not in page.url,
+                     f"Clear selection brings the inventory and revision back at {page.url}: {facts}"):
             return False
 
-        # 3. The YAML tab after a click.
-        activate(page, f'.node[data-node="{DEPLOY}"]')
-        panel_is(page, DEP)
+        # 2. The YAML tab keeps the selection.
+        page.goto(base + PODINFO + "?tab=resources&node=" + quote(DEPLOY, safe=""))
         page.locator(".owner-tabs a", has_text="YAML").click()
         page.wait_for_url("**tab=yaml**")
         page.wait_for_selector("pre.yaml")
@@ -145,33 +126,32 @@ def run(p, engine, base, extra=()):
                      f"the YAML tab opened the Deployment's YAML at {page.url}"):
             return False
 
-        # 4. A Resources row opens the Graph focused, with the panel filled.
-        page.goto(base + PODINFO + "?tab=resources")
-        panel_is(page, ROOT)
-        rest = page.locator("#detail .frag-h").first.text_content().strip()
-        if not check(engine, rest == "default/podinfo", f"the Resources tab rests on the ModuleInstance: {rest!r}"):
-            return False
-        # The click lands on the Kind cell, not on the link: the link is stretched over the row.
-        # Playwright's own click refuses a target another element covers, so the mouse clicks the
-        # cell's centre, as a pointer does.
-        cell = page.locator("#components tr.res", has_text="podinfo-podinfo").first.locator("td").first.bounding_box()
-        page.mouse.click(cell["x"] + cell["width"] / 2, cell["y"] + cell["height"] / 2)
-        page.wait_for_url("**tab=graph**")
-        page.wait_for_selector(".node[aria-current]")
-        panel_is(page, DEP)
-        if not check(engine, "focus=" in page.url, f"a click on the row opened {page.url} with the panel filled"):
-            return False
         ok = events_tab(page, engine, base) and panel_insets(page, engine, base) and stale_node(page, engine, base) \
             and logs_swap(page, engine, base)
         if ok and extra:
             ok = service_endpoints(page, engine, *extra)
-        return ok
+        return ok and row_to_graph(page, engine, base)
     except Exception:
         print(f"{engine}: FAIL at {page.url}")  # the address shows which step stopped
         shoot(page)
         raise
     finally:
         browser.close()
+
+
+def row_to_graph(page, engine, base):
+    """3. A Resources row opens the Graph with its box in full. Last, because it leaves the old frame."""
+    page.goto(base + PODINFO + "?tab=resources")
+    panel_is(page, ROOT)
+    # The click lands on the Kind cell, not on the link: the link is stretched over the row.
+    # Playwright's own click refuses a target another element covers, so the mouse clicks the
+    # cell's centre, as a pointer does.
+    cell = page.locator("#components tr.res", has_text="podinfo-podinfo").first.locator("td").first.bounding_box()
+    page.mouse.click(cell["x"] + cell["width"] / 2, cell["y"] + cell["height"] / 2)
+    page.wait_for_url("**tab=graph**")
+    page.wait_for_selector(".shell #graph a.node", timeout=8000)
+    faint = page.evaluate("() => [...document.querySelectorAll('#graph a.node.faint')].map((a) => a.dataset.node)")
+    return check(engine, "focus=" in page.url and faint == [SERVICE], f"a click on the row opened {page.url}; faint are {faint}")
 
 
 def events_tab(page, engine, base):
@@ -229,29 +209,9 @@ def tab_hrefs(page):
 
 
 def stale_node(page, engine, base):
-    """7. A selection replaces a node the page was opened at; Clear selection drops it."""
-    page.goto(base + PODINFO + "?tab=graph&node=" + quote(DEPLOY, safe=""))
+    """7. Clear selection drops the node that the page was opened at."""
+    page.goto(base + PODINFO + "?tab=resources&node=" + quote(DEPLOY, safe=""))
     panel_is(page, DEP)
-    activate(page, f'.node[data-node="{SERVICE}"]')
-    page.wait_for_selector(f'.node[data-node="{SERVICE}"][aria-current="true"]')
-    hrefs = tab_hrefs(page)
-    # The address may spell an id percent-encoded or not: compare the decoded text.
-    seen = [unquote(x) for x in [page.url, *hrefs]]
-    if not check(engine, all(f"node={SERVICE}" in x and DEPLOY not in x and "focus=" not in x for x in seen),
-                 f"selecting the Service at ?node=<Deployment> puts node=<Service> alone in {page.url} and the tab links {hrefs}"):
-        return False
-    page.locator(".owner-tabs a", has_text="YAML").click()
-    page.wait_for_url("**tab=yaml**")
-    page.wait_for_selector("pre.yaml")
-    text = page.locator("pre.yaml").text_content()
-    if not check(engine, "kind: Service" in text and "kind: Deployment" not in text,
-                 f"the YAML tab opened the Service's YAML, not the Deployment's, at {page.url}"):
-        return False
-
-    page.goto(base + PODINFO + "?tab=graph&node=" + quote(DEPLOY, safe=""))
-    panel_is(page, DEP)
-    activate(page, f'.node[data-node="{SERVICE}"]')
-    page.wait_for_selector(f'.node[data-node="{SERVICE}"][aria-current="true"]')
     page.locator("#detail [data-clear-selection]").click()
     page.wait_for_function("() => !location.search.includes('focus=') && !location.search.includes('node=')")
     hrefs = tab_hrefs(page)
@@ -272,12 +232,9 @@ def service_fact(page, label):
 
 
 def select_service(page, base):
-    """Opens the Graph tab at base and selects podinfo's Service from the keyboard; the panel's own
-    heading is not enough to wait on (the Deployment has the same name), so it waits for the Service's
-    Object fact."""
-    page.goto(base + PODINFO + "?tab=graph")
-    panel_is(page, ROOT)
-    activate(page, f'.node[data-node="{SERVICE}"]')
+    """Opens the Resources tab at base with podinfo's Service selected. The panel's own heading is not
+    enough to wait on (the Deployment has the same name), so it waits for the Service's Object fact."""
+    page.goto(base + PODINFO + "?tab=resources&node=" + quote(SERVICE, safe=""))
     expect(page.locator('#detail .facts dt:text-is("Object") + dd')).to_contain_text("Service")
     expect(page.locator('#detail .facts dt:text-is("Type") + dd')).to_have_text("ClusterIP")
 

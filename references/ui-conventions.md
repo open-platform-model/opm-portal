@@ -58,7 +58,7 @@ A Go client ignores SameSite, so only this tier catches a launch whose cookie a 
 | Logs | A logs region refreshed under a tailed, focused pane keeps scroll offset, focus and tail | The page script's refresh or log code |
 | Expired stream | A stream ended with the `expired` event says so and does not reconnect | The stream or page script |
 | Theme and filters | Over the F1 capture, a stored Dark theme paints dark first; a stored Installed filter opens filtered on a full load and on a boosted navigation | `prefs.js`, the page script's filter code |
-| Graph | Instance graph: Clear selection, the Resources hand-off, a group's fit and Whole graph, and the focus, zoom and full screen a live refresh keeps | The page script's graph code |
+| Graph | The graph of an app: measured contrast in light and dark, a line opened in place, zoom, pull and full screen, what a live change keeps (order, open components, details, zoom), a box brought in sight with its way in full, the same without script, phone widths | The graph, its level, `portal.css` or the page script's graph code |
 | Owner page | The details panel of an owner page and its Resources hand-off | The owner page or its details panel |
 | Phone width | Every F1 page stays within 360 px wide | A template or CSS that changes page width |
 | Info tip | The info tip: dismiss, hover, tap, tab away | The info tip code |

@@ -195,7 +195,7 @@ func TestGoldenEndpoints(t *testing.T) {
 func TestGoldenBrokenRollout(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
 	checkGoldens(t, s, []goldenPage{{"instance-podinfo-broken", "/instances/default/podinfo?tab=graph", false}})
-	body := s.get(t, "/instances/default/podinfo?tab=graph").body
+	body := s.get(t, "/instances/default/podinfo?tab=resources").body
 	applied := between(body, `id="applied-card"`, "</section>")
 	health := between(body, `id="health-card"`, "</section>")
 	if !strings.Contains(body, `class="state-block hue-applied" id="applied-card"`) || !strings.Contains(body, `class="state-block hue-degraded" id="health-card"`) ||
@@ -223,9 +223,6 @@ func TestGoldenLocked(t *testing.T) {
 	main := mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body)
 	if !strings.Contains(main, `row-locked`) || !strings.Contains(main, "default/<wbr>podinfo-podinfo") {
 		t.Error("the forbidden Service is not rendered locked")
-	}
-	if main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body); !strings.Contains(main, `class="node kind-object locked"`) {
-		t.Error("the forbidden Service's graph node is not locked")
 	}
 
 	lists := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances"))
@@ -369,8 +366,8 @@ func inlineCode(a html.Attribute) string {
 }
 
 // TestAccessibilitySmoke: one h1 per page; every form control has a
-// label; every button and graph node has an accessible name; no positive
-// tabindex reorders focus; graph nodes come in column order, then row.
+// label; every button and box of a graph has an accessible name; no positive
+// tabindex reorders focus.
 func TestAccessibilitySmoke(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for _, p := range f1Pages {
@@ -394,12 +391,11 @@ func checkAccessible(t *testing.T, path, body string) {
 
 // a11y collects what the accessibility smoke check needs from one page.
 type a11y struct {
-	t            *testing.T
-	path         string
-	labels       map[string]bool
-	h1           int
-	controls     []*html.Node
-	nodeX, nodeY []int
+	t        *testing.T
+	path     string
+	labels   map[string]bool
+	h1       int
+	controls []*html.Node
 }
 
 func (c *a11y) walk(n *html.Node) {
@@ -426,25 +422,12 @@ func (c *a11y) element(n *html.Node) {
 			c.t.Errorf("%s: a button has no accessible name", c.path)
 		}
 	case "a":
-		if strings.Contains(attr(n, "class"), "node") {
-			c.node(n)
+		if hasClass(n, "node") && attr(n, "aria-label") == "" {
+			c.t.Errorf("%s: graph node %s has no accessible name", c.path, attr(n, "href"))
 		}
 	}
 	if ti := attr(n, "tabindex"); ti != "" && ti != "0" && ti != "-1" {
 		c.t.Errorf("%s: tabindex %s reorders focus", c.path, ti)
-	}
-}
-
-func (c *a11y) node(n *html.Node) {
-	if attr(n, "aria-label") == "" {
-		c.t.Errorf("%s: graph node %s has no accessible name", c.path, attr(n, "href"))
-	}
-	for k := n.FirstChild; k != nil; k = k.NextSibling {
-		if k.Type == html.ElementNode && k.Data == "rect" && attr(k, "class") == "node-box" {
-			x, _ := strconv.Atoi(attr(k, "x"))
-			y, _ := strconv.Atoi(attr(k, "y"))
-			c.nodeX, c.nodeY = append(c.nodeX, x), append(c.nodeY, y)
-		}
 	}
 }
 
@@ -456,11 +439,6 @@ func (c *a11y) finish() {
 		hasLabel := c.labels[attr(n, "id")] && attr(n, "id") != ""
 		if !hasLabel && attr(n, "aria-label") == "" && (n.Parent == nil || n.Parent.Data != "label") {
 			c.t.Errorf("%s: <%s name=%q> has no label", c.path, n.Data, attr(n, "name"))
-		}
-	}
-	for i := 1; i < len(c.nodeX); i++ {
-		if c.nodeX[i] < c.nodeX[i-1] || (c.nodeX[i] == c.nodeX[i-1] && c.nodeY[i] < c.nodeY[i-1]) {
-			c.t.Errorf("%s: graph node %d at (%d,%d) is focused after (%d,%d)", c.path, i, c.nodeX[i], c.nodeY[i], c.nodeX[i-1], c.nodeY[i-1])
 		}
 	}
 }
@@ -535,7 +513,7 @@ func TestSignInWithoutASession(t *testing.T) {
 // a refused object a locked fragment.
 func TestProblemsRenderAsRegions(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if res := s.get(t, "/instances/default/nope?tab=graph"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
+	if res := s.get(t, "/instances/default/nope?tab=resources"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
 		t.Errorf("missing instance = %d", res.status)
 	}
 	res := s.get(t, "/instances/default/podinfo/object?kind=Secret&namespace=default&name=podinfo", htmxRequest)
@@ -946,7 +924,7 @@ func TestUnknownOwnerIsShownAsWritten(t *testing.T) {
 			t.Errorf("an unknown owner is listed as managed by the %s", owner)
 		}
 	}
-	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
+	main := mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body)
 	if !strings.Contains(main, `<dd>`+old+` (unknown)</dd>`) {
 		t.Errorf("the instance page does not mark the owner unknown:\n%s", main)
 	}

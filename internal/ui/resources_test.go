@@ -31,7 +31,7 @@ func tabLabels(main string) []string {
 // Resources, Events, Logs and YAML, with the counts of F1's backup-provider.
 func TestOwnerTabOrder(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/backup-provider?tab=graph").body)
+	main := mainOf(s.get(t, "/instances/default/backup-provider?tab=resources").body)
 	if got, want := strings.Join(tabLabels(main), ","), "Overview,Graph,Provider,Resources,Events,Logs,YAML"; got != want {
 		t.Errorf("backup-provider tabs %s, want %s", got, want)
 	}
@@ -40,23 +40,23 @@ func TestOwnerTabOrder(t *testing.T) {
 			t.Errorf("backup-provider tabs lack %q:\n%s", want, tabsOf(main))
 		}
 	}
-	if got, want := strings.Join(tabLabels(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)), ","), "Overview,Graph,Resources,Events,Logs,YAML"; got != want {
+	if got, want := strings.Join(tabLabels(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body)), ","), "Overview,Graph,Resources,Events,Logs,YAML"; got != want {
 		t.Errorf("podinfo tabs %s, want %s", got, want)
 	}
 }
 
 // TestEventsCountIsTheMergedCount (4.1): the Events tab counts the lines of
-// the merged feed on every tab, and none when the feed left objects out (a
-// caller who may not read the Pods gets a partial feed).
+// the merged feed on every tab of the old frame, and none when the feed left
+// objects out (a caller who may not read the Pods gets a partial feed).
 func TestEventsCountIsTheMergedCount(t *testing.T) {
 	const follow = `instance:default/podinfo events:instance:default/podinfo`
-	for _, tab := range []string{"graph", "resources", "logs", "yaml"} {
+	for _, tab := range []string{"resources", "logs", "yaml"} {
 		main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab="+tab).body)
 		if !strings.Contains(main, `id="tab-n-events" data-follow="`+follow+`">18</span>`) {
 			t.Errorf("tab %s: the Events count is not the merged 18:\n%s", tab, tabsOf(main))
 		}
 	}
-	partial := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("pods")).get(t, "/instances/default/podinfo?tab=graph").body)
+	partial := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("pods")).get(t, "/instances/default/podinfo?tab=resources").body)
 	if want := `id="tab-n-events" data-follow="` + follow + `"></span>`; !strings.Contains(partial, want) {
 		t.Errorf("a partial feed still carries an Events count (want an empty, followed span):\n%s", tabsOf(partial))
 	}
@@ -75,7 +75,7 @@ func TestTabLinksKeepNodeAndFocus(t *testing.T) {
 			t.Errorf("tab %s lost node or focus (want %s):\n%s", tab, want, tabs)
 		}
 	}
-	plain := tabsOf(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body))
+	plain := tabsOf(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body))
 	if strings.Contains(plain, "node=") || strings.Contains(plain, "focus=") {
 		t.Errorf("tab links invent a selection:\n%s", plain)
 	}

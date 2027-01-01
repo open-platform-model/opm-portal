@@ -476,6 +476,18 @@ type Graph struct {
 	Layout GraphLayout `json:"layout"`
 	Nodes  []GraphNode `json:"nodes"`
 	Edges  []GraphEdge `json:"edges"`
+	// Folding is present only on a graph by level.
+	Folding *GraphFolding `json:"folding,omitempty"`
+}
+
+// GraphFolding says how much of an app a graph by level draws.
+type GraphFolding struct {
+	// Folds: the components of the app fold.
+	Folds bool `json:"folds"`
+	// Shown counts the boxes drawn, Total those of the app with everything
+	// open.
+	Shown int `json:"shown"`
+	Total int `json:"total"`
 }
 
 // GraphLayout is the size of a laid-out graph and its columns.
@@ -485,12 +497,25 @@ type GraphLayout struct {
 	NodeWidth  int           `json:"nodeWidth"`
 	NodeHeight int           `json:"nodeHeight"`
 	Columns    []GraphColumn `json:"columns"`
+	// Frames are the frames of the open families of a graph by level.
+	Frames []GraphFrame `json:"frames,omitempty"`
 }
 
 // GraphColumn is one column of a layout.
 type GraphColumn struct {
 	Title string `json:"title"`
 	X     int    `json:"x"`
+	// Width is the width of the boxes of this column, in a graph by level.
+	Width int `json:"width,omitempty"`
+}
+
+// GraphFrame is the rectangle around an open family, named by Group.
+type GraphFrame struct {
+	Group  string `json:"group"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 // GraphHealth is a node's workload health.
@@ -593,6 +618,22 @@ type GraphNode struct {
 	Row              int  `json:"row"`
 	X                int  `json:"x"`
 	Y                int  `json:"y"`
+	// Height is the height of this box, in a graph by level.
+	Height int `json:"height,omitempty"`
+	// Fold is present on a component or a family that can fold, in a graph by
+	// level.
+	Fold *GraphFold `json:"fold,omitempty"`
+}
+
+// GraphFold is what a component or a family that can fold stands for.
+type GraphFold struct {
+	Open         bool   `json:"open"`
+	Objects      int    `json:"objects"`
+	ObjectsState string `json:"objectsState,omitempty"`
+	Pods         int    `json:"pods"`
+	PodsState    string `json:"podsState,omitempty"`
+	// Claim is the verdict of a claim it holds that is not accepted.
+	Claim string `json:"claim,omitempty"`
 }
 
 // GraphPoint is a position in a layout.

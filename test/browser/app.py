@@ -24,8 +24,8 @@ live        An app that breaks says so without a reload. The details stay open a
             the reader scrolled and the focus stay, and the lines keep their order.
 group       A group opens in place and closes again, the address holds it, and the Graph shows the same
             group open.
-frames      From Installed to an app the page is swapped. Between the Overview and the Graph it is loaded
-            whole, each in its own frame, also with Back.
+frames      From Installed to an app and from the Overview to the Graph the page is swapped. Between them
+            and the Resources it is loaded whole, each in its own frame, also with Back.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a part that fails saves a screenshot there.
 """
@@ -364,9 +364,9 @@ class Run:
         self.check(page.evaluate("window.__same") == 1 and abs(now["top"] - where["top"]) <= 2, "a group opens in place")
         self.check(self.query().get("expand") == [RBAC], f"the address holds it ({page.url})")
         page.locator("main nav.tabs a", has_text="Graph").first.click()
-        self.until(lambda: self.query().get("tab") == ["graph"] and page.locator("main svg .node").count() > 0, "the Graph")
-        closed = page.evaluate("() => [...document.querySelectorAll('main .node[data-node^=\"grp:\"]')].map((e) => e.getAttribute('data-node'))")
-        self.check(self.query().get("expand") == [RBAC] and CRDS in closed and RBAC not in closed, f"the Graph shows the same group open ({closed} are closed)")
+        self.until(lambda: self.query().get("tab") == ["graph"] and page.locator("main #graph a.node").count() > 0, "the Graph")
+        state = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#graph a.node[data-node^=\"grp:\"]')].map((e) => [e.dataset.node, e.getAttribute('aria-expanded')]))")
+        self.check(self.query().get("expand") == [RBAC] and state.get(CRDS) == "false" and state.get(RBAC) == "true", f"the Graph shows the same group open ({state})")
         page.go_back()
         self.until(lambda: page.locator(line(RBAC)).count() == 1 and len(page.evaluate(LINES)) > len(before), "the open group after Back")
         page.locator(f"{line(RBAC)} a:not([href*='node='])").first.click()
@@ -380,15 +380,20 @@ class Run:
         self.until(lambda: urlsplit(page.url).path == PATH and page.locator("#tree").count() == 1, "the Overview")
         self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(SHEETS), "from Installed to an app the page is swapped")
         page.locator("main nav.tabs a", has_text="Graph").first.click()
-        self.until(lambda: page.locator("main svg .node").count() > 0, "the Graph")
+        self.until(lambda: page.locator(".shell #graph a.node").count() > 0, "the Graph")
+        self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(SHEETS), "from the Overview to the Graph too")
+        page.locator("main nav.tabs a", has_text="Resources").first.click()
+        self.until(lambda: page.locator("#components").count() == 1 and page.locator(".shell").count() == 0, "the Resources")
         page.wait_for_load_state("load")
-        self.check(page.evaluate(SHEETS) == ["/static/old.css"] and page.locator(".shell").count() == 0, f"the Graph opens in its own frame ({page.evaluate(SHEETS)})")
+        self.check(page.evaluate(SHEETS) == ["/static/old.css"], f"the Resources open in their own frame ({page.evaluate(SHEETS)})")
         page.locator("main nav.tabs a", has_text="Overview").first.click()
         self.until(lambda: page.locator("#tree").count() == 1 and page.locator(".shell").count() == 1, "the Overview again")
         page.wait_for_load_state("load")
         self.check("/static/old.css" not in page.evaluate(SHEETS), "and the Overview in the new one")
         page.go_back()
-        self.until(lambda: page.locator("main svg .node").count() > 0 and page.locator(".shell").count() == 0, "the Graph after Back")
+        self.until(lambda: page.locator("#components").count() == 1 and page.locator(".shell").count() == 0, "the Resources after Back")
+        page.go_back()
+        self.until(lambda: page.locator(".shell #graph a.node").count() > 0, "the Graph after Back")
         page.go_back()
         self.until(lambda: page.locator("#tree").count() == 1 and page.locator(".shell").count() == 1, "the Overview after Back")
         page.locator("#owner-head a.back").click()

@@ -83,7 +83,7 @@ def centre(locator):
     return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
 
 
-OWNER_PAGE = "/instances/default/podinfo?tab=graph"
+OWNER_PAGE = "/instances/default/podinfo?tab=resources"
 OWNER_TIPS = ["tip-owner", "tip-applier"]
 
 

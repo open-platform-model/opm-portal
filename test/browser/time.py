@@ -26,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import sync_playwright
 
-PATH = "/instances/default/podinfo?tab=graph"
+PATH = "/instances/default/podinfo?tab=resources"
 OFF_MS = 10 * 60 * 1000
 
 # Puts one time element per row at the ages of the table, as of the script's clock now + lead_ms.

@@ -146,21 +146,11 @@ func TestBadgesAreOneShapeAndNameTheirAxis(t *testing.T) {
 	}
 }
 
-// TestHoverCardAndPanelNameTheirAxes (portal:D19:R3): where an applied and a
+// TestThePanelNamesItsAxes (portal:D19:R3): where an applied and a
 // health badge stand together, visible text names each axis.
-func TestHoverCardAndPanelNameTheirAxes(t *testing.T) {
+func TestThePanelNamesItsAxes(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	page := s.get(t, "/instances/default/podinfo?tab=graph").body
-	card := between(page, `data-card-for="mi:default/podinfo"`, "</div>")
-	for _, want := range []string{`<span class="label">Health</span> <span class="health health-healthy">Healthy</span>`, `<span class="label">Applied</span> <span class="applied applied-applied">Applied</span>`} {
-		if !strings.Contains(card, want) {
-			t.Errorf("the root node's hover card lacks %q:\n%s", want, card)
-		}
-	}
-	component := between(page, `data-card-for="comp:mi/default/podinfo/podinfo"`, "</div>")
-	if !strings.Contains(component, `<span class="label">Health</span>`) || strings.Contains(component, `<span class="label">Applied</span>`) {
-		t.Errorf("a component's hover card names Health only:\n%s", component)
-	}
+	page := s.get(t, "/instances/default/podinfo?tab=resources").body
 	if strings.Contains(page, `class="dot"`) {
 		t.Error("the instance page still draws a badge dot")
 	}

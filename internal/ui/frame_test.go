@@ -19,13 +19,14 @@ import (
 var framed = []string{
 	"/installed", "/installed?state=wrong",
 	"/instances/default/podinfo", "/instances/default/podinfo?tab=overview", "/packages/pkg/podinfo",
+	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph",
 }
 
 // inOldFrame are pages that nobody rebuilt yet.
 var inOldFrame = []string{
-	"/", "/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events",
+	"/", "/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events",
 	"/instances/default/podinfo?tab=logs", "/instances/default/podinfo?tab=yaml", "/instances/default/backup-provider?tab=provider",
-	"/packages/pkg/podinfo?tab=graph",
+	"/packages/pkg/podinfo?tab=resources",
 }
 
 const failedCluster = `{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`
@@ -413,20 +414,24 @@ func TestAMoveBetweenTheFramesLoadsThePageWhole(t *testing.T) {
 		whole    bool
 	}{
 		{"/", "/installed", true},
-		{"/instances/default/podinfo?tab=graph", "/installed?state=wrong", true},
+		{"/instances/default/podinfo?tab=resources", "/installed?state=wrong", true},
+		{"/instances/default/podinfo?tab=graph", "/installed?state=wrong", false},
 		{"/installed", "/", true},
 		{"/installed?namespace=default", "/instances/default/podinfo?tab=resources", true},
-		{"/", "/instances/default/podinfo?tab=graph", false},
-		// The page of an app has a tab in the new frame and others in the old one,
+		{"/", "/instances/default/podinfo?tab=resources", false},
+		{"/", "/instances/default/podinfo?tab=graph", true},
+		// The page of an app has two tabs in the new frame and others in the old one,
 		// below one path.
 		{"/installed", "/instances/default/podinfo", false},
 		{"/instances/default/podinfo", "/installed?state=wrong", false},
 		{"/instances/default/podinfo", "/instances/default/podinfo?node=" + url.QueryEscape(nodePod), false},
-		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", false},
+		{"/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events", false},
+		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", true},
+		{"/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=graph&focus=" + url.QueryEscape(nodePod), true},
 		{"/", "/instances/default/podinfo", true},
 		{"/instances/default/podinfo", "/", true},
-		{"/instances/default/podinfo", "/instances/default/podinfo?tab=graph", true},
-		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo", true},
+		{"/instances/default/podinfo", "/instances/default/podinfo?tab=graph", false},
+		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo", false},
 		{"/packages/pkg/podinfo?node=x&view=yaml", "/packages/pkg/podinfo?tab=yaml", true},
 		{"/installed", "/installed?namespace=default", false},
 	} {

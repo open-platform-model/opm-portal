@@ -55,7 +55,7 @@ func TestPanelEndpointsFact(t *testing.T) {
 		t.Errorf("the Endpoints fact is not plain text with no class:\n%s", between(panel, `<dl class="facts">`, "</dl>"))
 	}
 	// The Service's panel inside the page, selected by node, shows it too.
-	page := mainOf(s.get(t, podinfo+"?tab=graph&node="+url.QueryEscape(nodeService)).body)
+	page := mainOf(s.get(t, podinfo+"?tab=resources&node="+url.QueryEscape(nodeService)).body)
 	if !strings.Contains(between(page, `id="detail"`, "</aside>"), "<dt>Endpoints</dt><dd>2 ready</dd>") {
 		t.Errorf("the page's panel lacks the Endpoints fact:\n%s", between(page, `id="detail"`, "</aside>"))
 	}
@@ -90,7 +90,7 @@ func TestPanelEndpointsUnread(t *testing.T) {
 				t.Errorf("the unread form shows a count or a class:\n%s", between(panel, `<dl class="facts">`, "</dl>"))
 			}
 			noEndpointsWords(t, "the panel", panel)
-			page := s.get(t, podinfo+"?tab=graph&node="+url.QueryEscape(nodeService)).body
+			page := s.get(t, podinfo+"?tab=resources&node="+url.QueryEscape(nodeService)).body
 			noEndpointsWords(t, "the page", page)
 		})
 	}
@@ -141,7 +141,7 @@ func TestPanelEndpointsLeakNothingOfTheSlices(t *testing.T) {
 	}
 	pages := map[string]string{
 		"the panel": panel,
-		"the graph": s.get(t, podinfo+"?tab=graph&node="+url.QueryEscape(nodeService)).body,
+		"the graph": s.get(t, podinfo+"?tab=resources&node="+url.QueryEscape(nodeService)).body,
 		"resources": s.get(t, podinfo+"?tab=resources&node="+url.QueryEscape(nodeService)).body,
 		"events":    s.get(t, podinfo+"?tab=events").body,
 		"yaml":      s.get(t, podinfo+"?tab=yaml&object=_/Service/default/podinfo-podinfo").body,

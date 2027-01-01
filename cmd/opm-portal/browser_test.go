@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -169,28 +170,31 @@ func TestBrowserTheme(t *testing.T) {
 	}
 }
 
-// TestBrowserGraph drives the instance graph in real browsers (task
-// test:browser): Clear selection, the Resources hand-off, a group's fit and
-// Overview, the state and full screen a live refresh keeps, and the details
-// panel a node selection fills.
+// TestBrowserGraph opens the Graph of an app in real browsers (task
+// test:browser): the measured contrast and borders in light and dark, the
+// widths of a phone, lines that open where they stand, the details of a box,
+// zoom, pull and full screen, the way from the details to the graph, the
+// keyboard, the same without script, and a rollout that moves, opens and
+// closes nothing. Run it after any change to the graph, to its level, to
+// portal.css or to the graph part of the page script.
 func TestBrowserGraph(t *testing.T) {
 	script := browserScript(t, "graph.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
 			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t)); err != nil {
-				t.Fatalf("a graph interaction did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t, graphCaptures(t))); err != nil {
+				t.Fatalf("the graph of an app did not hold: %v", err)
 			}
 		})
 	}
 }
 
-// TestBrowserOwner drives an owner page's details panel in real browsers (task
-// test:browser): the panel at rest shows the ModuleInstance, a node click fills it
-// and Clear selection brings the ModuleInstance back, the YAML tab opens on the
-// selected object, and a click on a Resources row opens the Graph focused with
-// the panel filled. A last step selects podinfo's Service over F1 plus the
+// TestBrowserOwner drives the details panel of the old frame in real browsers
+// (task test:browser): at rest it shows the ModuleInstance, an address that
+// names an object fills it and Clear selection brings the ModuleInstance back,
+// the YAML tab opens on that object, and a click on a Resources row opens the
+// Graph with the box of the object in full. Another step selects podinfo's Service over F1 plus the
 // recorded EndpointSlice and reads the Endpoints fact, once for a caller who
 // may list EndpointSlices (`2 ready`) and once for a caller who may not
 // (`Could not be read`, never `0 ready`).
@@ -275,7 +279,6 @@ var phonePages = []string{
 	"/instances/default/podinfo?tab=graph",
 	"/instances/cert-manager/cert-manager?tab=graph",
 	"/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac",
-	"/instances/cert-manager/cert-manager?tab=graph&group=off",
 	"/instances/default/backup-provider?tab=graph",
 	"/packages/pkg/podinfo?tab=graph",
 	"/instances/web/web",
@@ -292,8 +295,8 @@ var phonePages = []string{
 // is above 360. The body clips sideways overflow, so only a browser that
 // measures the layout shows content a phone would lose. The script first
 // proves the measure can fail with an element it adds that is 500 px wide.
-// A last step selects a graph node from the keyboard and measures again with
-// the details panel filled. The /endpoints leg opens the panel of podinfo's
+// A last step measures again with the details panel of an object filled, and
+// shows that a wide graph scrolls in its own view. The /endpoints leg opens the panel of podinfo's
 // Service with the Endpoints fact reading `2 ready` and `Could not be read`.
 func TestBrowserPhone(t *testing.T) {
 	script := browserScript(t, "phone.py")
@@ -317,7 +320,7 @@ func TestBrowserPhone(t *testing.T) {
 			longContext, longEntry := strings.Repeat("c", 90), strings.Repeat("e", 90)
 			srv := apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, longContext, longEntry)
 			url := serveHandlerWith(t, srv, nil, nil, nil)
-			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo?tab=graph"); err != nil {
+			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo?tab=resources"); err != nil {
 				t.Fatalf("the header with a banner and two long names does not hold 360 px: %v", err)
 			}
 		})
@@ -505,9 +508,9 @@ func TestBrowserApp(t *testing.T) {
 //	POST /ctl/release          release one held fetch
 //	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
 //	                           more (F1 and a package whose claim is refused), gone (F1 without
-//	                           default/backup-consumer)
+//	                           default/backup-consumer), and each word of more
 //	GET  /ctl/state            "<streams> <fetches>"
-func serveStaleSite(t *testing.T) string {
+func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 	t.Helper()
 	const apiBase = "/api/v1alpha1/clusters/default"
 	var (
@@ -523,7 +526,7 @@ func serveStaleSite(t *testing.T) string {
 	var shown atomic.Value
 	shown.Store("ok")
 	wrap := func(f1 http.Handler) http.Handler {
-		others := otherCaptures(t)
+		others := otherCaptures(t, more...)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			pages := f1
 			if other, ok := others[shown.Load()]; ok {
@@ -616,15 +619,31 @@ func serveStaleSite(t *testing.T) string {
 // otherCaptures are the same pages over other captures, by the word of
 // /ctl/render: what a cluster that changed would render. The stream stays the
 // script's; only the page renders move.
-func otherCaptures(t *testing.T) map[any]http.Handler {
+func otherCaptures(t *testing.T, more ...map[any]http.Handler) map[any]http.Handler {
 	t.Helper()
 	gone := slices.DeleteFunc(apitest.F1(t), func(o *unstructured.Unstructured) bool {
 		return o.GetKind() == "ModuleInstance" && o.GetNamespace() == "default" && o.GetName() == "backup-consumer"
 	})
-	return map[any]http.Handler{
+	out := map[any]http.Handler{
 		"broken": pagesOver(t, apitest.F1Broken(t)),
 		"more":   pagesOver(t, apitest.F1PackageHolder(t)),
 		"gone":   pagesOver(t, gone),
+	}
+	for _, m := range more {
+		maps.Copy(out, m)
+	}
+	return out
+}
+
+// graphCaptures are the pages over the two apps that TestBrowserGraph opens,
+// each before and after a rollout. Both apps are constructed, not captured.
+func graphCaptures(t *testing.T) map[any]http.Handler {
+	t.Helper()
+	return map[any]http.Handler{
+		"large":   pagesOver(t, apitest.F1WithCommerce(t, false)),
+		"rollout": pagesOver(t, apitest.F1WithCommerce(t, true)),
+		"small":   pagesOver(t, apitest.F1WithKiosk(t, false)),
+		"grown":   pagesOver(t, apitest.F1WithKiosk(t, true)),
 	}
 }
 

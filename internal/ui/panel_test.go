@@ -169,44 +169,26 @@ func TestPanelOfTheOwnersNode(t *testing.T) {
 	}
 }
 
-// TestPanelAtRest (4.3): the Graph and Resources tabs with neither node nor
-// focus show the owner's panel, spotlight nothing, and name the panel Clear
-// selection brings back; a Clear link without script drops node and focus.
+// TestPanelAtRest (4.3): the Resources tab with neither node nor focus shows
+// the owner's panel and names the panel Clear selection brings back.
 func TestPanelAtRest(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, tab := range []string{"graph", "resources"} {
-		main := mainOf(s.get(t, "/instances/default/podinfo?tab="+tab).body)
-		detail := between(main, `id="detail"`, "</aside>")
-		if !strings.Contains(detail, `data-root-panel="/instances/default/podinfo/node?id=mi%3Adefault%2Fpodinfo"`) ||
-			!strings.Contains(detail, `<p class="kicker">Instance</p>`) || !strings.Contains(detail, "default/<wbr>podinfo") ||
-			strings.Contains(detail, "Select a graph node") {
-			t.Errorf("tab %s: the panel at rest:\n%s", tab, detail)
-		}
-		if strings.Contains(main, `aria-current="true"`) && tab == "graph" {
-			t.Errorf("tab %s: a node is current with none selected", tab)
-		}
-	}
-	graph := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
-	if strings.Contains(graph, `class="node kind-object health-healthy ap-`) && regexp.MustCompile(`class="node [^"]* dim"`).MatchString(graph) {
-		t.Error("a node is dimmed at rest")
-	}
-	if !regexp.MustCompile(`<a class="tool-link" href="/instances/default/podinfo\?tab=graph" hx-boost="false" data-clear-selection data-focus-key="clear-[^"]+" hidden>`).MatchString(graph) {
-		t.Errorf("Clear selection at rest:\n%s", between(graph, "data-clear-selection", ">"))
+	detail := between(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body), `id="detail"`, "</aside>")
+	if !strings.Contains(detail, `data-root-panel="/instances/default/podinfo/node?id=mi%3Adefault%2Fpodinfo"`) ||
+		!strings.Contains(detail, `<p class="kicker">Instance</p>`) || !strings.Contains(detail, "default/<wbr>podinfo") ||
+		strings.Contains(detail, "Select a graph node") {
+		t.Errorf("the panel at rest:\n%s", detail)
 	}
 }
 
-// TestPanelOfASelection (4.3): with a node or focus the Clear link is shown and
-// plain, the panel is the selected object's, and node wins over focus.
+// TestPanelOfASelection (4.3): with a node or focus the panel is the selected
+// object's, and node wins over focus.
 func TestPanelOfASelection(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	sel := mainOf(s.get(t, "/instances/default/podinfo?tab=graph&focus="+url.QueryEscape(nodeDeployment)+"&node="+url.QueryEscape(nodeDeployment)).body)
-	if !regexp.MustCompile(`<a class="tool-link" href="/instances/default/podinfo\?tab=graph" hx-boost="false" data-clear-selection data-focus-key="clear-[^"]+">`).MatchString(sel) {
-		t.Errorf("Clear selection with a selection (a plain link without focus and node, shown):\n%s", between(sel, "data-clear-selection", ">"))
-	}
+	sel := mainOf(s.get(t, "/instances/default/podinfo?tab=resources&focus="+url.QueryEscape(nodeDeployment)+"&node="+url.QueryEscape(nodeDeployment)).body)
 	if d := between(sel, `id="detail"`, "</aside>"); !strings.Contains(d, "podinfo-podinfo") || !strings.Contains(d, `<p class="kicker">Object</p>`) {
 		t.Errorf("the selected panel:\n%s", d)
 	}
-	// node wins over focus for the panel.
 	both := mainOf(s.get(t, "/instances/default/podinfo?tab=resources&node="+url.QueryEscape(nodeService)+"&focus="+url.QueryEscape(nodeDeployment)).body)
 	if d := between(both, `id="detail"`, "</aside>"); !strings.Contains(d, "Service") || strings.Contains(d, "Strategy") {
 		t.Errorf("node does not win over focus:\n%s", d)
@@ -216,7 +198,7 @@ func TestPanelOfASelection(t *testing.T) {
 // TestPanelWhenTheGraphIsUnreadable (4.3): the panel is never an empty
 // placeholder; a graph that cannot be read says so in its place.
 func TestPanelWhenTheGraphIsUnreadable(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo?tab=graph")
+	s := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo?tab=resources")
 	if strings.Contains(s.body, "Select a graph node, an object's YAML or its events to see them here.") {
 		t.Error("the placeholder is back")
 	}
@@ -329,7 +311,7 @@ func TestPanelImageWithUserinfo(t *testing.T) {
 	} {
 		s := newSite(t, withImage(t, tc.image), apitest.AllowAll)
 		frag := panelOf(t, s, "/instances/default/podinfo", nodeDeployment)
-		page := s.get(t, "/instances/default/podinfo?tab=graph&focus="+url.QueryEscape(nodeDeployment)).body
+		page := s.get(t, "/instances/default/podinfo?tab=resources&focus="+url.QueryEscape(nodeDeployment)).body
 		if got := factsOfPanel(frag)["Image"]; got != tc.want {
 			t.Errorf("image %q shows %q, want %q", tc.image, got, tc.want)
 		}

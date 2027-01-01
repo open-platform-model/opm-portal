@@ -1262,6 +1262,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GraphEdge'
+        folding:
+          $ref: '#/components/schemas/GraphFolding'
+    GraphFolding:
+      description: "How much of an app a graph by level draws. Absent on every other graph."
+      type: object
+      required: [folds, shown, total]
+      properties:
+        folds:
+          description: "Whether the components of the app fold."
+          type: boolean
+        shown:
+          description: "The boxes that are drawn."
+          type: integer
+        total:
+          description: "The boxes of the app with everything open."
+          type: integer
     GraphLayout:
       type: object
       required: [width, height, nodeWidth, nodeHeight, columns]
@@ -1278,6 +1294,26 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GraphColumn'
+        frames:
+          description: "The frames of the open families of a graph by level."
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphFrame'
+    GraphFrame:
+      type: object
+      required: [group, x, "y", width, height]
+      properties:
+        group:
+          description: "The id of the family."
+          type: string
+        x:
+          type: integer
+        "y":
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
     GraphColumn:
       type: object
       required: [title, x]
@@ -1285,6 +1321,9 @@ components:
         title:
           type: string
         x:
+          type: integer
+        width:
+          description: "The width of the boxes of this column, in a graph by level."
           type: integer
     GraphHealth:
       type: object
@@ -1455,6 +1494,34 @@ components:
           type: integer
         "y":
           type: integer
+        height:
+          description: "The height of this box, in a graph by level."
+          type: integer
+        fold:
+          $ref: '#/components/schemas/GraphFold'
+    GraphFold:
+      description: "What a component or a family that can fold stands for, in a graph by level."
+      type: object
+      required: [open, objects, pods]
+      properties:
+        open:
+          type: boolean
+        objects:
+          type: integer
+        objectsState:
+          description: "The worst health among its objects."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        pods:
+          type: integer
+        podsState:
+          description: "The worst health among its Pods."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        claim:
+          description: "The verdict of a claim it holds that is not accepted."
+          x-extensible-enum: [Refused, Pending, RemovalBlocked, Unknown]
+          type: string
     GraphPoint:
       type: object
       required: [x, "y"]

@@ -1,552 +1,1209 @@
 package ui
 
 import (
+	"maps"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/net/html"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
-// testDrawing is a drawing over nodes laid out as the read API does:
-// 216 x 72 boxes.
-func testDrawing(nodes ...v1.GraphNode) *drawing {
-	g := &v1.Graph{Layout: v1.GraphLayout{NodeWidth: 216, NodeHeight: 72}, Nodes: nodes}
-	d := &drawing{g: g, byID: map[string]*v1.GraphNode{}, objects: map[string]int{}, controller: map[string]string{}}
-	for i := range g.Nodes {
-		d.byID[g.Nodes[i].ID] = &g.Nodes[i]
-	}
-	return d
+// This file holds the tab Graph as the server makes it: what a box says, what
+// folds and opens, and where each link leads. Which box stands where, and which
+// are open by themselves, internal/graph holds; zoom, pull, full screen and the
+// live update are held in a browser.
+
+const (
+	shopPage = "/instances/" + apitest.CommerceNamespace + "/" + apitest.CommerceName
+	shopRoot = "mi:" + apitest.CommerceNamespace + "/" + apitest.CommerceName
+	shopDown = "obj:apps/Deployment/commerce/commerce-payments"
+	// shopPod is the Pod of payments that crashes.
+	shopPod   = "obj:_/Pod/commerce/commerce-payments-7d9f8b6c5-9wzrt"
+	kioskPage = "/instances/" + apitest.KioskNamespace + "/" + apitest.KioskName
+)
+
+// shopComp is the id of a component of the large app.
+func shopComp(name string) string { return "comp:mi/commerce/commerce/" + name }
+
+// levelGraph is a tab Graph, taken apart.
+type levelGraph struct {
+	body        string
+	main, sheet *html.Node
+	// side is the panel with the details, or nil.
+	side *html.Node
 }
 
-func i64(n int64) *int64 { return &n }
+// graphTab is the address of the tab Graph of page, with pairs of a parameter
+// and its value.
+func graphTab(page string, pairs ...string) string {
+	q := url.Values{"tab": {"graph"}}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		q.Add(pairs[i], pairs[i+1])
+	}
+	return page + "?" + q.Encode()
+}
 
-func hp(state, reason string) *v1.GraphHealth { return &v1.GraphHealth{State: state, Reason: reason} }
-
-// renderGraph executes the graph template on g.
-func renderGraph(t *testing.T, g svgGraph) string {
+// levelAt reads the page at p, which has to be a tab Graph.
+func levelAt(t *testing.T, s *site, p string) levelGraph {
 	t.Helper()
-	h, err := New(Config{API: http.NotFoundHandler()})
+	res := s.get(t, p)
+	if res.status != http.StatusOK {
+		t.Fatalf("GET %s = %d", p, res.status)
+	}
+	g := levelGraph{body: res.body, main: findByID(parsed(t, res.body), "main")}
+	g.sheet = findByID(g.main, "graph")
+	if g.sheet == nil || g.sheet.Data != "section" || !hasClass(g.sheet, "graph") || !hasAttr(g.sheet, "data-graph") {
+		t.Fatalf("%s has no section.graph#graph[data-graph]", p)
+	}
+	g.side = openDetails(g.main)
+	return g
+}
+
+// levelBox is one box of the graph.
+type levelBox struct {
+	id string
+	a  *html.Node
+}
+
+// boxes are the boxes in the order of the document, which is the order of the
+// keyboard.
+func (g levelGraph) boxes() []levelBox {
+	found := descendants(firstNode(g.sheet, withClass("drawing")), isBox)
+	out := make([]levelBox, 0, len(found))
+	for _, a := range found {
+		out = append(out, levelBox{id: attr(a, "data-node"), a: a})
+	}
+	return out
+}
+
+func isBox(n *html.Node) bool {
+	return n.Data == "a" && hasClass(n, "node") && attr(n, "data-node") != ""
+}
+
+func (g levelGraph) ids() []string {
+	bs := g.boxes()
+	out := make([]string, 0, len(bs))
+	for _, b := range bs {
+		out = append(out, b.id)
+	}
+	return out
+}
+
+func (g levelGraph) box(t *testing.T, id string) levelBox {
+	t.Helper()
+	for _, b := range g.boxes() {
+		if b.id == id {
+			return b
+		}
+	}
+	t.Fatalf("the graph has no box for %s, only %q", id, g.ids())
+	return levelBox{}
+}
+
+// open are the components and families that say they are open.
+func (g levelGraph) open() []string {
+	out := []string{}
+	for _, b := range g.boxes() {
+		if attr(b.a, "aria-expanded") == "true" {
+			out = append(out, b.id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// components are the boxes of components, from the top.
+func (g levelGraph) components() []string {
+	return slices.DeleteFunc(g.ids(), func(id string) bool { return !strings.HasPrefix(id, "comp:") })
+}
+
+// has is the first element with an attribute, or nil.
+func (g levelGraph) has(key string) *html.Node {
+	return firstNode(g.sheet, func(n *html.Node) bool { return hasAttr(n, key) })
+}
+
+// shows is what stands above the graph about its size.
+func (g levelGraph) shows() string { return wordsOf(g.has("data-box-count")) }
+
+// kept is what the graph carries for a live refresh.
+func (g levelGraph) kept(t *testing.T) url.Values { return keptBy(t, g.sheet) }
+
+// keptBy is the query that n carries for a live refresh.
+func keptBy(t *testing.T, n *html.Node) url.Values {
+	t.Helper()
+	q, err := url.ParseQuery(strings.TrimPrefix(attr(n, "data-keep"), "?"))
 	if err != nil {
-		t.Fatalf("New: %v", err)
+		t.Fatalf("data-keep=%q: %v", attr(n, "data-keep"), err)
 	}
-	var b strings.Builder
-	if err := h.pages["owner"].ExecuteTemplate(&b, "graph", g); err != nil {
-		t.Fatalf("graph template: %v", err)
-	}
-	return b.String()
+	return q
 }
 
-// TestNodeStatusLines: the third line of a node, first match wins, for
-// every case design.md "Drawing nodes" names (instance-14, provider-14,
-// instance-25).
-func TestNodeStatusLines(t *testing.T) {
-	d := testDrawing()
-	d.objects["comp"] = 3
-	for _, tc := range []struct {
-		name string
-		n    v1.GraphNode
-		want string
+// refreshed is the address p as a live refresh asks for it, with what the page
+// carries.
+func refreshed(t *testing.T, p string, kept url.Values) string {
+	t.Helper()
+	u, err := url.Parse(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	maps.Copy(q, kept)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+func (b levelBox) name() string { return wordsOf(firstNode(b.a, withClass("name"))) }
+
+func (b levelBox) more() string { return wordsOf(firstNode(b.a, withClass("more"))) }
+
+func (b levelBox) state() string { return attr(b.a, "data-state") }
+
+// checkBox holds a box to its circle, its two texts and its name for a screen
+// reader. The line below the name has to contain more.
+func checkBox(t *testing.T, g levelGraph, id, circle, name, more string, said ...string) {
+	t.Helper()
+	b := g.box(t, id)
+	if b.state() != circle {
+		t.Errorf("%s has data-state=%q, want %q", id, b.state(), circle)
+	}
+	found := descendants(b.a, isCircle)
+	circles := make([]string, 0, len(found))
+	for _, c := range found {
+		circles = append(circles, attr(c, "data-state"))
+	}
+	want := []string{circle}
+	if circle == "" || circle == "locked" {
+		want = []string{}
+	}
+	if !slices.Equal(circles, want) {
+		t.Errorf("%s has the circles %q, want %q", id, circles, want)
+	}
+	if b.name() != name || !strings.Contains(b.more(), more) {
+		t.Errorf("%s reads %q with %q below, want %q with %q", id, b.name(), b.more(), name, more)
+	}
+	for _, want := range said {
+		if !strings.Contains(attr(b.a, "aria-label"), want) {
+			t.Errorf("%s is read aloud as %q, want it to hold %q", id, attr(b.a, "aria-label"), want)
+		}
+	}
+}
+
+// --- what a box says ---
+
+// TestTheGraphOfPodinfo: every box is drawn, each with its circle and its two
+// texts, and nothing folds.
+func TestTheGraphOfPodinfo(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), graphTab(podinfoPage))
+	want := []string{nodePodinfo, nodeComponent, nodeDeployment, nodeReplicaSet, nodePod, nodePod2, nodeService}
+	if got := g.ids(); !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want))) {
+		t.Fatalf("the boxes are %q, want %q", got, want)
+	}
+	if got := g.shows(); got != "7 boxes" {
+		t.Errorf("above the graph stands %q, want the number alone, %q", got, "7 boxes")
+	}
+	checkBox(t, g, nodePodinfo, "done", "podinfo", "", "podinfo", "Healthy")
+	checkBox(t, g, nodeComponent, "done", "podinfo", "2 objects", "Component", "podinfo", "Healthy")
+	checkBox(t, g, nodeDeployment, "done", "Deployment", "podinfo-podinfo", "Deployment", "podinfo-podinfo", "Healthy")
+	checkBox(t, g, nodeService, "done", "Service", "podinfo-podinfo", "Service", "podinfo-podinfo", "Healthy")
+	checkBox(t, g, nodeReplicaSet, "done", "d9585d794", "", "ReplicaSet", "podinfo-podinfo-d9585d794", "Healthy")
+	checkBox(t, g, nodePod, "done", "67j74", "", "Pod", "podinfo-podinfo-d9585d794-67j74", "Healthy")
+	for _, b := range g.boxes() {
+		if made := b.id == nodeReplicaSet || b.id == nodePod || b.id == nodePod2; (attr(b.a, "data-made") == "cluster") != made {
+			t.Errorf("%s has data-made=%q, and the cluster made it: %t", b.id, attr(b.a, "data-made"), made)
+		}
+		if hasAttr(b.a, "aria-expanded") || hasClass(b.a, "faint") || hasAttr(b.a, "aria-current") {
+			t.Errorf("%s folds, is faint or is marked when nobody asked for it", b.id)
+		}
+		if title := firstNode(b.a, isTag("title")); wordsOf(title) == "" {
+			t.Errorf("%s has no title", b.id)
+		}
+	}
+	for _, key := range []string{"data-open-all", "data-fold-all", "data-show-all", "data-fold-pods", "data-sum"} {
+		if g.has(key) != nil {
+			t.Errorf("a graph with nothing to fold has a [%s]", key)
+		}
+	}
+	// The module is in "About", and no box.
+	if strings.Contains(attr(g.box(t, nodePodinfo).a, "aria-label"), "@v0") || slices.ContainsFunc(g.ids(), func(id string) bool { return strings.HasPrefix(id, "mod") }) {
+		t.Errorf("the graph shows the module: %q", g.ids())
+	}
+}
+
+// TestTheGraphOfABrokenApp: the Pod that waits has the red circle, what the
+// cluster made is marked as such, and the line below says the reason.
+func TestTheGraphOfABrokenApp(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1Broken(t), apitest.AllowAll), graphTab(podinfoPage))
+	checkBox(t, g, nodeBrokenPod, "error", "cc5ql", "ImagePullBackOff", "Pod", "podinfo-podinfo-794bd8c7fb-cc5ql", "Degraded")
+	if b := g.box(t, nodeBrokenPod); attr(b.a, "data-made") != "cluster" {
+		t.Errorf("the Pod has data-made=%q", attr(b.a, "data-made"))
+	}
+	checkBox(t, g, nodeDeployment, "error", "Deployment", "podinfo-podinfo", "Degraded")
+	checkBox(t, g, nodeComponent, "error", "podinfo", "", "Degraded")
+	checkBox(t, g, "obj:apps/ReplicaSet/default/podinfo-podinfo-794bd8c7fb", "work", "794bd8c7fb", "", "Progressing")
+	checkBox(t, g, nodeService, "done", "Service", "podinfo-podinfo", "Healthy")
+}
+
+// TestABoxThatMayNotBeRead: a lock and its word, and no state.
+func TestABoxThatMayNotBeRead(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("services")), graphTab(podinfoPage))
+	checkBox(t, g, nodeService, "locked", "Service", "Locked", "Service", "podinfo-podinfo", "Locked")
+	b := g.box(t, nodeService)
+	if said := wordsOf(b.a) + " " + namesOf(b.a); strings.Contains(said, "Healthy") || strings.Contains(said, "Not known") {
+		t.Errorf("the locked box says a state: %q", said)
+	}
+	if firstNode(b.a, isTag("svg")) == nil {
+		t.Error("the locked box has no lock")
+	}
+}
+
+// TestTheBoxOfAClaim: a registration says the standing of its claim.
+func TestTheBoxOfAClaim(t *testing.T) {
+	f1, held := newSite(t, apitest.F1(t), apitest.AllowAll), newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
+	locked := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations"))
+	for name, tc := range map[string]struct {
+		s                       *site
+		page, id, circle, words string
 	}{
-		{"locked", v1.GraphNode{Kind: "object", Access: v1.AccessForbidden, Health: hp("Healthy", "")}, "Locked"},
-		{"missing", v1.GraphNode{Kind: "object", Access: v1.AccessOK, Missing: true}, "Missing"},
-		{"source ready", v1.GraphNode{Kind: "source", Access: v1.AccessOK, Health: hp("Healthy", ""),
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "ready", Revision: "latest@sha256:0123456789abcdef"}}, "Artifact ready · 0123456"},
-		{"source not ready", v1.GraphNode{Kind: "source", Access: v1.AccessOK, Health: hp("Degraded", "AuthenticationFailed"),
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "notReady", Reason: "AuthenticationFailed"}}, "AuthenticationFailed"},
-		{"source no artifact", v1.GraphNode{Kind: "source", Access: v1.AccessOK, Health: hp("Unknown", ""),
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "noArtifact"}}, "No artifact yet"},
-		{"source kind not installed", v1.GraphNode{Kind: "source", Access: v1.AccessOK, Missing: true,
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "kindNotServed"}}, "Kind not installed"},
-		{"source not found", v1.GraphNode{Kind: "source", Access: v1.AccessOK, Missing: true,
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "notFound"}}, "Not found"},
-		{"source unsupported", v1.GraphNode{Kind: "source", Access: v1.AccessOK,
-			SourceState: &v1.SourceState{Access: v1.AccessOK, State: "unsupportedKind"}}, "Not read by the portal"},
-		{"source not looked up", v1.GraphNode{Kind: "source", Health: hp("Healthy", "")}, "Healthy"},
-		{"registration active", v1.GraphNode{Kind: "object", Health: hp("Healthy", ""),
-			Registration: &v1.GraphRegistration{Verdict: "Accepted", Active: true}}, "Accepted · active"},
-		{"registration not active", v1.GraphNode{Kind: "object", Registration: &v1.GraphRegistration{Verdict: "Accepted"}}, "Accepted · not active"},
-		{"registration blocked", v1.GraphNode{Kind: "object", Registration: &v1.GraphRegistration{Verdict: "RemovalBlocked"}}, "Removal blocked"},
-		{"registration refused", v1.GraphNode{Kind: "object", Registration: &v1.GraphRegistration{Verdict: "Refused", Reason: "ProviderMismatch"}}, "ProviderMismatch"},
-		{"registration pending", v1.GraphNode{Kind: "object", Registration: &v1.GraphRegistration{Verdict: "Pending"}}, "Pending"},
-		{"configuration group", v1.GraphNode{Kind: "group", Group: &v1.GraphGroup{Kind: "configuration", Family: "rbac",
-			ObjectKinds: []v1.GraphKindCount{{Kind: "ClusterRole", Count: 5}, {Kind: "RoleBinding", Count: 3}}}}, "8 objects: 2 kinds"},
-		{"configuration group of one", v1.GraphNode{Kind: "group", Group: &v1.GraphGroup{Kind: "configuration",
-			ObjectKinds: []v1.GraphKindCount{{Kind: "CustomResourceDefinition", Count: 1}}}}, "1 object: 1 kind"},
-		{"pod group", v1.GraphNode{Kind: "group", Health: hp("Degraded", ""), Group: &v1.GraphGroup{Kind: "pods", Members: []string{"a", "b", "c"}}}, "3 Pods · Degraded"},
-		{"replica set", v1.GraphNode{Kind: "runtime", Ref: &v1.ObjectRef{Kind: "ReplicaSet"}, Replicas: i64(3), Health: hp("Healthy", "")}, "3 desired"},
-		{"replica set not healthy", v1.GraphNode{Kind: "runtime", Ref: &v1.ObjectRef{Kind: "ReplicaSet"}, Replicas: i64(2), Health: hp("Degraded", "ReplicaFailure")}, "2 desired · ReplicaFailure"},
-		{"component", v1.GraphNode{ID: "comp", Kind: "component", Health: hp("Healthy", "")}, "3 objects"},
-		{"health reason", v1.GraphNode{Kind: "object", Health: hp("Degraded", "ImagePullBackOff")}, "ImagePullBackOff"},
-		{"health word", v1.GraphNode{Kind: "object", Health: hp("Progressing", "")}, "Progressing"},
-		{"nothing read", v1.GraphNode{Kind: "object"}, "Not read"},
+		"accepted": {f1, providerPage, backupReg, "done", "Accepted"},
+		"refused":  {held, refusedPage, refusedReg, "error", "Refused"},
+		"locked":   {locked, providerPage, backupReg, "locked", "Locked"},
 	} {
-		if got := d.status(&tc.n, tc.n.Access != "" && tc.n.Access != v1.AccessOK); got != tc.want {
-			t.Errorf("%s: status %q, want %q", tc.name, got, tc.want)
-		}
+		t.Run(name, func(t *testing.T) {
+			b := levelAt(t, tc.s, graphTab(tc.page)).box(t, tc.id)
+			if b.state() != tc.circle || !strings.Contains(wordsOf(b.a), tc.words) || !strings.Contains(attr(b.a, "aria-label"), tc.words) {
+				t.Errorf("the box reads %q, %q with data-state=%q, want %q with %q", wordsOf(b.a), attr(b.a, "aria-label"), b.state(), tc.words, tc.circle)
+			}
+		})
 	}
 }
 
-// TestGraphNodeFillAndOutlineCarryHealth (portal:D3:R1): a node's fill and
-// outline are one tone, set by its health class, and the applied state is
-// a separate square. On the image-break sample the instance node is
-// degraded and applied: the class names both axes, the markup draws the
-// square, and the stylesheet gives the box the degraded tone and the square
-// the applied one. The rail is gone.
-func TestGraphNodeFillAndOutlineCarryHealth(t *testing.T) {
-	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
-	node := regexp.MustCompile(`<a class="node kind-instance ([^"]*)"[^>]*>(?s:.*?)</a>`).FindStringSubmatch(main)
-	if node == nil {
-		t.Fatal("no instance node")
-	}
-	if node[1] != "health-degraded ap-applied" || !strings.Contains(node[0], `class="node-stamp"`) {
-		t.Errorf("instance node classes %q, want health-degraded ap-applied with a stamp", node[1])
-	}
-	if strings.Contains(main, "node-rail") {
-		t.Error("the page still draws a node rail")
-	}
-	rules := parseCSS(readPortalCSS(t))
-	box, _ := ruleFor(rules, ".node-box")
-	if box["fill"] != "var(--c-tint)" || box["stroke"] != "var(--c)" {
-		t.Errorf(".node-box fill %q stroke %q, want the hue's tint and border", box["fill"], box["stroke"])
-	}
-	tone, ok := ruleFor(rules, ".node.health-degraded")
-	if !ok || tone["--c"] != "var(--degraded)" || tone["--c-tint"] != "var(--degraded-tint)" || tone["--c-ink"] != "var(--degraded-ink)" {
-		t.Errorf(".node.health-degraded sets %v, want the degraded border, ink and tint", tone)
-	}
-	stamp, _ := ruleFor(rules, ".node-stamp")
-	if stamp["fill"] != "var(--applied)" {
-		t.Errorf(".node-stamp fill %q, want the applied token", stamp["fill"])
-	}
-	if _, ok := ruleFor(rules, ".node-rail"); ok {
-		t.Error("old.css still styles .node-rail")
+// TestAFoldedClaimDoesNotLookWell: a component that is folded takes the
+// standing of a claim that it holds and that is not accepted.
+func TestAFoldedClaimDoesNotLookWell(t *testing.T) {
+	for verdict, circle := range map[string]string{"Refused": "error", "Pending": "work", "Unknown": "unknown"} {
+		t.Run(verdict, func(t *testing.T) {
+			api := rewriting(t, apitest.New(t, apitest.F1WithCommerce(t, false), apitest.AllowAll), func(p string, doc map[string]any) {
+				nodes, _ := doc["nodes"].([]any)
+				for _, n := range nodes {
+					if n := n.(map[string]any); n["id"] == shopComp("accounts") {
+						n["fold"] = map[string]any{"open": false, "objects": 6, "objectsState": "Healthy", "pods": 3, "podsState": "Healthy", "claim": verdict}
+					}
+				}
+			})
+			if got := levelAt(t, mount(t, api), graphTab(shopPage)).box(t, shopComp("accounts")).state(); got != circle {
+				t.Errorf("the folded component has data-state=%q, want %q", got, circle)
+			}
+		})
 	}
 }
 
-// TestRegistrationNodeIsTonedByStanding (portal:D3, provider-14): a
-// registration node's fill and outline carry the claim's standing. The
-// accepted, active claim of backup-provider is tinted healthy by
-// standing-active; the refused claim of the package holder is tinted
-// degraded by standing-refused, and says why; neither carries a health
-// class.
-func TestRegistrationNodeIsTonedByStanding(t *testing.T) {
-	rules := parseCSS(readPortalCSS(t))
-	for standing, tone := range map[string]string{
-		"active": "healthy", "inactive": "progressing", "pending": "progressing", "blocked": "unknown", "refused": "degraded",
-	} {
-		r, ok := ruleFor(rules, ".node.standing-"+standing)
-		if !ok || r["--c-tint"] != "var(--"+tone+"-tint)" || r["--c"] != "var(--"+tone+")" {
-			t.Errorf("standing-%s sets %v, want the %s tone", standing, r, tone)
-		}
+// TestTheGraphOfAPackage: the source says whether it is ready and why not, a
+// package that another one waits for has no state, and nothing is applied.
+func TestTheGraphOfAPackage(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), graphTab(packagePage))
+	if got := g.ids(); len(got) != 2 || got[1] != nodeSource {
+		t.Fatalf("the boxes are %q, want the package and its source", got)
 	}
-	reg := func(page string, objs bool) string {
-		var s *site
-		if objs {
-			s = newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-		} else {
-			s = newSite(t, apitest.F1(t), apitest.AllowAll)
-		}
-		return mainOf(s.get(t, page).body)
+	src := g.box(t, nodeSource)
+	if !strings.Contains(wordsOf(src.a), "Kind not installed") || src.state() == "done" || src.state() == "" {
+		t.Errorf("the source reads %q with data-state=%q", wordsOf(src.a), src.state())
 	}
-	ok := reg("/instances/default/backup-provider?tab=graph", false)
-	if m := regexp.MustCompile(`<a class="node kind-object (standing-[a-z]+)[ "]`).FindStringSubmatch(ok); len(m) < 2 || m[1] != "standing-active" {
-		t.Errorf("backup-provider's registration node classes %v, want standing-active", m)
+	if said := attr(src.a, "aria-label"); !strings.Contains(said, "OCIRepository") || !strings.Contains(said, "podinfo-release") {
+		t.Errorf("the source is read aloud as %q", said)
 	}
-	if !strings.Contains(ok, ">Accepted · active</text>") {
-		t.Error("backup-provider's registration node does not say Accepted · active")
+	if got := strings.ToLower(wordsOf(g.sheet)); !strings.Contains(got, "nothing is applied yet") {
+		t.Errorf("the graph does not say that nothing is applied yet: %q", got)
 	}
-	refused := reg("/packages/pkg/provider?tab=graph", true)
-	m := regexp.MustCompile(`<a class="node kind-object (standing-[a-z]+)[ "][^>]*>(?s:.*?)</a>`).FindStringSubmatch(refused)
-	if len(m) < 2 || m[1] != "standing-refused" || !strings.Contains(m[0], ">ProviderMismatch</text>") {
-		t.Errorf("the refused holder's registration node: %v", m)
+	if got := strings.ToLower(wordsOf(levelAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), graphTab(podinfoPage)).sheet)); strings.Contains(got, "nothing is applied") {
+		t.Error("the graph of an app with objects says that nothing is applied")
 	}
-	if strings.Contains(m[0], "health-") {
-		t.Error("a registration node carries a health class beside its standing")
-	}
-}
 
-// TestRuntimeChildrenAreDashedAndNothingElseIs: dashed means made by the
-// cluster, and only a runtime child's outline is dashed.
-func TestRuntimeChildrenAreDashedAndNothingElseIs(t *testing.T) {
-	rules := parseCSS(readPortalCSS(t))
-	r, ok := ruleFor(rules, ".node.kind-runtime .node-box")
-	if !ok || r["stroke-dasharray"] == "" {
-		t.Errorf("a runtime child's box is not dashed: %v", r)
-	}
-	for _, rule := range rules {
-		if !strings.Contains(rule.selector, ".node") || strings.Contains(rule.selector, "kind-runtime") ||
-			strings.Contains(rule.selector, "-stamp") || strings.Contains(rule.selector, "pill") {
+	waits := newSite(t, packageWith(t, func(spec map[string]any) {
+		spec["dependsOn"] = []any{map[string]any{"name": "podinfo-base"}}
+	}), apitest.AllowAll)
+	g = levelAt(t, waits, graphTab(packagePage))
+	n := 0
+	for _, b := range g.boxes() {
+		if !strings.Contains(attr(b.a, "aria-label"), "podinfo-base") {
 			continue
 		}
-		if rule.decls["stroke-dasharray"] != "" {
-			t.Errorf("%s is dashed, but only a runtime child may be", rule.selector)
+		n++
+		if hasAttr(b.a, "data-state") || firstNode(b.a, isCircle) != nil {
+			t.Errorf("the package it depends on has the state %q, which nobody read", b.state())
 		}
 	}
-}
-
-// TestEdgeIsAnElbowWithoutAMarker: the route's four points are the
-// elbow's corners; the path is M p0 H p1.x V p3.y H p3.x, and no edge
-// carries an arrow marker.
-func TestEdgeIsAnElbowWithoutAMarker(t *testing.T) {
-	e := v1.GraphEdge{ID: "e", Kind: "owns", From: "a", To: "b", Route: []v1.GraphPoint{{X: 232, Y: 80}, {X: 256, Y: 80}, {X: 256, Y: 176}, {X: 280, Y: 176}}}
-	got, ok := edgeOf(&e, nil, 0)
-	if !ok || got.D != "M232 80 H256 V176 H280" {
-		t.Errorf("path %q, want M232 80 H256 V176 H280", got.D)
-	}
-	moved, _ := edgeOf(&e, nil, 264)
-	if moved.D != "M-32 80 H-8 V176 H16" {
-		t.Errorf("a path moved one column left reads %q", moved.D)
-	}
-	e.Route = e.Route[:3]
-	if _, ok := edgeOf(&e, nil, 0); ok {
-		t.Error("an edge without four route points was drawn")
-	}
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
-	if strings.Contains(main, "marker") {
-		t.Error("the graph still draws an arrow marker")
-	}
-	if rule, _ := ruleFor(parseCSS(readPortalCSS(t)), ".edge"); rule["stroke-width"] != "2" {
-		t.Errorf(".edge stroke-width %q, want 2", rule["stroke-width"])
-	}
-	for _, d := range regexp.MustCompile(`<path class="edge [^"]*" d="([^"]*)"`).FindAllStringSubmatch(main, -1) {
-		if !regexp.MustCompile(`^M-?\d+ -?\d+ H-?\d+ V-?\d+ H-?\d+$`).MatchString(d[1]) {
-			t.Errorf("edge path %q is not an elbow", d[1])
-		}
+	if n != 1 {
+		t.Errorf("%d boxes for the package it depends on, want one: %q", n, g.ids())
 	}
 }
 
-// TestGroupNodeAtRest: cert-manager at rest draws its three groups as a
-// stack under a hatch, with the kind line, family and counts of
-// design.md "Group nodes"; an unknown family reads "Configuration".
-func TestGroupNodeAtRest(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph").body)
-	for _, want := range []string{
-		">Group · 13 components</text>", ">RBAC</text>", ">Group · 1 component</text>", ">CRDs</text>",
-		`<rect class="node-stack"`, `fill="url(#instance-graph-ghatch)"`, `id="instance-graph-ghatch"`,
-	} {
-		if !strings.Contains(main, want) {
-			t.Errorf("cert-manager at rest lacks %s", want)
-		}
-	}
-	if !regexp.MustCompile(`>\d+ objects: \d+ kinds</text>`).MatchString(main) {
-		t.Error("no group node says its object and kind counts")
-	}
-	d := testDrawing()
-	n := v1.GraphNode{Kind: "group", ID: "g", Label: "x", Group: &v1.GraphGroup{Kind: "configuration", Family: "nonsense", Members: []string{"a", "b"}}}
-	got := d.nodeOf(&n)
-	if got.Label != "Configuration" || got.Kind != "Group · 2 components" || !strings.Contains(got.Class, "kind-group") {
-		t.Errorf("an unknown family draws %q on %q (%s), want Configuration", got.Label, got.Kind, got.Class)
-	}
-}
+// --- the drawing ---
 
-const certManagerID = "mi/cert-manager/cert-manager"
-
-// collapseHref is the href of the Collapse link labeled label on page.
-func collapseHref(page, label string) string {
-	m := regexp.MustCompile(`<a class="group-collapse" href="([^"]*)"[^>]*aria-label="` + label + `"`).FindStringSubmatch(page)
-	if len(m) < 2 {
-		return ""
-	}
-	return m[1]
-}
-
-// TestFrameOfAnExpandedGroup: the open RBAC group has one frame from the
-// components column to the last column across its band, with its header
-// and a Collapse link that drops the group and selects it.
-func TestFrameOfAnExpandedGroup(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	const rbac = "grp:configuration/" + certManagerID + "/rbac"
-	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&expand="+rbac).body)
-	if n := strings.Count(main, `class="group-frame"`); n != 1 {
-		t.Fatalf("%d frames, want 1", n)
-	}
-	frame := regexp.MustCompile(`<rect class="group-frame" x="(\d+)" y="(\d+)" width="(\d+)" height="(\d+)"`).FindStringSubmatch(main)
-	// Components column x 280 less 12; last column (Pods) x 1072 plus 216
-	// plus 12; the band is 26 rows (13 members, 26 objects) with 48 px
-	// above its first node and 24 px below its last.
-	if len(frame) < 5 || frame[1] != "268" || frame[3] != "1032" || frame[4] != "2544" {
-		t.Fatalf("frame %v, want x 268, width 1032 and height 2544", frame)
-	}
-	for _, want := range []string{">RBAC · 13 components · 26 objects</text>", `aria-label="Collapse RBAC"`} {
-		if !strings.Contains(main, want) {
-			t.Errorf("the frame lacks %s", want)
-		}
-	}
-	href := collapseHref(main, "Collapse RBAC")
-	if strings.Contains(href, "expand=") || !strings.Contains(href, "tab=graph") || !strings.Contains(href, "node=grp%3Aconfiguration%2Fmi%2Fcert-manager%2Fcert-manager%2Frbac") {
-		t.Errorf("Collapse link %q: want the graph tab, no expand, and node=<group>", href)
-	}
-}
-
-// TestCollapseKeepsTheOtherGroupsOpen: with two groups open there are two
-// frames, and the Collapse link of one still expands the other.
-func TestCollapseKeepsTheOtherGroupsOpen(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	const rbac = "grp:configuration/" + certManagerID + "/rbac"
-	const crds = "grp:configuration/" + certManagerID + "/crds"
-	two := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&expand="+rbac+"&expand="+crds).body)
-	if n := strings.Count(two, `class="group-frame"`); n != 2 {
-		t.Errorf("%d frames with two groups open, want 2", n)
-	}
-	href := collapseHref(two, "Collapse RBAC")
-	if !strings.Contains(href, "expand=grp%3Aconfiguration%2Fmi%2Fcert-manager%2Fcert-manager%2Fcrds") || strings.Contains(strings.Split(href, "node=")[0], "rbac") {
-		t.Errorf("Collapse of RBAC with CRDs open: %q", href)
-	}
-}
-
-// TestNoFrameUnderGroupOff: the ungrouped view draws no frame.
-func TestNoFrameUnderGroupOff(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	off := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&group=off&expand=grp:configuration/"+certManagerID+"/rbac").body)
-	if strings.Contains(off, "group-frame") {
-		t.Error("a frame is drawn under group=off")
-	}
-}
-
-func moduleGraph() v1.Graph {
-	return v1.Graph{
-		Root: "mi",
-		Layout: v1.GraphLayout{Width: 800, Height: 200, NodeWidth: 216, NodeHeight: 72,
-			Columns: []v1.GraphColumn{{Title: "Module", X: 16}, {Title: "Instance", X: 280}, {Title: "Components", X: 544}}},
-		Nodes: []v1.GraphNode{
-			{ID: "mod", Kind: "module", Label: "m", Column: 0, X: 16, Y: 44},
-			{ID: "mi", Kind: "instance", Label: "ns/i", Column: 1, X: 280, Y: 44},
-			{ID: "c", Kind: "component", Label: "web", Column: 2, X: 544, Y: 44},
-		},
-		Edges: []v1.GraphEdge{
-			{ID: "e1", Kind: "instantiates", From: "mod", To: "mi", Route: []v1.GraphPoint{{X: 232, Y: 80}, {X: 256, Y: 80}, {X: 256, Y: 80}, {X: 280, Y: 80}}},
-			{ID: "e2", Kind: "hasComponent", From: "mi", To: "c", Route: []v1.GraphPoint{{X: 496, Y: 80}, {X: 520, Y: 80}, {X: 520, Y: 80}, {X: 544, Y: 80}}},
-		},
-	}
-}
-
-// TestBuildGraphDropsTheModuleNode: the module node, its edge and its
-// column go, and the rest moves left by one column pitch; the document is
-// not changed, and a graph whose first column still holds a node stays.
-func TestBuildGraphDropsTheModuleNode(t *testing.T) {
-	g := moduleGraph()
-	out := buildGraph(g, graphParams{ID: "instance-graph", Page: "/instances/ns/i", Panel: "/instances/ns/i/node"})
-	if len(out.Nodes) != 2 || len(out.Edges) != 1 || out.Width != 800-264 {
-		t.Fatalf("%d nodes, %d edges, width %d; want 2, 1, 536", len(out.Nodes), len(out.Edges), out.Width)
-	}
-	if out.Columns[0].Title != "Instance" || out.Columns[0].X != 16 || out.Nodes[0].X != 16 || out.Nodes[1].X != 280 {
-		t.Errorf("columns %v, node x %d and %d: the instance should start at 16", out.Columns, out.Nodes[0].X, out.Nodes[1].X)
-	}
-	if out.Edges[0].D != "M232 80 H256 V80 H280" {
-		t.Errorf("edge path %q was not moved with the nodes", out.Edges[0].D)
-	}
-	if g.Nodes[1].X != 280 || g.Layout.Columns[0].Title != "Module" {
-		t.Error("buildGraph changed the document it was given")
-	}
-	g.Nodes[0].Kind = "object"
-	if kept := buildGraph(g, graphParams{ID: "instance-graph", Page: "/", Panel: "/node"}); kept.Width != 800 || kept.Columns[0].Title != "Module" {
-		t.Errorf("a graph with a node in its first column was moved: width %d, columns %v", kept.Width, kept.Columns)
-	}
-}
-
-// TestInstancePageStartsAtTheInstance: podinfo's graph page draws no module
-// node and no Module column.
-func TestInstancePageStartsAtTheInstance(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	podinfo := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
-	if strings.Contains(podinfo, "kind-module") || strings.Contains(podinfo, ">Module</text>") {
-		t.Error("podinfo's graph draws a module node or its column")
-	}
-	if !strings.Contains(podinfo, `<text class="col-title" x="16" y="20">Instance</text>`) {
-		t.Error("podinfo's graph does not start at the instance")
-	}
-}
-
-// TestLegendNamesTheThirdOriginOnlyOnAPackageGraph (AG-A3): a graph that
-// draws a source node adds the entry for its origin and says that
-// components and dependency packages are drawn the same way; an instance
-// graph has neither. The toolbar hint is the canvas's.
-func TestLegendNamesTheThirdOriginOnlyOnAPackageGraph(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	pkg := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body)
-	inst := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
-	const third = "Read by the controller, owned by Flux. Components and dependency packages are drawn the same way"
-	if !strings.Contains(between(pkg, `class="graph-legend"`, "</ul>"), third) {
-		t.Error("the package graph's legend lacks the third origin and its sentence")
-	}
-	if strings.Contains(between(inst, `class="graph-legend"`, "</ul>"), "Flux") || strings.Contains(inst, "dependency packages") {
-		t.Error("the instance graph's legend names the source origin")
-	}
-	for name, page := range map[string]string{"package": pkg, "instance": inst} {
-		legend := between(page, `class="graph-legend"`, "</ul>")
-		for _, want := range []string{"Applied by the controller", "Made by the cluster", "Group of configuration components", "Fill and outline: health", "<kbd>Ctrl</kbd> + scroll to zoom", "<kbd>Esc</kbd> to step back"} {
-			if !strings.Contains(legend, want) {
-				t.Errorf("the %s graph's legend lacks %q", name, want)
+// TestTheColumnsOfAGraphAreNamed: each column has its title, in its own
+// drawing, which stays when the boxes scroll.
+func TestTheColumnsOfAGraphAreNamed(t *testing.T) {
+	s := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
+	for page, root := range map[string]string{podinfoPage: "ModuleInstance", packagePage: "ModulePackage", cmPage: "ModuleInstance"} {
+		g := levelAt(t, s, graphTab(page))
+		heads := firstNode(g.sheet, func(n *html.Node) bool { return n.Data == "svg" && hasClass(n, "heads") })
+		var got []string
+		if heads != nil {
+			for _, n := range descendants(heads, withClass("col-name")) {
+				got = append(got, wordsOf(n))
 			}
 		}
-		if !strings.Contains(page, `<span class="hint">Select a box to see its details on the right.</span>`) {
-			t.Errorf("the %s graph's toolbar hint is not the canvas's", name)
+		if len(got) != 5 || got[0] != root || got[1] != "Component" || got[4] != "Pod" || slices.Contains(got, "") {
+			t.Errorf("%s: the columns are %q, want five from %s to Pod", page, got, root)
+		}
+		if heads != nil && !insideOf(heads, ".view") {
+			t.Errorf("%s: the titles do not stand in the part that scrolls", page)
 		}
 	}
-	// The package's source card uses the legend's words.
-	if !strings.Contains(pkg, `<span class="nc-origin">Read by the controller, owned by Flux</span>`) {
-		t.Error("the source node's card does not use the legend's origin words")
-	}
 }
 
-// TestGhostBoxOfAnInstance: an instance that applied nothing draws a
-// dashed 216 x 72 box and edge right of the root, its text broken into
-// tspans, and the viewBox widens to hold it.
-func TestGhostBoxOfAnInstance(t *testing.T) {
-	root := svgNode{ID: "mi", X: 16, Y: 44, W: 216, H: 72}
-	inst := svgGraph{RootID: "mi", Width: 280, Height: 132, Columns: []v1.GraphColumn{{X: 16}, {X: 280}}, Nodes: []svgNode{root}}
-	inst.addGhost(false)
-	g := inst.Ghost
-	if g == nil || g.X != 280 || g.Y != 44 || g.H != 72 || len(g.Lines) != 3 || inst.Width != 280+216+16 {
-		t.Fatalf("instance ghost %+v, width %d: want x 280, y 44, 3 lines in 72 px, width 512", g, inst.Width)
-	}
-	for _, l := range g.Lines {
-		if len([]rune(l.Text)) > ghostWidth {
-			t.Errorf("ghost line %q is longer than %d", l.Text, ghostWidth)
+// TestTheWiresOfAGraph: a wire for each edge, made of horizontal and vertical
+// parts from the edge of a box to the edge of another, and no arrowheads.
+func TestTheWiresOfAGraph(t *testing.T) {
+	elbow := regexp.MustCompile(`^M ?-?[\d.]+[ ,]-?[\d.]+( ?[HV] ?-?[\d.]+)+$`)
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	for _, page := range []string{podinfoPage, shopPage, packagePage} {
+		g := levelAt(t, s, graphTab(page))
+		drawn := g.ids()
+		got := map[string]int{}
+		for _, w := range descendants(g.sheet, withClass("wire")) {
+			if d := attr(w, "d"); w.Data != "path" || !elbow.MatchString(d) {
+				t.Errorf("%s: a wire is the <%s> %q, want M, H and V alone", page, w.Data, d)
+			}
+			got[attr(w, "data-from")+" > "+attr(w, "data-to")]++
+		}
+		for _, n := range descendants(g.sheet, func(*html.Node) bool { return true }) {
+			if n.Data == "marker" || hasAttr(n, "marker-end") || hasAttr(n, "marker-start") {
+				t.Errorf("%s: the graph has an arrowhead", page)
+			}
+		}
+		for _, e := range apiDoc[v1.Graph](t, s, page+"/graph?components=fold").Edges {
+			if slices.Contains(drawn, e.From) && slices.Contains(drawn, e.To) && got[e.From+" > "+e.To] != 1 {
+				t.Errorf("%s: %d wires from %s to %s, want one", page, got[e.From+" > "+e.To], e.From, e.To)
+			}
 		}
 	}
-	if g.D != "M232 80 H256 V80 H280" {
-		t.Errorf("ghost edge %q", g.D)
+}
+
+// TestTheKeyboardGoesDown: the boxes come in the order of a reader, from the
+// top to the bottom, each component before what it holds and before the next.
+func TestTheKeyboardGoesDown(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	p := graphTab(shopPage, "expand", shopComp("accounts"))
+	g := levelAt(t, s, p)
+	ids := g.ids()
+	if len(ids) == 0 || ids[0] != shopRoot {
+		t.Fatalf("the keyboard begins at %q, want the app", ids)
+	}
+	if got, want := attr(g.box(t, shopRoot).a, "tabindex"), "-1"; got == want {
+		t.Error("the keyboard cannot reach the app")
+	}
+	doc := apiDoc[v1.Graph](t, s, shopPage+"/graph?components=fold&expand="+url.QueryEscape(shopComp("accounts")))
+	y, parent := map[string]int{}, map[string]string{}
+	for _, n := range doc.Nodes {
+		y[n.ID] = n.Y
+	}
+	for _, e := range doc.Edges {
+		if slices.Contains([]string{"owns", "controls"}, e.Kind) {
+			parent[e.To] = e.From
+		}
+	}
+	at, last := "", -1
+	checked := 0
+	for _, id := range ids[1:] {
+		if up := parent[id]; up != "" {
+			for parent[up] != "" {
+				up = parent[up]
+			}
+			if up != at {
+				t.Errorf("%s comes after %s, and %s holds it", id, at, up)
+			}
+			if slices.Index(ids, parent[id]) > slices.Index(ids, id) {
+				t.Errorf("%s comes before %s, which made it", id, parent[id])
+			}
+			checked++
+			continue
+		}
+		if y[id] < last {
+			t.Errorf("%s comes after %s and stands above it", id, at)
+		}
+		at, last = id, y[id]
+	}
+	if checked < 10 {
+		t.Errorf("only %d boxes hang on a component, so the test checks little", checked)
 	}
 }
 
-// TestGhostBoxOfAPackage: a package that never fetched its source says so
-// in a taller box, below the source it draws in that column.
-func TestGhostBoxOfAPackage(t *testing.T) {
-	root := svgNode{ID: "mi", X: 16, Y: 44, W: 216, H: 72}
-	src := svgNode{ID: "src", X: 280, Y: 44, W: 216, H: 72}
-	pkg := svgGraph{RootID: "mi", Width: 512, Height: 132, Columns: []v1.GraphColumn{{X: 16}, {X: 280}}, Nodes: []svgNode{root, src}}
-	pkg.addGhost(true)
-	p := pkg.Ghost
-	if p == nil || p.Y != 140 || len(p.Lines) != 5 || p.H != 104 || pkg.Height != 140+104+16 {
-		t.Fatalf("package ghost %+v, height %d: want y 140 below the source, 5 lines in 104 px", p, pkg.Height)
-	}
-	if !strings.Contains(p.Lines[3].Text+" "+p.Lines[4].Text, "never fetched its source") {
-		t.Errorf("package ghost lines %+v lack the never-fetched sentence", p.Lines)
-	}
-}
-
-// TestGhostOnThePages: the F1 package page draws its ghost; an instance
-// with an inventory does not.
-func TestGhostOnThePages(t *testing.T) {
+// TestTheGraphHasItsTools: each button has a name, and the key says what the
+// two borders mean.
+func TestTheGraphHasItsTools(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if page := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body); !strings.Contains(page, `class="ghost-box"`) || !strings.Contains(page, "never fetched") {
-		t.Error("the F1 package page does not draw its ghost")
-	}
-	if page := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body); strings.Contains(page, "ghost") {
-		t.Error("an instance with an inventory draws a ghost")
-	}
-}
-
-// cardNodes are the nodes the card tests read: a ReplicaSet and its Pod, a
-// Deployment, a registration, a group, a source and the owner.
-func cardNodes() *drawing {
-	long := strings.Repeat("é", 300)
-	d := testDrawing(
-		v1.GraphNode{ID: "rs", Kind: "runtime", Label: "podinfo-7c9d", Ref: &v1.ObjectRef{Kind: "ReplicaSet", Namespace: "default", Name: "podinfo-7c9d"}, Replicas: i64(3),
-			Health: &v1.GraphHealth{State: "Degraded", Reason: "ReplicaFailure", Message: long}},
-		v1.GraphNode{ID: "pod", Kind: "runtime", Label: "podinfo-7c9d-x", Ref: &v1.ObjectRef{Kind: "Pod", Namespace: "default", Name: "podinfo-7c9d-x"}},
-		v1.GraphNode{ID: "dep", Kind: "object", Label: "podinfo", Ref: &v1.ObjectRef{Kind: "Deployment", Namespace: "default", Name: "podinfo"}},
-		v1.GraphNode{ID: "reg", Kind: "object", Label: "backup", Ref: &v1.ObjectRef{Kind: "TransformerRegistration", Name: "backup"},
-			Registration: &v1.GraphRegistration{Catalog: "testing.opmodel.dev/catalogs/controller/backup@v0", Version: "0.1.0", Verdict: "Accepted", Active: true}},
-		v1.GraphNode{ID: "grp", Kind: "group", Label: "x", Group: &v1.GraphGroup{Kind: "configuration", Family: "rbac"}},
-		v1.GraphNode{ID: "src", Kind: "source", Label: "OCIRepository podinfo-release", Ref: &v1.ObjectRef{Kind: "OCIRepository", Namespace: "pkg", Name: "podinfo-release"}},
-		v1.GraphNode{ID: "mi", Kind: "instance", Label: "default/backup-provider"},
-	)
-	d.g.Root = "mi"
-	d.controller["pod"] = "rs"
-	return d
-}
-
-// TestHoverCardFacts: the card says namespace/name, the health message cut
-// to 120 characters, the replicas and the hint.
-func TestHoverCardFacts(t *testing.T) {
-	d := cardNodes()
-	card := d.cardOf(&d.g.Nodes[0], "Runtime", false, "Degraded")
-	if card.Name != "default/podinfo-7c9d" || card.Fact != "Replicas: 3" || card.Hint != "Click for details" || card.Reason != "ReplicaFailure" {
-		t.Errorf("replica set card %+v", card)
-	}
-	if n := len([]rune(card.Message)); n != 120 || !strings.HasSuffix(card.Message, "…") {
-		t.Errorf("message is %d characters ending %q, want 120 ending with an ellipsis", n, card.Message[len(card.Message)-3:])
-	}
-	g := d.cardOf(&d.g.Nodes[4], "Group", false, "")
-	if g.Hint != "Click to expand" {
-		t.Errorf("a closed group's hint is %q", g.Hint)
-	}
-	d.expanded = []string{"grp"}
-	if h := d.cardOf(&d.g.Nodes[4], "Group", false, "").Hint; h != "Click for details" {
-		t.Errorf("an expanded group's hint is %q", h)
-	}
-	locked := v1.GraphNode{ID: "l", Kind: "object", Access: v1.AccessForbidden, Label: "secret-thing", Health: hp("Healthy", "ok")}
-	if c := d.cardOf(&locked, "Object", true, "Healthy"); c.Access == "" || c.Health != nil || c.Hint == "" {
-		t.Errorf("locked card %+v: want the access words, no health, and the hint", c)
+	for page, by := range map[string]string{podinfoPage: "opm-controller", cliPage: "opm-cli", packagePage: "opm-controller"} {
+		g := levelAt(t, s, graphTab(page))
+		var zooms []string
+		names := map[string]bool{}
+		for _, b := range descendants(g.sheet, func(n *html.Node) bool { return hasAttr(n, "data-zoom") || hasAttr(n, "data-graph-full") }) {
+			if hasAttr(b, "data-zoom") {
+				zooms = append(zooms, attr(b, "data-zoom"))
+			}
+			name := firstOf(attr(b, "aria-label"), wordsOf(b))
+			if b.Data != "button" || name == "" || names[name] {
+				t.Errorf("%s: <%s data-zoom=%q> has the name %q, want a button with a name of its own", page, b.Data, attr(b, "data-zoom"), name)
+			}
+			names[name] = true
+		}
+		slices.Sort(zooms)
+		if !slices.Equal(zooms, []string{"fit", "in", "one", "out"}) || g.has("data-graph-full") == nil {
+			t.Errorf("%s: the buttons are %q, want smaller, 100 %%, larger, fit and the full screen", page, zooms)
+		}
+		if one := firstNode(g.sheet, func(n *html.Node) bool { return attr(n, "data-zoom") == "one" }); !strings.Contains(wordsOf(one), "100") {
+			t.Errorf("%s: the button for 100 %% says %q", page, wordsOf(one))
+		}
+		var lines []string
+		for _, li := range descendants(firstNode(g.sheet, withClass("key")), isTag("li")) {
+			lines = append(lines, wordsOf(li))
+		}
+		if want := []string{"Applied by " + by, "Made by the cluster"}; !slices.Equal(lines, want) {
+			t.Errorf("%s: the key says %q, want %q", page, lines, want)
+		}
 	}
 }
 
-// TestHoverCardOrigins: the canvas's origin words, and a runtime child
-// naming the object that controls it.
-func TestHoverCardOrigins(t *testing.T) {
-	d := cardNodes()
-	for i, want := range map[int]string{
-		1: "Created by the cluster from ReplicaSet podinfo-7c9d",
-		2: "Applied by the controller",
-		4: "Display group",
-		5: "Read by the controller, owned by Flux",
-		6: "Reconciled by the controller",
+// --- a large app ---
+
+// TestTheGraphOfALargeApp: the number of boxes, the broken component open at
+// the top, and each other one a line with what it holds beside it.
+func TestTheGraphOfALargeApp(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll), graphTab(shopPage))
+	if got := g.shows(); got != "Shows 43 of 418 boxes" {
+		t.Errorf("above the graph stands %q, want %q", got, "Shows 43 of 418 boxes")
+	}
+	comps := g.components()
+	if len(comps) != 28 || comps[0] != shopComp("payments") {
+		t.Fatalf("the components are %q, want 28 with payments at the top", comps)
+	}
+	if got := g.open(); !slices.Equal(got, []string{shopComp("payments")}) {
+		t.Errorf("open are %q, want payments alone", got)
+	}
+	checkBox(t, g, shopComp("payments"), "error", "payments", "", "Component", "payments", "Degraded")
+	checkBox(t, g, shopPod, "error", "9wzrt", "CrashLoopBackOff", "Pod", "commerce-payments-7d9f8b6c5-9wzrt", "Degraded")
+	checkBox(t, g, shopComp("accounts"), "done", "accounts", "", "Component", "accounts", "Healthy", "6 objects", "3 Pods")
+	checkSums(t, g, shopComp("accounts"), "6 objects", "3 Pods")
+	checkSums(t, g, shopComp("mail-templates"), "", "")
+	checkSums(t, g, shopComp("payments"), "", "")
+	for _, id := range g.ids() {
+		if b := g.box(t, id); strings.HasPrefix(id, "comp:") || strings.HasPrefix(id, "grp:configuration/") {
+			if want := id == shopComp("payments"); attr(b.a, "aria-expanded") != map[bool]string{true: "true", false: "false"}[want] {
+				t.Errorf("%s has aria-expanded=%q", id, attr(b.a, "aria-expanded"))
+			}
+		} else if hasAttr(b.a, "aria-expanded") && !strings.HasPrefix(id, "grp:pods/") {
+			t.Errorf("%s says that it opens something", id)
+		}
+	}
+}
+
+// checkSums: the two boxes beside a folded component say the same as its
+// name, so the keyboard passes them. Without objects there is to be none.
+func checkSums(t *testing.T, g levelGraph, id, objects, pods string) {
+	t.Helper()
+	for what, want := range map[string]string{"objects": objects, "pods": pods} {
+		var found []*html.Node
+		for _, n := range descendants(g.sheet, func(n *html.Node) bool { return n.Data == "a" && attr(n, "data-sum") == what }) {
+			if attr(n, "data-sum-of") == id {
+				found = append(found, n)
+			}
+		}
+		if want == "" {
+			if len(found) > 0 {
+				t.Errorf("%s has a box for its %s beside it", id, what)
+			}
+			continue
+		}
+		if len(found) != 1 || !strings.Contains(wordsOf(found[0]), want) {
+			t.Errorf("%s has %d boxes for its %s, want one that says %q", id, len(found), what, want)
+			continue
+		}
+		if attr(found[0], "tabindex") != "-1" || isBox(found[0]) {
+			t.Errorf("the box %q of %s is in the order of the keyboard, or is counted", want, id)
+		}
+	}
+}
+
+// follow goes where the box of a line leads.
+func (g levelGraph) follow(t *testing.T, s *site, id string) (levelGraph, url.Values) {
+	t.Helper()
+	a := g.box(t, id).a
+	q := query(t, a)
+	checkAddress(t, attr(a, "href"))
+	return levelAt(t, s, attr(a, "href")), q
+}
+
+// checkAddress: a link stays on the tab, and never holds what only a live
+// refresh says.
+func checkAddress(t *testing.T, href string) {
+	t.Helper()
+	q := mustQuery(t, href)
+	if q.Get("tab") != "graph" || q.Has("first") || q.Has("folds") {
+		t.Errorf("a link of the graph leads to %s, want the tab Graph without first and folds", href)
+	}
+}
+
+// TestALineOpensWhereItStands: a press on a folded line opens it, and a second
+// one another; both are open, the address names both, and no line moved.
+func TestALineOpensWhereItStands(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	first := levelAt(t, s, graphTab(shopPage))
+	pay, acc, cat := shopComp("payments"), shopComp("accounts"), shopComp("catalog")
+	one, _ := first.follow(t, s, acc)
+	two, q := one.follow(t, s, cat)
+	if got := two.open(); !slices.Equal(got, []string{acc, cat, pay}) {
+		t.Errorf("open are %q, want payments and the two that were pressed", got)
+	}
+	if !slices.Contains(q["expand"], acc) || !slices.Contains(q["expand"], cat) {
+		t.Errorf("the address has expand=%q, want both", q["expand"])
+	}
+	if got, want := two.components(), first.components(); !slices.Equal(got, want) {
+		t.Errorf("the lines stand as %q, want the order of before, %q", got, want)
+	}
+	// Pressed again, it folds, and the others stay.
+	folded, q := two.follow(t, s, acc)
+	if got := folded.open(); !slices.Equal(got, []string{cat, pay}) || slices.Contains(q["expand"], acc) {
+		t.Errorf("open are %q with expand=%q, want accounts folded and the others open", got, q["expand"])
+	}
+	// The two boxes beside a folded line open it too.
+	for _, sum := range descendants(first.sheet, func(n *html.Node) bool { return n.Data == "a" && attr(n, "data-sum-of") == acc }) {
+		if got := levelAt(t, s, attr(sum, "href")).open(); !slices.Equal(got, []string{acc, pay}) {
+			t.Errorf("the box %q opens %q, want accounts beside payments", wordsOf(sum), got)
+		}
+	}
+}
+
+// TestABrokenComponentFolds: what is open because it is broken folds too, and
+// the address says so; a press opens it again.
+func TestABrokenComponentFolds(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	pay := shopComp("payments")
+	folded, q := levelAt(t, s, graphTab(shopPage)).follow(t, s, pay)
+	if !slices.Equal(q["close"], []string{pay}) || slices.Contains(q["expand"], pay) {
+		t.Errorf("the address has close=%q and expand=%q, want payments in close", q["close"], q["expand"])
+	}
+	if got := folded.open(); len(got) != 0 {
+		t.Errorf("open are %q, want none", got)
+	}
+	checkBox(t, folded, pay, "error", "payments", "", "Degraded")
+	checkSums(t, folded, pay, "6 objects", "3 Pods")
+	open, q := folded.follow(t, s, pay)
+	if got := open.open(); !slices.Equal(got, []string{pay}) || slices.Contains(q["close"], pay) {
+		t.Errorf("pressed again, open are %q with close=%q", got, q["close"])
+	}
+}
+
+// TestOpenAllAndFoldAll: two links for the whole graph.
+func TestOpenAllAndFoldAll(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	g := levelAt(t, s, graphTab(shopPage, "expand", shopComp("accounts"), "close", shopComp("payments")))
+	openAll, foldAll := g.has("data-open-all"), g.has("data-fold-all")
+	if openAll == nil || foldAll == nil || wordsOf(openAll) != "Open all" || wordsOf(foldAll) != "Fold all" {
+		t.Fatalf("the links read %q and %q, want %q and %q", wordsOf(openAll), wordsOf(foldAll), "Open all", "Fold all")
+	}
+	if q := query(t, openAll); !slices.Equal(q["expand"], []string{"all"}) || q.Has("close") {
+		t.Errorf("%q leads to %s", wordsOf(openAll), attr(openAll, "href"))
+	}
+	if q := query(t, foldAll); !slices.Equal(q["close"], []string{"all"}) || q.Has("expand") {
+		t.Errorf("%q leads to %s", wordsOf(foldAll), attr(foldAll, "href"))
+	}
+	all := levelAt(t, s, attr(openAll, "href"))
+	if got := all.shows(); got != "418 boxes" || len(all.components()) != 61 {
+		t.Errorf("with all open stands %q above %d components, want 418 boxes and 61 components", got, len(all.components()))
+	}
+	// One of them folds, and the others stay open.
+	less, _ := all.follow(t, s, shopComp("accounts"))
+	if got, want := len(less.open()), len(all.open())-1; got != want || slices.Contains(less.open(), shopComp("accounts")) {
+		t.Errorf("%d are open after one was folded, want %d", got, want)
+	}
+	none := levelAt(t, s, attr(foldAll, "href"))
+	if got := none.open(); len(got) != 0 {
+		t.Errorf("with all folded, open are %q", got)
+	}
+	// And one of them opens.
+	if more, _ := none.follow(t, s, shopComp("accounts")); !slices.Equal(more.open(), []string{shopComp("accounts")}) {
+		t.Errorf("open are %q after one was opened, want it alone", more.open())
+	}
+}
+
+// TestAFamilyOpensWithAFrame: the box of a family says what it stands for,
+// and opens into a frame around its components.
+func TestAFamilyOpensWithAFrame(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	g := levelAt(t, s, graphTab(cmPage))
+	if b := g.box(t, cmRBAC); attr(b.a, "aria-expanded") != "false" || !strings.Contains(wordsOf(b.a), "RBAC") || !strings.Contains(attr(b.a, "aria-label"), "13 components") {
+		t.Errorf("the family reads %q, %q with aria-expanded=%q", wordsOf(b.a), attr(b.a, "aria-label"), attr(b.a, "aria-expanded"))
+	}
+	frames := func(g levelGraph) []string {
+		found := descendants(g.sheet, func(n *html.Node) bool { return n.Data == "rect" && hasClass(n, "frame") })
+		out := make([]string, 0, len(found))
+		for _, r := range found {
+			out = append(out, attr(r, "data-frame-for"))
+		}
+		return out
+	}
+	if got := frames(g); len(got) != 0 {
+		t.Errorf("a closed family has a frame: %q", got)
+	}
+	open, _ := g.follow(t, s, cmRBAC)
+	if got := frames(open); !slices.Equal(got, []string{cmRBAC}) || attr(open.box(t, cmRBAC).a, "aria-expanded") != "true" {
+		t.Errorf("the frames are %q with aria-expanded=%q, want one for the family", got, attr(open.box(t, cmRBAC).a, "aria-expanded"))
+	}
+	for _, id := range membersOfRBAC(t, s) {
+		if b := open.box(t, id); attr(b.a, "aria-expanded") != "false" {
+			t.Errorf("%s has aria-expanded=%q in its family, want it folded", id, attr(b.a, "aria-expanded"))
+		}
+	}
+	if again, _ := open.follow(t, s, cmRBAC); len(frames(again)) != 0 {
+		t.Error("a press on the open family leaves it open")
+	}
+}
+
+// TestManyPodsFoldAtTheirParent: 14 Pods are one box, which opens, and the
+// box of their parent folds them.
+func TestManyPodsFoldAtTheirParent(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	isPod := func(id string) bool { return strings.HasPrefix(id, "obj:_/Pod/commerce/commerce-storefront-") }
+	g := levelAt(t, s, graphTab(shopPage, "expand", shopComp("storefront")))
+	i := slices.IndexFunc(g.ids(), func(id string) bool { return strings.HasPrefix(id, "grp:pods/") })
+	if i < 0 || slices.ContainsFunc(g.ids(), isPod) {
+		t.Fatalf("the 14 Pods are not one box: %q", g.ids())
+	}
+	group := g.ids()[i]
+	if b := g.box(t, group); !strings.Contains(wordsOf(b.a), "14 Pods") || attr(b.a, "aria-expanded") != "false" || attr(b.a, "data-made") != "cluster" {
+		t.Errorf("the box of the Pods reads %q, aria-expanded=%q, data-made=%q", wordsOf(b.a), attr(b.a, "aria-expanded"), attr(b.a, "data-made"))
+	}
+	open, q := g.follow(t, s, group)
+	if n := len(slices.DeleteFunc(open.ids(), func(id string) bool { return !isPod(id) })); n != 14 || !slices.Contains(q["expand"], group) {
+		t.Errorf("%d Pods are drawn with expand=%q, want 14", n, q["expand"])
+	}
+	folds := open.has("data-fold-pods")
+	if folds == nil || folds.Data != "a" || wordsOf(folds)+namesOf(folds) == "" {
+		t.Fatal("the open Pods have no link with a name that folds them")
+	}
+	checkAddress(t, attr(folds, "href"))
+	again := levelAt(t, s, attr(folds, "href"))
+	if slices.ContainsFunc(again.ids(), isPod) || !slices.Contains(again.ids(), group) || !slices.Contains(again.open(), shopComp("storefront")) {
+		t.Errorf("after that the boxes are %q, want the Pods as one box in the open component", again.ids())
+	}
+}
+
+// --- the graph and the tree ---
+
+// TestTheTreeOfALargeApp: the objects of the broken component stand in the
+// tree, and each other component is one line.
+func TestTheTreeOfALargeApp(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	o := overviewAt(t, s, shopPage)
+	ids := o.lineIDs()
+	if !slices.Contains(ids, shopPod) || !slices.Contains(ids, shopDown) {
+		t.Errorf("the tree lacks the objects of the broken component: %q", ids)
+	}
+	for _, id := range ids {
+		if strings.HasPrefix(id, "obj:") && !strings.Contains(id, "payments") {
+			t.Errorf("the tree shows %s of a component that is folded", id)
+		}
+	}
+	if first := slices.IndexFunc(ids, func(id string) bool { return strings.HasPrefix(id, "comp:") }); first < 0 || ids[first] != shopComp("payments") {
+		t.Errorf("the first component of the tree is not the broken one: %q", ids)
+	}
+}
+
+// TestALineOfTheTreeOpens: a component that is folded is a line with its
+// counts, and a press on it opens it beside the one that is open.
+func TestALineOfTheTreeOpens(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	o := overviewAt(t, s, shopPage)
+	l := o.line(t, shopComp("accounts"))
+	words := l.words()
+	if !strings.Contains(words, "6 objects") || !strings.Contains(words, "3 Pods") {
+		t.Errorf("the folded line reads %q, want its counts", words)
+	}
+	for id, want := range map[string]string{shopComp("accounts"): "false", shopComp("payments"): "true"} {
+		if a := o.line(t, id).first(func(n *html.Node) bool { return hasAttr(n, "aria-expanded") }); attr2(a, "aria-expanded") != want {
+			t.Errorf("the line of %s has aria-expanded=%q, want %q", id, attr2(a, "aria-expanded"), want)
+		}
+	}
+	a := l.first(func(n *html.Node) bool { return n.Data == "a" && hasAttr(n, "aria-expanded") })
+	if a == nil {
+		t.Fatal("the folded line has no link that opens it")
+	}
+	if q := query(t, a); q.Has("first") || q.Has("folds") {
+		t.Errorf("the line leads to %s", attr(a, "href"))
+	}
+	open := overviewAt(t, s, attr(a, "href"))
+	if got := open.lineIDs(); !slices.Contains(got, "obj:apps/Deployment/commerce/commerce-accounts") || !slices.Contains(got, shopPod) {
+		t.Errorf("after the press the tree has %q, want the objects of both", got)
+	}
+}
+
+// attr2 is attr of a node that may be missing.
+func attr2(n *html.Node, key string) string {
+	if n == nil {
+		return ""
+	}
+	return attr(n, key)
+}
+
+// TestWhatIsOpenIsOpenInBoth: the graph and the tree open and fold the same.
+func TestWhatIsOpenIsOpenInBoth(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	g, _ := levelAt(t, s, graphTab(shopPage, "close", shopComp("payments"))).follow(t, s, shopComp("accounts"))
+	tab := linkSaying(firstNode(g.main, withClass("tabs")), "Overview")
+	if tab == nil {
+		t.Fatal("the page has no tab Overview")
+	}
+	o := overviewAt(t, s, attr(tab, "href"))
+	ids := o.lineIDs()
+	if !slices.Contains(ids, "obj:apps/Deployment/commerce/commerce-accounts") || slices.Contains(ids, shopDown) {
+		t.Errorf("the tree at %s has %q, want the objects of accounts and not those of payments", attr(tab, "href"), ids)
+	}
+	back := linkSaying(firstNode(o.main, withClass("tabs")), "Graph")
+	if got := levelAt(t, s, attr2(back, "href")).open(); !slices.Equal(got, []string{shopComp("accounts")}) {
+		t.Errorf("back in the graph, open are %q, want accounts alone", got)
+	}
+}
+
+// --- a live update ---
+
+// TestARefreshAsksForWhatIsOnTheScreen: after a rollout that heals the broken
+// component and breaks another, the refreshed page has the same order and the
+// same open, and only the circles are new.
+func TestARefreshAsksForWhatIsOnTheScreen(t *testing.T) {
+	before := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	after := newSite(t, apitest.F1WithCommerce(t, true), apitest.AllowAll)
+	pay, acc, cat := shopComp("payments"), shopComp("accounts"), shopComp("catalog")
+	p := graphTab(shopPage, "expand", cat, "node", shopRoot)
+	g := levelAt(t, before, p)
+	kept := g.kept(t)
+	if got := slices.Sorted(slices.Values(kept["expand"])); !slices.Equal(got, []string{cat, pay}) {
+		t.Errorf("data-keep has expand=%q, want what is open, catalog and payments", got)
+	}
+	if got := slices.DeleteFunc(slices.Clone(kept["first"]), func(id string) bool { return !strings.HasPrefix(id, "comp:") }); !slices.Equal(got, g.components()) {
+		t.Errorf("data-keep has first=%q, want the components in their order, %q", got, g.components())
+	}
+	if kept.Get("folds") != "1" {
+		t.Errorf("data-keep has folds=%q, want 1", kept.Get("folds"))
+	}
+	r := levelAt(t, after, refreshed(t, p, kept))
+	if got, want := r.components(), g.components(); !slices.Equal(got, want) {
+		t.Errorf("the refreshed lines are %q, want the order of before", got)
+	}
+	if got := r.open(); !slices.Equal(got, []string{cat, pay}) {
+		t.Errorf("after the refresh, open are %q, want catalog and payments", got)
+	}
+	if a, b := r.box(t, pay).state(), r.box(t, acc).state(); a != "done" || b != "error" {
+		t.Errorf("payments is %q and accounts %q, want done and error", a, b)
+	}
+	if r.side == nil {
+		t.Error("the refresh closed the details")
+	}
+	if got := r.kept(t); !slices.Equal(got["first"], kept["first"]) || got.Get("folds") != "1" {
+		t.Errorf("the refreshed page forgets its order: %q", got)
+	}
+	for _, a := range descendants(r.main, isTag("a")) {
+		if q := query(t, a); q.Has("first") || q.Has("folds") {
+			t.Errorf("a link of the refreshed page holds what only a refresh says: %s", attr(a, "href"))
+			break
+		}
+	}
+}
+
+// TestLoadedAgainTheOrderIsNew: what is broken now stands first and is open.
+func TestLoadedAgainTheOrderIsNew(t *testing.T) {
+	after := newSite(t, apitest.F1WithCommerce(t, true), apitest.AllowAll)
+	acc, cat := shopComp("accounts"), shopComp("catalog")
+	again := levelAt(t, after, graphTab(shopPage, "expand", cat, "node", shopRoot))
+	if got := again.components(); len(got) == 0 || got[0] != acc {
+		t.Errorf("loaded again the lines begin with %q, want accounts", got[:min(3, len(got))])
+	}
+	if got := again.open(); !slices.Equal(got, []string{acc, cat}) {
+		t.Errorf("loaded again, open are %q, want accounts and catalog", got)
+	}
+}
+
+// TestASmallAppGrows: an app that passes 40 boxes while its page is open stays
+// open completely, and folds when the page is loaded again.
+func TestASmallAppGrows(t *testing.T) {
+	before, after := newSite(t, apitest.F1WithKiosk(t, false), apitest.AllowAll), newSite(t, apitest.F1WithKiosk(t, true), apitest.AllowAll)
+	p := graphTab(kioskPage)
+	g := levelAt(t, before, p)
+	if got := g.shows(); got != "38 boxes" {
+		t.Errorf("above the graph stands %q, want 38 boxes", got)
+	}
+	kept := g.kept(t)
+	if kept.Get("folds") != "0" {
+		t.Errorf("data-keep has folds=%q, want 0", kept.Get("folds"))
+	}
+	if got := levelAt(t, after, refreshed(t, p, kept)); got.shows() != "43 boxes" {
+		t.Errorf("after the refresh stands %q, want all 43 boxes", got.shows())
+	}
+	if got := levelAt(t, after, p); !strings.HasPrefix(got.shows(), "Shows ") || len(got.open()) != 0 {
+		t.Errorf("loaded again stands %q with %q open, want it folded", got.shows(), got.open())
+	}
+	// The other way: a large app that shrinks still folds.
+	large := levelAt(t, after, p).kept(t)
+	if got := levelAt(t, before, refreshed(t, p, large)); large.Get("folds") != "1" || len(got.open()) != 0 || !strings.HasPrefix(got.shows(), "Shows ") {
+		t.Errorf("an app that shrinks shows %q with %q open, want it folded as before", got.shows(), got.open())
+	}
+}
+
+// TestTheTreeKeepsItsLines: the tree carries the same for a refresh as the
+// graph, and keeps its order and what is open.
+func TestTheTreeKeepsItsLines(t *testing.T) {
+	before := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	after := newSite(t, apitest.F1WithCommerce(t, true), apitest.AllowAll)
+	comps := func(o overview) []string {
+		return slices.DeleteFunc(o.lineIDs(), func(id string) bool { return !strings.HasPrefix(id, "comp:") })
+	}
+	o := overviewAt(t, before, shopPage)
+	kept := keptBy(t, o.tree)
+	if !slices.Equal(kept["expand"], []string{shopComp("payments")}) || kept.Get("folds") != "1" || len(kept["first"]) < 28 {
+		t.Errorf("the tree keeps %q", kept)
+	}
+	r := overviewAt(t, after, refreshed(t, shopPage, kept))
+	if got, want := comps(r), comps(o); !slices.Equal(got, want) {
+		t.Errorf("the refreshed lines are %q, want %q", got, want)
+	}
+	if ids := r.lineIDs(); !slices.Contains(ids, shopDown) || slices.Contains(ids, "obj:apps/Deployment/commerce/commerce-accounts") {
+		t.Errorf("the refreshed tree has %q, want the objects of payments and not those of accounts", ids)
+	}
+	if circle, _ := r.line(t, shopComp("accounts")).state(); circle != "error" {
+		t.Errorf("accounts has the circle %q after it broke", circle)
+	}
+}
+
+// TestTheGraphIsReadOnce: each part that follows live, the counts beside the
+// tabs too, comes from one read of the graph.
+func TestTheGraphIsReadOnce(t *testing.T) {
+	api, reads := apitest.New(t, apitest.F1(t), apitest.AllowAll), 0
+	s := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/graph") {
+			reads++
+		}
+		api.ServeHTTP(w, r)
+	}))
+	g := levelAt(t, s, graphTab(podinfoPage, "node", nodePod))
+	for id, want := range map[string]string{"count-resources": "5", "count-events": "18"} {
+		if got := wordsOf(findByID(g.main, id)); got != want {
+			t.Errorf("#%s beside the tab says %q, want %s", id, got, want)
+		}
+	}
+	if reads != 1 {
+		t.Errorf("the page read the graph %d times, want once", reads)
+	}
+	if g.side == nil {
+		t.Fatal("the details are not open")
+	}
+	for name, n := range map[string]*html.Node{"the graph": g.sheet, "the details": g.side, "the head": findByID(g.main, "owner-head")} {
+		if n == nil || !follows(n, "instance:default/podinfo") {
+			t.Errorf("%s does not follow the app", name)
+		}
+	}
+}
+
+// --- the details ---
+
+// TestABoxOpensItsDetails: a press on a box that is no line opens the details
+// of its object at the right, on the same tab, and marks it.
+func TestABoxOpensItsDetails(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	first := levelAt(t, s, graphTab(shopPage, "expand", shopComp("accounts")))
+	for _, id := range []string{shopDown, shopPod, shopRoot} {
+		g, q := first.follow(t, s, id)
+		if g.side == nil || attr(g.side, "data-node") != id || q.Get("node") != id {
+			t.Fatalf("a press on %s leads to %s, want its details", id, attr(first.box(t, id).a, "href"))
+		}
+		if got := g.open(); !slices.Equal(got, first.open()) {
+			t.Errorf("open are %q beside the details, want %q", got, first.open())
+		}
+		var marked []string
+		for _, b := range g.boxes() {
+			if attr(b.a, "aria-current") == "true" {
+				marked = append(marked, b.id)
+			}
+		}
+		if !slices.Equal(marked, []string{id}) {
+			t.Errorf("marked are %q, want %s", marked, id)
+		}
+		views, order, _ := viewsOf(t, g.side)
+		if !slices.Equal(order, []string{"About", "Events", "YAML"}) {
+			t.Errorf("the details of %s have the tabs %q", id, order)
+			continue
+		}
+		for _, a := range views {
+			checkAddress(t, attr(a, "href"))
+		}
+		yaml := levelAt(t, s, attr(views["YAML"], "href"))
+		if yaml.side == nil || firstNode(yaml.side, isTag("pre")) == nil || attr(yaml.box(t, id).a, "aria-current") != "true" {
+			t.Errorf("the tab YAML of %s shows no document beside its marked box", id)
+		}
+		done := findByID(g.side, "details-close")
+		checkClose(t, g.side, shopPage)
+		checkAddress(t, attr2(done, "href"))
+	}
+}
+
+// TestFoldingClosesTheDetailsOfWhatItHides: details of a box that goes away go
+// too, and those of any other stay.
+func TestFoldingClosesTheDetailsOfWhatItHides(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	pay, acc := shopComp("payments"), shopComp("accounts")
+	g := levelAt(t, s, graphTab(shopPage, "node", shopPod, "expand", acc))
+	if g.side == nil {
+		t.Fatal("the details of the Pod are not open")
+	}
+	if after, q := g.follow(t, s, pay); after.side != nil || q.Has("node") {
+		t.Errorf("payments folds to node=%q, want the details of its Pod closed", q.Get("node"))
+	}
+	if after, _ := g.follow(t, s, acc); after.side == nil {
+		t.Error("another line that folds closes the details")
+	}
+}
+
+// TestTheDetailsLeadToTheGraph: the details of an object lead to its box, and
+// to the component that it belongs to, from both tabs.
+func TestTheDetailsLeadToTheGraph(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for name, side := range map[string]*html.Node{
+		"the Overview": overviewAt(t, s, detailsPage(podinfoPage, nodePod, "")).side,
+		"the Graph":    levelAt(t, s, graphTab(podinfoPage, "node", nodePod)).side,
 	} {
-		if got := d.cardOf(&d.g.Nodes[i], "x", false, "").Origin; got != want {
-			t.Errorf("%s: origin %q, want %q", d.g.Nodes[i].ID, got, want)
+		if side == nil {
+			t.Fatalf("%s: the details are not open", name)
+		}
+		in := firstNode(side, func(n *html.Node) bool { return n.Data == "a" && hasAttr(n, "data-in-graph") })
+		if wordsOf(in) != "Show in the graph" {
+			t.Errorf("%s: the details have no link %q", name, "Show in the graph")
+			continue
+		}
+		if q := query(t, in); q.Get("tab") != "graph" || q.Get("focus") != nodePod || q.Get("node") != nodePod {
+			t.Errorf("%s: %q leads to %s", name, wordsOf(in), attr(in, "href"))
+		}
+		comp := firstNode(side, func(n *html.Node) bool { return n.Data == "a" && hasAttr(n, "data-component") })
+		if comp == nil || !strings.Contains(wordsOf(comp), "podinfo") || query(t, comp).Get("node") != nodeComponent {
+			t.Errorf("%s: the details do not lead to the component: %s", name, attr2(comp, "href"))
+			continue
+		}
+		if got, want := query(t, comp).Get("tab"), map[string]string{"the Graph": "graph"}[name]; got != want {
+			t.Errorf("%s: the component opens on the tab %q", name, got)
+		}
+	}
+	// The component has no component of its own.
+	if side := overviewAt(t, s, detailsPage(podinfoPage, nodeComponent, "")).side; side == nil || firstNode(side, func(n *html.Node) bool { return hasAttr(n, "data-component") }) != nil {
+		t.Error("the details of the component lead to its component")
+	}
+}
+
+// --- what one box belongs to ---
+
+// full are the boxes that are not faint.
+func (g levelGraph) full() []string {
+	out := []string{}
+	for _, b := range g.boxes() {
+		if !hasClass(b.a, "faint") {
+			out = append(out, b.id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestWhatABoxBelongsTo: with focus, the box and all that is above and below it
+// stand out, until "Show everything".
+func TestWhatABoxBelongsTo(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	everything := levelAt(t, s, graphTab(podinfoPage)).ids()
+	slices.Sort(everything)
+	for id, want := range map[string][]string{
+		nodePod:       {nodePodinfo, nodeComponent, nodeDeployment, nodeReplicaSet, nodePod},
+		nodeService:   {nodePodinfo, nodeComponent, nodeService},
+		nodeComponent: everything,
+		nodePodinfo:   everything,
+	} {
+		g := levelAt(t, s, graphTab(podinfoPage, "focus", id, "node", id))
+		want = slices.Sorted(slices.Values(want))
+		if got := g.full(); !slices.Equal(got, want) {
+			t.Errorf("focus on %s leaves %q in full, want %q", id, got, want)
+		}
+		all := g.has("data-show-all")
+		if all == nil || wordsOf(all) != "Show everything" {
+			t.Errorf("focus on %s has no link %q", id, "Show everything")
+			continue
+		}
+		checkAddress(t, attr(all, "href"))
+		if q := query(t, all); q.Has("focus") || q.Get("node") != id {
+			t.Errorf("%q leads to %s, want node and no focus", wordsOf(all), attr(all, "href"))
+		}
+		after := levelAt(t, s, attr(all, "href"))
+		if !slices.Equal(after.full(), everything) || after.side == nil || after.has("data-show-all") != nil {
+			t.Errorf("after %q the boxes in full are %q, and the details are open: %t", wordsOf(all), after.full(), after.side != nil)
+		}
+	}
+	// A box that is not there makes nothing faint.
+	if got := levelAt(t, s, graphTab(podinfoPage, "focus", "obj:_/Pod/default/gone")).full(); !slices.Equal(got, everything) {
+		t.Errorf("focus on what is gone leaves %q in full", got)
+	}
+}
+
+// TestFocusOpensTheWay: a Pod of a component that is folded is drawn, also
+// when the address folds its component.
+func TestFocusOpensTheWay(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	acc := shopComp("accounts")
+	const pod = "obj:_/Pod/commerce/commerce-accounts-84c6f7d5b-x2kqp"
+	for name, p := range map[string]string{"folded": graphTab(shopPage, "focus", pod), "folded by name": graphTab(shopPage, "focus", pod, "close", acc)} {
+		g := levelAt(t, s, p)
+		if !slices.Contains(g.ids(), pod) || !slices.Contains(g.open(), acc) {
+			t.Errorf("%s: open are %q, want accounts with the Pod", name, g.open())
+			continue
+		}
+		if got := g.full(); !slices.Contains(got, pod) || slices.Contains(got, shopPod) || slices.Contains(got, shopComp("search")) {
+			t.Errorf("%s: in full are %q", name, got)
 		}
 	}
 }
 
-// TestHoverCardOfARegistration: its standing, its catalog and the owner
-// that provides it.
-func TestHoverCardOfARegistration(t *testing.T) {
-	d := cardNodes()
-	r := d.cardOf(&d.g.Nodes[3], "Object", false, "")
-	if r.Standing == nil || r.Standing.Text != "Accepted · active" || r.Catalog != "Catalog: testing.opmodel.dev/catalogs/controller/backup@v0 0.1.0 · Provider: default/backup-provider" {
-		t.Errorf("registration card %+v", r)
+// TestTheResourcesLeadToTheirBoxes: each row of the table leads to the graph
+// with its box in full, also where its component or family is folded.
+func TestTheResourcesLeadToTheirBoxes(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	links := descendants(findByID(parsed(t, s.get(t, cmPage+"?tab=resources").body), "components"), withClass("row-link"))
+	if len(links) < 42 {
+		t.Fatalf("%d rows, want each object of the inventory", len(links))
+	}
+	for _, a := range links {
+		id := query(t, a).Get("focus")
+		if g := levelAt(t, s, attr(a, "href")); id == "" || !slices.Contains(g.full(), id) {
+			t.Errorf("%s does not lead to a box in full", attr(a, "href"))
+		}
 	}
 }
 
-// TestHostileTextInTheDrawingIsEscaped: cluster text in a node's lines, a
-// card, the frame header and the ghost leaves the template escaped.
-func TestHostileTextInTheDrawingIsEscaped(t *testing.T) {
-	d := testDrawing(
-		v1.GraphNode{ID: hostile, Kind: "object", Label: hostile, Ref: &v1.ObjectRef{Kind: hostile, Namespace: hostile, Name: hostile},
-			Health: &v1.GraphHealth{State: "Degraded", Reason: hostile, Message: hostile}, Replicas: i64(1),
-			Registration: &v1.GraphRegistration{Catalog: hostile, Version: hostile, Verdict: "Refused", Reason: hostile}},
-		v1.GraphNode{ID: "src", Kind: "source", Label: hostile, Ref: &v1.ObjectRef{Kind: hostile, Name: hostile},
-			SourceState: &v1.SourceState{Access: "ok", State: "notReady", Reason: hostile, Message: hostile}},
-		v1.GraphNode{ID: "m", Kind: "component", Label: hostile, MemberOf: configGroupPrefix + hostile + "/" + hostile},
-	)
-	d.g.Root = hostile
-	d.g.Layout.Columns = []v1.GraphColumn{{Title: hostile, X: 16}}
-	out := svgGraph{ID: "g", RootID: hostile, Width: 600, Height: 200, Columns: d.columns(), Frames: d.frames(d.columns())}
-	for i := range d.g.Nodes {
-		out.Nodes = append(out.Nodes, d.nodeOf(&d.g.Nodes[i]))
-		out.Nodes[i].Card.ID = "c" + strings.Repeat("x", i)
-	}
-	out.addGhost(true)
-	if len(out.Frames) != 1 {
-		t.Fatalf("%d frames, want 1", len(out.Frames))
-	}
-	html := renderGraph(t, out)
-	for _, raw := range []string{"<script>alert", "<img src=x"} {
-		if strings.Contains(html, raw) {
-			t.Errorf("the graph renders cluster text as markup: %q", raw)
+// --- what a graph never does ---
+
+// TestEveryGraphIsSound: the page is accessible, holds no code and no id
+// twice, and writes cluster text as text.
+func TestEveryGraphIsSound(t *testing.T) {
+	fine, hostileSite := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll), newSite(t, hostileF1(t), apitest.AllowAll)
+	for _, p := range []string{graphTab(podinfoPage), graphTab(podinfoPage, "focus", nodePod, "node", nodePod), graphTab(packagePage), graphTab(providerPage),
+		graphTab(shopPage), graphTab(shopPage, "expand", "all"), graphTab(cmPage, "expand", cmRBAC)} {
+		g := levelAt(t, fine, p)
+		checkAccessible(t, p, g.body)
+		checkNoInlineCode(t, p, g.body)
+		seen := map[string]bool{}
+		for _, n := range descendants(parsed(t, g.body), func(n *html.Node) bool { return attr(n, "id") != "" }) {
+			if seen[attr(n, "id")] {
+				t.Errorf("%s repeats the id %q", p, attr(n, "id"))
+			}
+			seen[attr(n, "id")] = true
+		}
+		for _, a := range descendants(g.sheet, isTag("a")) {
+			if !strings.HasPrefix(attr(a, "href"), strings.SplitN(p, "?", 2)[0]+"?") {
+				t.Errorf("%s: %q is a link to %q, want the page itself, also without script", p, namesOf(a)+wordsOf(a), attr(a, "href"))
+			}
+		}
+		if strings.HasPrefix(p, shopPage) {
+			continue
+		}
+		if h := levelAt(t, hostileSite, p); strings.Contains(h.body, "<script>alert") || strings.Contains(h.body, "<img src=x") {
+			t.Errorf("%s writes cluster text as markup", p)
 		}
 	}
-	if !strings.Contains(html, "&lt;script&gt;") {
-		t.Error("no hostile text reached the graph, so the test checks nothing")
+}
+
+// TestAHostileNameIsText: a name with markup stands in a box as text.
+func TestAHostileNameIsText(t *testing.T) {
+	const bad = `<img src=x onerror=alert(1)>`
+	api := rewriting(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), func(_ string, doc map[string]any) {
+		nodes, _ := doc["nodes"].([]any)
+		for _, n := range nodes {
+			if n := n.(map[string]any); n["id"] == nodeComponent {
+				n["label"] = bad
+			}
+		}
+	})
+	g := levelAt(t, mount(t, api), graphTab(podinfoPage))
+	if b := g.box(t, nodeComponent); !strings.Contains(attr(b.a, "aria-label"), bad) {
+		t.Errorf("the box is read aloud as %q, want the whole name", attr(b.a, "aria-label"))
 	}
-	if strings.Contains(html, " style=") {
-		t.Error("the graph carries a style attribute")
+	if strings.Contains(g.body, "<img src=x") {
+		t.Error("a name of the cluster is markup on the page")
+	}
+}
+
+// TestAGraphThatCannotBeShown: no part of a graph stands where the app may not
+// be read or is not there; a graph that cannot be read says so.
+func TestAGraphThatCannotBeShown(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	denied := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances"))
+	for name, tc := range map[string]struct {
+		res    result
+		status int
+		says   string
+	}{
+		"signed out": {s.get(t, graphTab(podinfoPage), anonymous), http.StatusUnauthorized, "You are not signed in"},
+		"no such":    {s.get(t, graphTab("/instances/default/nope")), http.StatusNotFound, "Not found."},
+		"locked":     {denied.get(t, graphTab(podinfoPage)), http.StatusOK, "you may not read this"},
+	} {
+		if tc.res.status != tc.status || !strings.Contains(tc.res.body, tc.says) {
+			t.Errorf("%s = %d, want %d and %q", name, tc.res.status, tc.status, tc.says)
+		}
+		doc := parsed(t, tc.res.body)
+		if findByID(doc, "graph") != nil || firstNode(doc, isBox) != nil || firstNode(doc, withClass("shell")) == nil && tc.status != http.StatusUnauthorized {
+			t.Errorf("%s: parts of a graph stand there, or the page is not in the new frame", name)
+		}
+	}
+
+	api := apitest.New(t, apitest.F1(t), apitest.AllowAll)
+	broken := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/graph") {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(failedCluster))
+			return
+		}
+		api.ServeHTTP(w, r)
+	}))
+	res := broken.get(t, graphTab(podinfoPage))
+	main := findByID(parsed(t, res.body), "main")
+	if res.status != http.StatusOK || findByID(main, "owner-head") == nil || !strings.Contains(wordsOf(main), "upstream_unavailable") {
+		t.Errorf("a graph that cannot be read = %d: %s", res.status, wordsOf(main))
+	}
+}
+
+// TestTheGraphInsideTheCluster: the portal in the cluster shows no text of the
+// controller beside its graph either.
+func TestTheGraphInsideTheCluster(t *testing.T) {
+	const apiBase = "/api/v1alpha1/clusters/default"
+	local, in := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll), newInClusterSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
+	checked := 0
+	for _, page := range []string{packagePage, refusedPage, podinfoPage} {
+		g := levelAt(t, in, graphTab(page, "node", attr(levelAt(t, in, graphTab(page)).boxes()[0].a, "data-node")))
+		for _, text := range controllerTexts(t, local.get(t, apiBase+page).body) {
+			checked++
+			if strings.Contains(wordsOf(g.main)+namesOf(g.main), text) {
+				t.Errorf("%s shows the text of the controller %q", page, text)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Error("the local read API serves no text of the controller, so the test checks nothing")
 	}
 }

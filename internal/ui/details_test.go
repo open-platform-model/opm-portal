@@ -120,25 +120,31 @@ func checkClose(t *testing.T, side *html.Node, page string) {
 }
 
 // TestTheDetailsKeepWhatIsOpen: to open, to change the tab and to close leave
-// the groups of the tree as they are.
+// the components and groups of the tree as they are.
 func TestTheDetailsKeepWhatIsOpen(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	open := overviewAt(t, s, cmPage+"?expand="+url.QueryEscape(cmRBAC))
 	const member = "comp:mi/cert-manager/cert-manager/controller-issuers-rbac"
-	a := open.line(t, member).opener(t)
+	want := []string{member, cmRBAC}
+	page := overviewAt(t, s, cmPage+"?"+url.Values{"expand": want}.Encode())
+	at := slices.Index(page.lineIDs(), member)
+	if at < 0 || at+1 == len(page.lineIDs()) || !strings.HasPrefix(page.lineIDs()[at+1], "obj:") {
+		t.Fatalf("an open component shows no object below it: %q", page.lineIDs())
+	}
+	object := page.lineIDs()[at+1]
+	a := page.line(t, object).opener(t)
 	if a == nil {
-		t.Fatalf("the line of %s does not open its details", member)
+		t.Fatalf("the line of %s does not open its details", object)
 	}
 	o := overviewAt(t, s, attr(a, "href"))
-	if o.side == nil || attr(o.side, "data-node") != member {
-		t.Fatalf("%s does not open the details of %s", attr(a, "href"), member)
+	if o.side == nil || attr(o.side, "data-node") != object {
+		t.Fatalf("%s does not open the details of %s", attr(a, "href"), object)
 	}
-	if !slices.Contains(o.lineIDs(), member) {
+	if !slices.Contains(o.lineIDs(), object) {
 		t.Error("the details closed the group of the tree")
 	}
 	for _, link := range append(descendants(firstNode(o.side, withClass("tabs")), isTag("a")), findByID(o.side, "details-close")) {
-		if got := query(t, link)["expand"]; !slices.Equal(got, []string{cmRBAC}) {
-			t.Errorf("the link %q forgets the open group: %s", wordsOf(link)+namesOf(link), attr(link, "href"))
+		if got := query(t, link)["expand"]; !slices.Equal(slices.Sorted(slices.Values(got)), want) {
+			t.Errorf("the link %q forgets what is open: %s", wordsOf(link)+namesOf(link), attr(link, "href"))
 		}
 	}
 }

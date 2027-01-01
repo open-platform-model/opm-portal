@@ -26,6 +26,7 @@ import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -84,14 +85,15 @@ def new_page(browser, base, path, reduced=None, width=1440):
     page.clock.install(time=T0)
     page.clock.pause_at(T0 + timedelta(seconds=1))
     page.goto(base + path)
-    page.wait_for_selector(f'.node[data-node="{DEPLOY}"]')
+    page.wait_for_selector("#detail .frag-h")
     page.clock.run_for(100)
     return page
 
 
 def activate(page, node):
-    page.locator(f'.node[data-node="{node}"]').first.focus()
-    page.keyboard.press("Enter")
+    """Asks for the panel of a node into #detail, as a press in the old frame does."""
+    page.evaluate("([url]) => { htmx.ajax('GET', url, {source: '#detail', target: '#detail', select: 'unset', swap: 'innerHTML'}); }",
+                  [PODINFO + "/node?id=" + quote(node, safe="")])
 
 
 def run(p, engine, base):
@@ -109,7 +111,7 @@ def run(p, engine, base):
 
     try:
         # 1. A panel request held: nothing at 900 ms, everything at 1100 ms, nothing on arrival.
-        page = new_page(browser, base, PODINFO + "?tab=graph")
+        page = new_page(browser, base, PODINFO + "?tab=resources")
         panel = Held(page, lambda url: "/node?" in url)
         before = page.evaluate(STATE)
         activate(page, DEPLOY)
@@ -201,8 +203,8 @@ def run(p, engine, base):
 
         # 4. A 500, an abort and a pair of panel requests each end the bar.
         for how in ("a 500 answer", "an aborted request", "two panel requests"):
-            page.goto(base + PODINFO + "?tab=graph")
-            page.wait_for_selector(f'.node[data-node="{DEPLOY}"]')
+            page.goto(base + PODINFO + "?tab=resources")
+            page.wait_for_selector("#detail .frag-h")
             page.clock.run_for(100)
             held = Held(page, lambda url: "/node?" in url)
             activate(page, DEPLOY)
@@ -233,8 +235,8 @@ def run(p, engine, base):
             page.unroute_all()
 
         # 5. The stream's background refresh is not an htmx request: it shows neither.
-        page.goto(base + PODINFO + "?tab=graph")
-        page.wait_for_selector(f'.node[data-node="{DEPLOY}"]')
+        page.goto(base + PODINFO + "?tab=resources")
+        page.wait_for_selector("#detail .frag-h")
         page.clock.run_for(100)
         seen = []
         page.on("request", lambda r: seen.append(r.resource_type + " " + r.url))
@@ -256,7 +258,7 @@ def run(p, engine, base):
 
         # 6. Reduced motion: the bar is drawn and does not move.
         page.close()
-        page = new_page(browser, base, PODINFO + "?tab=graph", reduced="reduce")
+        page = new_page(browser, base, PODINFO + "?tab=resources", reduced="reduce")
         panel = Held(page, lambda url: "/node?" in url)
         activate(page, DEPLOY)
         panel.wait(1, page)
@@ -268,7 +270,7 @@ def run(p, engine, base):
 
         # 7. At 360 px the bar and the line add no sideways scroll (TestBrowserPhone's measure).
         page.close()
-        page = new_page(browser, base, PODINFO + "?tab=graph", width=360)
+        page = new_page(browser, base, PODINFO + "?tab=resources", width=360)
         panel = Held(page, lambda url: "/node?" in url)
         activate(page, DEPLOY)
         panel.wait(1, page)

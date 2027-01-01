@@ -16,18 +16,17 @@ Checks, each printing one line per page, then exiting 1 if any failed:
    measure to rise above 360, so a layout change that blinds the measure fails the test.
 2. Each page's measure is at most 360. A failing page lists up to six elements whose right edge is
    past 360 and that have no scrolling ancestor.
-3. The details panel filled by script (portal:D19): on /instances/default/podinfo?tab=graph the podinfo-podinfo
-   node is activated from the keyboard, the script waits until #detail .frag-h reads
-   podinfo-podinfo, and the measure with the panel filled is at most 360. The panel holds the
+3. The details panel of an object (portal:D19): on the Resources tab of /instances/default/podinfo at the
+   Deployment the script waits until #detail .frag-h reads podinfo-podinfo, and the measure with
+   the panel filled is at most 360. The panel holds the
    widest content a selection adds (kinds, long names, two badges with labels).
 
 4. The owner pages' identity cards (OP-A5): on the four pages of OWNER_PAGES the identity card's .facts list
    computes to one grid column at this width (below 520 px), and the page holds 360 px with the Applied,
    Health and Provider blocks, their attempt strip and the tips in it.
 
-5. The Graph and Resources tabs (OP-A5): on `?tab=graph` and `?tab=resources` of OWNER_TABS_PAGES, with the
-   details panel at rest, the page's scrollWidth is at most 360 (the Graph frame may scroll inside itself).
-   On the Resources tabs the table's header row is not displayed (it is clipped to a 1 px box and stays in
+5. The Resources tab (OP-A5): on `?tab=resources` of OWNER_TABS_PAGES, with the details panel at rest, the
+   page's scrollWidth is at most 360. The table's header row is not displayed (it is clipped to a 1 px box and stays in
    the accessibility tree), every displayed body row computes to display block as a card no wider than the
    viewport, and the member rows of a closed configuration group (cert-manager) compute to display none
    until the group's <details> opens, and to display block after.
@@ -43,8 +42,8 @@ Checks, each printing one line per page, then exiting 1 if any failed:
    displayed, and every displayed body row computes to display block as a card no wider than the viewport.
    The provider instance has a "What it provides" row; the refused package says it provides nothing.
 
-8. The graph frame takes the overflow: on the cert-manager Graph tab the frame's scrollWidth exceeds its
-   clientWidth (the graph is wider than 360 px), and the page's measure stays at most 360.
+8. The view of the graph takes the overflow: on the cert-manager Graph tab the scrollWidth of `#graph .view`
+   exceeds its clientWidth (the graph is wider than 360 px), and the page's measure stays at most 360.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
 """
@@ -57,23 +56,22 @@ from playwright.sync_api import sync_playwright
 WIDTH = 360
 HEIGHT = 640
 
-# The graph page whose frame must scroll inside itself.
+# The graph page whose view must scroll inside itself.
 GRAPH_PAGE = "/instances/cert-manager/cert-manager?tab=graph"
 
-# The page and node of the details-panel step.
-PANEL_PAGE = "/instances/default/podinfo?tab=graph"
-DEPLOY = "obj:apps/Deployment/default/podinfo-podinfo"
+# The page of the details-panel step.
+PANEL_PAGE = "/instances/default/podinfo?tab=resources&node=obj:apps/Deployment/default/podinfo-podinfo"
 
 # The owner pages whose identity card the facts check reads (OP-A5): an instance, a large instance, a
 # provider instance and a package.
 OWNER_PAGES = [
-    "/instances/default/podinfo?tab=graph",
-    "/instances/cert-manager/cert-manager?tab=graph",
-    "/instances/default/backup-provider?tab=graph",
-    "/packages/pkg/podinfo?tab=graph",
+    "/instances/default/podinfo?tab=resources",
+    "/instances/cert-manager/cert-manager?tab=resources",
+    "/instances/default/backup-provider?tab=resources",
+    "/packages/pkg/podinfo?tab=resources",
 ]
 
-# The pages whose Graph and Resources tabs step 5 opens, with the details panel at rest.
+# The pages whose Resources tab step 5 opens, with the details panel at rest.
 OWNER_TABS_PAGES = [
     "/instances/default/podinfo",
     "/instances/cert-manager/cert-manager",
@@ -280,21 +278,17 @@ def run(p, engine, base, paths):
             shoot(page, len(paths) + 1)
 
         for path in OWNER_TABS_PAGES:
-            for tab in ("graph", "resources"):
-                url = f"{path}?tab={tab}"
-                open_page(page, base + url)
-                width = page.evaluate(MEASURE)
-                rest = page.locator("#detail .frag-h").count() == 1
-                ok = width <= WIDTH and rest
-                if tab == "resources":
-                    ok = check_table(engine, page, url) and ok
-                if ok:
-                    print(f"{engine}: {url} scrollWidth {width}, the panel at rest")
-                    continue
-                failed.append(url + " (owner tab)")
-                past = page.evaluate(PAST_EDGE, WIDTH)
-                print(f"{engine}: FAIL {url} scrollWidth {width} (panel at rest {rest}); past the edge: {'; '.join(past) or 'none found'}")
-                shoot(page, len(paths) + 2)
+            url = f"{path}?tab=resources"
+            open_page(page, base + url)
+            width = page.evaluate(MEASURE)
+            rest = page.locator("#detail .frag-h").count() == 1
+            if check_table(engine, page, url) and width <= WIDTH and rest:
+                print(f"{engine}: {url} scrollWidth {width}, the panel at rest")
+                continue
+            failed.append(url + " (owner tab)")
+            past = page.evaluate(PAST_EDGE, WIDTH)
+            print(f"{engine}: FAIL {url} scrollWidth {width} (panel at rest {rest}); past the edge: {'; '.join(past) or 'none found'}")
+            shoot(page, len(paths) + 2)
 
         for path in OWNER_TEXT_PAGES:
             for tab in ("events", "logs", "yaml"):
@@ -346,8 +340,6 @@ def run(p, engine, base, paths):
             shoot(page, len(paths) + 4)
 
         open_page(page, base + PANEL_PAGE)
-        page.locator(f'.node[data-node="{DEPLOY}"]').first.focus()
-        page.keyboard.press("Enter")
         page.wait_for_function(
             "() => { const h = document.querySelector('#detail .frag-h'); return !!h && h.textContent.trim() === 'podinfo-podinfo'; }")
         page.wait_for_timeout(300)
@@ -362,16 +354,16 @@ def run(p, engine, base, paths):
 
         open_page(page, base + GRAPH_PAGE)
         frame_scroll, frame_client, page_width = page.evaluate(
-            "[document.querySelector('.graph-frame').scrollWidth, document.querySelector('.graph-frame').clientWidth, " + MEASURE + "]")
+            "() => { const v = document.querySelector('#graph .view'); return [v ? v.scrollWidth : 0, v ? v.clientWidth : 0, " + MEASURE + "]; }")
         if frame_scroll > frame_client and page_width <= WIDTH:
-            print(f"{engine}: {GRAPH_PAGE} the graph frame scrolls ({frame_scroll} over {frame_client}) and the page holds {page_width}")
+            print(f"{engine}: {GRAPH_PAGE} the view of the graph scrolls ({frame_scroll} over {frame_client}) and the page holds {page_width}")
         else:
-            failed.append(GRAPH_PAGE + " (the frame takes the overflow)")
-            print(f"{engine}: FAIL {GRAPH_PAGE} frame scrollWidth {frame_scroll} client {frame_client}, page {page_width}")
+            failed.append(GRAPH_PAGE + " (the view takes the overflow)")
+            print(f"{engine}: FAIL {GRAPH_PAGE} view scrollWidth {frame_scroll} client {frame_client}, page {page_width}")
             shoot(page, len(paths) + 1)
     finally:
         browser.close()
-    total = len(paths) + 2 + len(OWNER_PAGES) + 2 * len(OWNER_TABS_PAGES) + 3 * len(OWNER_TEXT_PAGES) + len(OWNER_PROVIDER_PAGES)
+    total = len(paths) + 2 + len(OWNER_PAGES) + len(OWNER_TABS_PAGES) + 3 * len(OWNER_TEXT_PAGES) + len(OWNER_PROVIDER_PAGES)
     print(f"{engine}: {total - len(failed)} of {total} checks hold {WIDTH} px")
     return not failed
 

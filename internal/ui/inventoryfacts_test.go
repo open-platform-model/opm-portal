@@ -72,7 +72,7 @@ func TestRootPanelShowsTheInventory(t *testing.T) {
 		t.Errorf("podinfo root facts: %v", frag)
 	}
 	// The resting panel the page renders in place carries the same facts.
-	detail := between(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body), `id="detail"`, "</aside>")
+	detail := between(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body), `id="detail"`, "</aside>")
 	if rest := factsOfPanel(detail); rest["Inventory"] != "2 objects" || rest["Inventory revision"] != "1" {
 		t.Errorf("the panel at rest: %v", rest)
 	}

@@ -119,6 +119,37 @@ func F1PackageHolder(t testing.TB) []*unstructured.Unstructured {
 	return readmodeltest.WithPackageHolder(t, F1(t))
 }
 
+// The constructed apps that F1WithCommerce and F1WithKiosk add, and how many
+// boxes the graph of each has.
+const (
+	CommerceNamespace = readmodeltest.CommerceNamespace
+	CommerceName      = readmodeltest.CommerceName
+	CommerceBoxes     = readmodeltest.CommerceBoxes
+	KioskNamespace    = readmodeltest.KioskNamespace
+	KioskName         = readmodeltest.KioskName
+	KioskBoxes        = readmodeltest.KioskBoxes
+)
+
+// F1WithCommerce is F1 with a very large app that has one broken component,
+// or with the same app after a rollout that healed it and broke another, as
+// readmodeltest.WithApp constructs it (not captured).
+func F1WithCommerce(t testing.TB, rolledOut bool) []*unstructured.Unstructured {
+	t.Helper()
+	a := readmodeltest.Commerce()
+	if rolledOut {
+		a = readmodeltest.CommerceRolledOut(t)
+	}
+	return readmodeltest.WithApp(t, F1(t), a)
+}
+
+// F1WithKiosk is F1 with an app that is just small enough to be open
+// completely, or with the same app and 5 more Pods, as readmodeltest.WithApp
+// constructs it (not captured).
+func F1WithKiosk(t testing.TB, grew bool) []*unstructured.Unstructured {
+	t.Helper()
+	return readmodeltest.WithApp(t, F1(t), readmodeltest.Kiosk(grew))
+}
+
 // New serves the read API in local mode over objs. Reviews for Caller
 // follow rule; the reader may read everything. A request is Caller's when
 // it carries SessionCookie with SessionValue.

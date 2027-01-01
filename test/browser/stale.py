@@ -27,18 +27,17 @@ Checks, each printing one line, exit 1 on the first failure:
    the top. Shift+Tab to a link above the viewport and a fragment link leave the target below the
    header, with the banner and without it.
 
-8. The details panel follows its page (the Graph tab, the Deployment node selected): the object
-   changes (the pages render over the image-break capture, a topic upsert arrives), and the panel and
-   the graph node agree on the new health, the node stays selected and the address keeps `node`.
+8. The details panel follows its page (the Resources tab at the Deployment): the object changes (the
+   pages render over the image-break capture, a topic upsert arrives), and the panel and the row of the
+   object agree on the new health, the panel stays the Deployment's and the address keeps `node`.
 9. Focus on the panel's YAML link, and on its Clear selection pill, is on the same control of the new
    panel after a replacement.
 10. A YAML view does not follow: after a change its text and element stay, a note appears with a
     `time` (datetime, UTC title, data-relative) and the words "The object may have changed since";
     "Reload this view" shows the object's current YAML and no note.
 11. A request into the panel that is open during a change keeps its response; the refresh runs once
-    the request has ended and leaves the selected node's panel.
-12. The selected node's object is gone: the panel returns to the resting node and `node` leaves the
-    address.
+    the request has ended and leaves the view that was asked for.
+12. The object of the panel is gone: the panel says so and shows no state of it.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
 """
@@ -160,7 +159,7 @@ class Run:
         sec = (browser_ms + (self.served_ms - self.load_ms)) // 1000
         return datetime.fromtimestamp(sec, tz=timezone.utc)
 
-    def new_page(self, path=PATH + "?tab=graph", width=1280, height=800):
+    def new_page(self, path=PATH + "?tab=resources", width=1280, height=800):
         if self.page is not None:
             self.page.context.close()
         ctx = self.browser.new_context(viewport={"width": width, "height": height})
@@ -384,26 +383,24 @@ def steps(r: Run) -> bool:
 
 DEPLOY = "obj:apps/Deployment/default/podinfo-podinfo"
 POD = "obj:_/Pod/default/podinfo-podinfo-d9585d794-67j74"
-SERVICE = "obj:_/Service/default/podinfo-podinfo"
-GRAPH = PATH + "?tab=graph&node="
+PANEL_PAGE = PATH + "?tab=resources&node="
 UPSERT = 'event: upsert\ndata: {"topic":"instance:default/podinfo"}'
 
 PANEL = """() => {
     const d = document.getElementById("detail");
     const hp = d.querySelector(".axes .health");
-    const node = document.querySelector('.node[data-node="%s"]');
+    const row = [...document.querySelectorAll("#components tr.res")].find((tr) =>
+        tr.cells[0].textContent.trim() === "Deployment" && tr.textContent.includes("podinfo-podinfo"));
     const tok = (el) => el ? ((el.getAttribute("class") || "").match(/health-\\w+/) || [""])[0] : "";
-    const sel = document.querySelector('.node[aria-current="true"]');
     const v = d.querySelector("[data-view]");
     return {
         follow: d.getAttribute("data-follow"), topics: d.getAttribute("data-topics"),
-        panelHealth: tok(hp), nodeHealth: tok(node), search: location.search,
-        selected: sel ? sel.getAttribute("data-node") : "",
+        panelHealth: tok(hp), rowHealth: tok(row && row.querySelector("[class*=health-]")), search: location.search,
         heading: (d.querySelector("h2") || {textContent: ""}).textContent.trim(),
         kicker: (d.querySelector(".kicker") || {textContent: ""}).textContent.trim(),
         view: v ? v.getAttribute("data-view") : "",
     };
-}""" % DEPLOY
+}"""
 
 NOTE = """() => {
     const n = document.querySelector("#detail [data-view] > .stale-note");
@@ -444,14 +441,14 @@ def replaced(page):
 
 
 def panel_steps(r: Run) -> bool:
-    page = r.new_page(GRAPH + quote(DEPLOY))
+    page = r.new_page(PANEL_PAGE + quote(DEPLOY))
     page.wait_for_selector("#detail .axes .health")
     s0 = page.evaluate(PANEL)
-    if not r.check(s0["follow"] == s0["topics"] and (s0["topics"] or "").startswith("instance:") and s0["selected"] == DEPLOY and "node=" in s0["search"],
-                   f"8: a node panel follows its topic ({s0['follow']!r}), the node is selected"):
+    if not r.check(s0["follow"] == s0["topics"] and (s0["topics"] or "").startswith("instance:") and s0["rowHealth"] and "node=" in s0["search"],
+                   f"8: the panel of an object follows its topic ({s0['follow']!r}), its row says {s0['rowHealth']!r}"):
         return False
 
-    # 8. The object changes: graph and panel agree on the new health.
+    # 8. The object changes: row and panel agree on the new health.
     mark(page)
     r.ctl("render", mode="broken")
     r.ctl("send", frame=UPSERT)
@@ -459,8 +456,8 @@ def panel_steps(r: Run) -> bool:
         return False
     settle(page)
     s1 = page.evaluate(PANEL)
-    if not r.check(s1["panelHealth"] == s1["nodeHealth"] and s1["panelHealth"] != s0["panelHealth"] and s1["selected"] == DEPLOY and "node=" in s1["search"],
-                   f"8: after the change the panel ({s1['panelHealth']}) and the node ({s1['nodeHealth']}) agree, were {s0['panelHealth']}; the node stays selected, the address keeps node"):
+    if not r.check(s1["panelHealth"] == s1["rowHealth"] and s1["panelHealth"] != s0["panelHealth"] and s1["heading"] == s0["heading"] and "node=" in s1["search"],
+                   f"8: after the change the panel ({s1['panelHealth']}) and the row ({s1['rowHealth']}) agree, were {s0['panelHealth']}; the panel stays, the address keeps node"):
         return False
 
     # 9. Focus on a panel link, and on the Clear selection pill, survives a replacement.
@@ -509,13 +506,13 @@ def panel_steps(r: Run) -> bool:
         return False
 
     # 11. A request into the panel that is open during a change keeps its response.
-    page = r.new_page(GRAPH + quote(DEPLOY))
+    page = r.new_page(PANEL_PAGE + quote(DEPLOY))
     page.wait_for_selector("#detail .axes .health")
     mark(page)
-    held = Held(page, "**/instances/default/podinfo/node?*")
-    page.evaluate("(n) => document.querySelector('.node[data-node=\"' + n + '\"]').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}))", SERVICE)
-    page.wait_for_timeout(300)
-    if not r.check(len(held.routes) == 1, f"11: the panel request of the Service node is held ({len(held.routes)})"):
+    held = Held(page, lambda url: "/instances/default/podinfo/object?" in url)
+    page.locator('#detail [data-focus-key="panel-yaml"]').click()
+    r.until(lambda: held.routes, "the request of the YAML view", step_ms=100)
+    if not r.check(len(held.routes) == 1, f"11: the request of the YAML view is held ({len(held.routes)})"):
         return False
     r.ctl("render", mode="broken")
     r.ctl("send", frame=UPSERT)
@@ -526,21 +523,19 @@ def panel_steps(r: Run) -> bool:
     page.unroute_all()
     settle(page, 2000)
     s4 = page.evaluate(PANEL)
-    if not r.check(s4["selected"] == SERVICE and "Service" in page.inner_text("#detail") and "Deployment" not in page.inner_text("#detail").split("Edges")[0][:120],
-                   f"11: the panel the request returned is the one shown ({s4['kicker']!r}, {s4['search']})"):
+    if not r.check(s4["view"] == "yaml" and "podinfo-podinfo" in s4["heading"],
+                   f"11: the view the request returned is the one shown ({s4['view']!r}, {s4['heading']!r})"):
         return False
 
-    # 12. The selected node is gone.
-    page = r.new_page(GRAPH + quote(POD))
+    # 12. The object of the panel is gone.
+    page = r.new_page(PANEL_PAGE + quote(POD))
     page.wait_for_selector("#detail .axes .health")
     r.ctl("render", mode="broken")
     r.ctl("send", frame=UPSERT)
-    if not r.until(lambda: "node=" not in page.evaluate("location.search"), "the address to stop naming the node", step_ms=100):
+    gone = "The graph has no such node any more."
+    if not r.until(lambda: gone in page.inner_text("#detail"), "the panel to say that the object is gone", step_ms=100):
         return False
-    settle(page, 1500)
-    s5 = page.evaluate(PANEL)
-    if not r.check(s5["selected"] == "" and "no such node" not in page.inner_text("#detail") and s5["kicker"] != "",
-                   f"12: the selection cleared and the panel is the resting node's ({s5['kicker']!r}, {s5['heading']!r})"):
+    if not r.check("Healthy" not in page.inner_text("#detail"), "12: the panel says that the object is gone, and shows no state of it"):
         return False
     return True
 

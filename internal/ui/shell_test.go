@@ -18,7 +18,7 @@ import (
 // filters by.
 func TestHeaderNamesTheConnection(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/instances/default/podinfo?tab=graph", "/nope"} {
+	for _, path := range []string{"/", "/instances/default/podinfo?tab=resources", "/nope"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		for _, want := range []string{
@@ -109,7 +109,7 @@ func TestHeaderWithoutAVersion(t *testing.T) {
 func TestHeaderWhenTheClusterDocumentFails(t *testing.T) {
 	s := mount(t, clusterAs(apitest.New(t, apitest.F1(t), apitest.AllowAll), http.StatusServiceUnavailable,
 		`{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`))
-	res := s.get(t, "/instances/default/podinfo?tab=graph")
+	res := s.get(t, "/instances/default/podinfo?tab=resources")
 	if res.status != http.StatusOK || !strings.Contains(mainOf(res.body), `id="health-card"`) {
 		t.Fatalf("the page did not render: %d", res.status)
 	}
@@ -198,7 +198,7 @@ func TestOldListsRedirectToInstalled(t *testing.T) {
 			t.Errorf("GET %s = %d to %q; want 308 to %q", path, res.status, res.header.Get("Location"), want)
 		}
 	}
-	if res := s.get(t, "/instances/default/podinfo?tab=graph"); res.status != http.StatusOK {
+	if res := s.get(t, "/instances/default/podinfo?tab=resources"); res.status != http.StatusOK {
 		t.Errorf("an instance page answers %d; only the lists redirect", res.status)
 	}
 }
@@ -338,7 +338,7 @@ func TestHeaderWithoutTheClusterDocumentNamesNoEntry(t *testing.T) {
 // heartbeat, which the page records as the time of the data.
 func TestEveryPageHoldsAHiddenBanner(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/instances/default/podinfo?tab=graph", "/nope"} {
+	for _, path := range []string{"/", "/instances/default/podinfo?tab=resources", "/nope"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		i := strings.Index(head, `<div class="region-banner"`)

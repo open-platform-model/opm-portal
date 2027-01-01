@@ -367,16 +367,27 @@ func (s m1Session) lockedObjects(t *testing.T) {
 		t.Errorf("podinfo's Overview: %d with %d locked objects in its tree; want 200 with %d", overview.status, locked, objects)
 	}
 	// Object rows live on the Resources tab (a table row with the row-locked
-	// class) and nodes on the Graph tab;
-	// each renders what the reader may not read locked.
+	// class) and boxes on the Graph tab; each renders what the reader may not
+	// read locked.
 	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=resources", nil)
 	if rows := strings.Count(page.body, ` row-locked"`); page.status != http.StatusOK || rows != objects {
 		t.Errorf("podinfo's Resources tab: %d with %d locked object rows; want 200 with %d", page.status, rows, objects)
 	}
 	graph := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=graph", nil)
-	if nodes := strings.Count(graph.body, `class="node kind-object locked`); graph.status != http.StatusOK || nodes != objects {
-		t.Errorf("podinfo's Graph tab: %d with %d locked object nodes; want 200 with %d", graph.status, nodes, objects)
+	if boxes := lockedBoxes(graph.body); graph.status != http.StatusOK || boxes != objects {
+		t.Errorf("podinfo's Graph tab: %d with %d locked boxes of objects; want 200 with %d", graph.status, boxes, objects)
 	}
+}
+
+// lockedBoxes counts the boxes of objects in a graph that say locked.
+func lockedBoxes(body string) int {
+	n := 0
+	for _, box := range regexp.MustCompile(`<a\b[^>]*\bdata-node="obj:[^>]*>`).FindAllString(body, -1) {
+		if strings.Contains(box, `data-state="locked"`) {
+			n++
+		}
+	}
+	return n
 }
 
 // lockedLines counts the objects in the tree of an Overview that are locked

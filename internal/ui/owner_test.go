@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -19,7 +18,7 @@ import (
 // names the cadence of a source failure, keeps the Reconciling mark as a note
 // and draws three failed dots and no other (portal:D9:R1).
 func TestPackageCardsOnF1(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/packages/pkg/podinfo?tab=graph").body)
+	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/packages/pkg/podinfo?tab=resources").body)
 	head := between(main, `id="owner-head"`, "</section>")
 	for _, want := range []string{`<p class="subtitle mono">from OCIRepository pkg/<wbr>podinfo-release</p>`,
 		`<dt>Interval</dt><dd>every 1 min</dd>`, `<dt>Prune</dt><dd>on</dd>`, `<dt>Revision</dt><dd><span class="muted">not recorded</span></dd>`,
@@ -57,7 +56,7 @@ func TestPackageCardsOnF1(t *testing.T) {
 // card counts the Pod's waiting reason, and its link lists that Pod.
 func TestBrokenRolloutHandsOffToResources(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	health := between(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body), `id="health-card"`, "</section>")
+	health := between(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body), `id="health-card"`, "</section>")
 	if !strings.Contains(health, `<strong>1</strong> <span class="mono">ImagePullBackOff</span>`) {
 		t.Errorf("the waiting reason is not counted once, at the Pod:\n%s", health)
 	}
@@ -76,7 +75,7 @@ func TestBrokenRolloutHandsOffToResources(t *testing.T) {
 // reads Active, its pill shows, and a caller who may not list
 // registrations sees a locked standing.
 func TestProviderCardOnF1(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/backup-provider?tab=graph").body)
+	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/backup-provider?tab=resources").body)
 	card := between(main, `id="provider-card"`, "</section>")
 	if !strings.Contains(main, `class="state-block hue-healthy" id="provider-card"`) {
 		t.Error("the Provider block is not healthy")
@@ -95,21 +94,21 @@ func TestProviderCardOnF1(t *testing.T) {
 			t.Errorf("the Provider pill lacks %q:\n%s", want, kicker)
 		}
 	}
-	locked := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, "/instances/default/backup-provider?tab=graph").body)
+	locked := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, "/instances/default/backup-provider?tab=resources").body)
 	if card := between(locked, `id="provider-card"`, "</section>"); !strings.Contains(locked, `class="state-block hue-locked" id="provider-card"`) || !strings.Contains(card, "locked-panel") {
 		t.Errorf("forbidden registrations: Provider card:\n%s", card)
 	}
-	if strings.Contains(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=graph").body), `id="provider-card"`) {
+	if strings.Contains(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=resources").body), `id="provider-card"`) {
 		t.Error("an instance that holds no registration shows a Provider card")
 	}
 }
 
 // TestTabsShowTheirOwnRegions (portal:D9): each tab renders the cards and
-// its own regions only, and the details panel only on Graph and Resources.
+// its own regions only, and the details panel only on Resources. The Overview
+// and the Graph stand in the new frame and have their own tests.
 func TestTabsShowTheirOwnRegions(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	regions := map[string][]string{
-		"graph":     {`id="graph"`, `id="detail"`},
 		"resources": {`id="components"`, `id="detail"`},
 		"events":    {`id="events"`},
 		"logs":      {`id="logs"`},
@@ -184,7 +183,7 @@ func TestOwnerCardsEscapeClusterText(t *testing.T) {
 			t.Errorf("tab %s renders cluster text as markup", tab)
 		}
 	}
-	pkg := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body)
+	pkg := mainOf(s.get(t, "/packages/pkg/podinfo?tab=resources").body)
 	dots := between(pkg, `<span class="adots">`, "</div>")
 	if !strings.Contains(dots, "&lt;script&gt;alert(1)&lt;/script&gt;") {
 		t.Errorf("the dots' titles do not carry the hostile message escaped:\n%s", dots)
@@ -215,37 +214,13 @@ func httptestRequest(t *testing.T, target string) *http.Request {
 	return httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
 }
 
-// TestFoldedObjectsFocusTheirOwnNode: every Graph link of cert-manager's
-// folded configuration objects opens the group expanded and focuses a node
-// the expanded graph draws.
-func TestFoldedObjectsFocusTheirOwnNode(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	res := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=resources").body)
-	links := regexp.MustCompile(`<a class="row-link" href="(/instances/cert-manager/cert-manager\?expand=[^"]+)">`).FindAllStringSubmatch(res, -1)
-	if len(links) == 0 {
-		t.Fatal("no folded object links to the graph")
-	}
-	const group = "grp:configuration/mi/cert-manager/cert-manager/"
-	expanded := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&expand="+group+"crds&expand="+group+"rbac&expand="+group+"webhooks").body)
-	for _, l := range links {
-		u, err := url.Parse(strings.ReplaceAll(l[1], "&amp;", "&"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		focus := u.Query().Get("focus")
-		if !strings.Contains(expanded, `data-node="`+html.EscapeString(focus)+`"`) {
-			t.Errorf("focus %q names no node of the expanded graph", focus)
-		}
-	}
-}
-
 // TestPodPanelLogsOpenItsPane: a Pod's panel links to its first
 // container's pane on the Logs tab, on the page and as a fragment.
 func TestPodPanelLogsOpenItsPane(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	const pod = "obj:_/Pod/default/podinfo-podinfo-d9585d794-67j74"
 	want := `href="/instances/default/podinfo?tab=logs&amp;log=log_podinfo-podinfo-d9585d794-67j74_podinfo"`
-	if page := mainOf(s.get(t, "/instances/default/podinfo?tab=graph&focus="+url.QueryEscape(pod)).body); !strings.Contains(page, want) {
+	if page := mainOf(s.get(t, "/instances/default/podinfo?tab=resources&focus="+url.QueryEscape(pod)).body); !strings.Contains(page, want) {
 		t.Error("the page's Pod panel lacks its Logs link to the pane")
 	}
 	if frag := s.get(t, "/instances/default/podinfo/node?id="+url.QueryEscape(pod), htmxRequest).body; !strings.Contains(frag, want) {
@@ -266,7 +241,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	}
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	// The Service and the Deployment, the ReplicaSet and its two Pods.
-	tabs := tabsOf(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body))
+	tabs := tabsOf(mainOf(s.get(t, "/instances/default/podinfo?tab=resources").body))
 	for _, want := range []string{"Resources " + count("resources", 5), "Events " + count("events", 18), ">Graph</a>", ">Logs</a>", ">YAML</a>"} {
 		if !strings.Contains(tabs, want) {
 			t.Errorf("the instance tabs lack %s:\n%s", want, tabs)
@@ -275,7 +250,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	// A package with an empty inventory lists one row, its source, and counts it
 	// (portal:D19:R4: a count covers everything the tab lists), also under a
 	// reason filter that hides the row.
-	for _, path := range []string{"/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=resources", "/packages/pkg/podinfo?tab=resources&reason=X"} {
+	for _, path := range []string{"/packages/pkg/podinfo?tab=resources", "/packages/pkg/podinfo?tab=resources&reason=X"} {
 		pkg := tabsOf(mainOf(s.get(t, path).body))
 		if !strings.Contains(pkg, `Resources <span class="tab-n" id="tab-n-resources" data-follow="package:pkg/podinfo events:package:pkg/podinfo">1</span>`) {
 			t.Errorf("%s: the package tabs:\n%s", path, pkg)
@@ -283,7 +258,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	}
 	// A filter narrows the list, not the tab: the unfiltered counts stay.
 	broken := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	unfiltered := tabsOf(mainOf(broken.get(t, "/instances/default/podinfo?tab=graph").body))
+	unfiltered := tabsOf(mainOf(broken.get(t, "/instances/default/podinfo?tab=resources").body))
 	for _, path := range []string{"/instances/default/podinfo?tab=events&type=Warning", "/instances/default/podinfo?tab=resources&reason=ImagePullBackOff"} {
 		got := tabsOf(mainOf(broken.get(t, path).body))
 		for _, name := range []string{"tab-n-resources", "tab-n-events"} {
@@ -296,14 +271,14 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 		t.Errorf("the broken rollout lists seven rows:\n%s", unfiltered)
 	}
 	// The owner document itself is a problem: the page draws no strip at all.
-	denied := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo?tab=graph").body
+	denied := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo?tab=resources").body
 	if strings.Contains(denied, "tab-n") {
 		t.Error("a tab count shows while the owner document is a problem")
 	}
 	// The events read is a problem on an otherwise readable instance: the strip still
 	// draws, with the Resources count and an Events span that is empty but present and
 	// followed, so a refresh replaces the number the page showed before.
-	noEvents := tabsOf(mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("events")).get(t, "/instances/default/podinfo?tab=graph").body))
+	noEvents := tabsOf(mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("events")).get(t, "/instances/default/podinfo?tab=resources").body))
 	if !strings.Contains(noEvents, "Resources "+count("resources", 5)) {
 		t.Errorf("an unreadable feed takes the Resources count with it:\n%s", noEvents)
 	}
@@ -334,7 +309,6 @@ func TestATabOpensWithoutScript(t *testing.T) {
 func TestTabRegionsKeepTheirHeadingForScreenReaders(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for path, ids := range map[string][]string{
-		"/instances/default/podinfo?tab=graph":                                       {"graph-h"},
 		"/instances/default/podinfo?tab=resources":                                   {"components-h"},
 		"/instances/default/podinfo?tab=events":                                      {"events-h"},
 		"/instances/default/podinfo?tab=logs":                                        {"logs-h"},

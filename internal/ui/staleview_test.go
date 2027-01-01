@@ -37,8 +37,7 @@ func TestTheDetailPanelFollowsItsPage(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	want := `data-topics="` + podinfoTopic + `" data-follow="` + podinfoTopic + `"`
 	for _, path := range []string{
-		"/instances/default/podinfo?tab=graph",
-		"/instances/default/podinfo?tab=graph&node=" + url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo"),
+		"/instances/default/podinfo?tab=resources&node=" + url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo"),
 		"/instances/default/podinfo?tab=resources",
 		"/instances/default/podinfo?tab=resources&focus=" + url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo"),
 	} {
@@ -47,7 +46,7 @@ func TestTheDetailPanelFollowsItsPage(t *testing.T) {
 			t.Errorf("%s: the panel does not follow its page:\n%s", path, tag)
 		}
 	}
-	pkg := detailTag.FindString(s.get(t, "/packages/pkg/podinfo?tab=graph").body)
+	pkg := detailTag.FindString(s.get(t, "/packages/pkg/podinfo?tab=resources").body)
 	if !strings.Contains(pkg, `data-topics="package:pkg/podinfo" data-follow="package:pkg/podinfo"`) {
 		t.Errorf("a package's panel does not follow its page:\n%s", pkg)
 	}
@@ -144,7 +143,7 @@ func TestTheNoteEscapesTheAddress(t *testing.T) {
 }
 
 // TestThePanelLinksCarryTheirFocusKey: each link of a node panel and the
-// Clear selection controls carry the key the script refocuses by, since none
+// Clear selection control carry the key the script refocuses by, since none
 // has an id and the refresh replaces the panel.
 func TestThePanelLinksCarryTheirFocusKey(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
@@ -155,7 +154,7 @@ func TestThePanelLinksCarryTheirFocusKey(t *testing.T) {
 		}
 	}
 	// No F1 node offers Open page or a group switch, so the links are built directly.
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/instances/default/podinfo?tab=graph", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/instances/default/podinfo?tab=resources", nil)
 	ref := &v1.ObjectRef{Namespace: "other", Name: "web"}
 	open := panelLinks(r, &v1.GraphNode{Kind: instanceKind.Topic, Ref: ref}, panelContext{base: "/instances/default/podinfo"})
 	if len(open) != 1 || open[0].Text != "Open page" || open[0].Key != "panel-open" {
@@ -169,12 +168,9 @@ func TestThePanelLinksCarryTheirFocusKey(t *testing.T) {
 	if !strings.Contains(pod, `data-focus-key="panel-logs"`) {
 		t.Error("the Logs link of a Pod has no key")
 	}
-	sel := mainOf(s.get(t, "/instances/default/podinfo?tab=graph&node="+url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo")).body)
+	sel := mainOf(s.get(t, "/instances/default/podinfo?tab=resources&node="+url.QueryEscape("obj:apps/Deployment/default/podinfo-podinfo")).body)
 	if !strings.Contains(sel, `data-clear-selection data-focus-key="panel-clear"`) {
 		t.Error("the Clear selection pill of the panel has no key")
-	}
-	if !strings.Contains(sel, `data-clear-selection data-focus-key="clear-instance-graph"`) {
-		t.Error("the Clear selection link of the graph has no key")
 	}
 }
 
@@ -188,22 +184,22 @@ func TestALockedPanelOffersNoView(t *testing.T) {
 			t.Errorf("a locked panel carries %q:\n%s", bad, svc)
 		}
 	}
-	page := s.get(t, "/instances/default/podinfo?tab=graph&node="+url.QueryEscape(nodeService)).body
+	page := s.get(t, "/instances/default/podinfo?tab=resources&node="+url.QueryEscape(nodeService)).body
 	if tag := detailTag.FindString(page); !strings.Contains(tag, `data-follow="`+podinfoTopic+`"`) {
 		t.Errorf("a locked panel does not follow its page:\n%s", tag)
 	}
 }
 
 // TestAChangeOnTheOwnerTopicReplacesThePanelAndSparesAView: the panel follows
-// the topic of the graph beside it, so one refresh brings both from one fetch;
+// the topic of the table beside it, so one refresh brings both from one fetch;
 // a view fragment follows nothing and has no id the refresh could replace.
 func TestAChangeOnTheOwnerTopicReplacesThePanelAndSparesAView(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	page := s.get(t, "/instances/default/podinfo?tab=graph").body
-	graph := regexp.MustCompile(`id="graph"[^>]*data-follow="([^"]*)"`).FindStringSubmatch(page)
+	page := s.get(t, "/instances/default/podinfo?tab=resources").body
+	table := regexp.MustCompile(`id="components"[^>]*data-follow="([^"]*)"`).FindStringSubmatch(page)
 	panel := regexp.MustCompile(`id="detail"[^>]*data-follow="([^"]*)"`).FindStringSubmatch(page)
-	if graph == nil || panel == nil || graph[1] != panel[1] || graph[1] != podinfoTopic {
-		t.Fatalf("the graph and the panel do not follow one topic: %v %v", graph, panel)
+	if table == nil || panel == nil || table[1] != panel[1] || table[1] != podinfoTopic {
+		t.Fatalf("the table and the panel do not follow one topic: %v %v", table, panel)
 	}
 	for _, path := range []string{yamlPath, eventsPath} {
 		view := s.get(t, path, htmxRequest).body

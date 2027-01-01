@@ -15,7 +15,6 @@ import (
 	"golang.org/x/net/html"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
@@ -925,9 +924,9 @@ func TestTheTreeOfPodinfo(t *testing.T) {
 	}
 }
 
-// TestTheTreeShowsWhatTheGraphShows: each box of the graph has one line, no
-// line is there that the graph has not, and what hangs on another stands
-// below it.
+// TestTheTreeShowsWhatTheGraphShows: each box of the graph by level has one
+// line, no line is there that the graph has not, and what hangs on another
+// stands below it.
 func TestTheTreeShowsWhatTheGraphShows(t *testing.T) {
 	for name, tc := range map[string]struct {
 		objs []*unstructured.Unstructured
@@ -935,9 +934,10 @@ func TestTheTreeShowsWhatTheGraphShows(t *testing.T) {
 	}{
 		"podinfo": {apitest.F1(t), podinfoPage}, "broken": {apitest.F1Broken(t), podinfoPage}, "provider": {apitest.F1(t), providerPage},
 		"cli": {apitest.F1(t), cliPage}, "groups": {apitest.F1(t), cmPage}, "package": {apitest.F1PackageHolder(t), refusedPage},
+		"large": {apitest.F1WithCommerce(t, false), shopPage},
 	} {
 		s := newSite(t, tc.objs, apitest.AllowAll)
-		g := apiDoc[v1.Graph](t, s, tc.page+"/graph")
+		g := apiDoc[v1.Graph](t, s, tc.page+"/graph?components=fold")
 		want := []string{}
 		own := map[string]bool{}
 		for _, n := range g.Nodes {
@@ -1070,59 +1070,48 @@ func checkSameGroupInTheGraph(t *testing.T, s *site, o overview) {
 	if got := query(t, tab)["expand"]; !slices.Equal(got, []string{cmRBAC}) {
 		t.Fatalf("the tab Graph leads to expand=%q, want the open group", got)
 	}
-	graph := mainOf(s.get(t, attr(tab, "href")).body)
-	if groupNodeHref(graph, cmRBAC) != "" || groupNodeHref(graph, cmCRDs) == "" {
-		t.Error("the graph has not the same group open and the other closed")
+	g := levelAt(t, s, attr(tab, "href"))
+	for id, want := range map[string]string{cmRBAC: "true", cmCRDs: "false"} {
+		if got := attr(g.box(t, id).a, "aria-expanded"); got != want {
+			t.Errorf("the graph has the group %s with aria-expanded=%q, want %q", id, got, want)
+		}
+	}
+	for _, id := range membersOfRBAC(t, s) {
+		if !slices.Contains(g.ids(), id) {
+			t.Errorf("the graph has the group open without %s", id)
+		}
 	}
 }
 
-// withSevenPods gives podinfo more Pods than the graph shows apart.
-func withSevenPods(t *testing.T) []*unstructured.Unstructured {
-	t.Helper()
-	objs := apitest.F1(t)
-	for _, o := range slices.Clone(objs) {
-		if o.GetKind() != "Pod" || o.GetName() != "podinfo-podinfo-d9585d794-67j74" {
-			continue
-		}
-		for _, suffix := range []string{"aaaaa", "bbbbb", "ccccc", "ddddd", "eeeee"} {
-			more := o.DeepCopy()
-			more.SetName("podinfo-podinfo-d9585d794-" + suffix)
-			more.SetUID(o.GetUID() + "-" + types.UID(suffix))
-			objs = append(objs, more)
-		}
-	}
-	return objs
-}
-
-// TestManyPodsAreOneLine: more than five Pods are one line with their count,
-// which opens.
+// TestManyPodsAreOneLine: in an app that folds, more than five Pods of one
+// parent are one line with their count, which opens.
 func TestManyPodsAreOneLine(t *testing.T) {
-	s := newSite(t, withSevenPods(t), apitest.AllowAll)
-	o := overviewAt(t, s, podinfoPage)
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	o := overviewAt(t, s, shopPage+"?expand="+url.QueryEscape(shopComp("storefront")))
 	var group string
 	for _, id := range o.lineIDs() {
 		if strings.HasPrefix(id, "grp:pods") {
 			group = id
 		}
-		if strings.Contains(id, "/Pod/") {
-			t.Errorf("the closed line of seven Pods stands beside %s", id)
+		if strings.Contains(id, "/Pod/commerce/commerce-storefront-") {
+			t.Errorf("the closed line of 14 Pods stands beside %s", id)
 		}
 	}
 	if group == "" {
-		t.Fatalf("seven Pods are no group: %q", o.lineIDs())
+		t.Fatalf("14 Pods are no group: %q", o.lineIDs())
 	}
 	l := o.line(t, group)
-	if !strings.Contains(l.words(), "7") || !strings.Contains(l.words(), "Pods") {
+	if !strings.Contains(l.words(), "14") || !strings.Contains(l.words(), "Pods") {
 		t.Errorf("the line of the Pods reads %q", l.words())
 	}
 	n := 0
 	for _, id := range overviewAt(t, s, attr(groupLink(t, l), "href")).lineIDs() {
-		if strings.Contains(id, "/Pod/") {
+		if strings.Contains(id, "/Pod/commerce/commerce-storefront-") {
 			n++
 		}
 	}
-	if n != 7 {
-		t.Errorf("the open line shows %d Pods, want 7", n)
+	if n != 14 {
+		t.Errorf("the open line shows %d Pods, want 14", n)
 	}
 }
 
