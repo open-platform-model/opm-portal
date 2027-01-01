@@ -493,7 +493,7 @@ func TestBrowserApp(t *testing.T) {
 //	POST /ctl/refuse?on=1|0    refuse connections   POST /ctl/fetch?mode=...
 //	POST /ctl/release          release one held fetch
 //	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
-//	                           scaled (F1 and a second Pod of podinfo, before the first),
+//	                           unread (F1 without the right to list Pods), scaled (F1 and a second Pod of podinfo, before the first),
 //	                           more (F1 and a package whose claim is refused), gone (F1 without
 //	                           default/backup-consumer), and each word of more
 //	GET  /ctl/state            "<streams> <fetches>"
@@ -614,6 +614,7 @@ func otherCaptures(t *testing.T, more ...map[any]http.Handler) map[any]http.Hand
 	out := map[any]http.Handler{
 		"broken": pagesOver(t, apitest.F1Broken(t)),
 		"scaled": pagesOver(t, oneMorePod(t)),
+		"unread": unreadPods(t),
 		"more":   pagesOver(t, apitest.F1PackageHolder(t)),
 		"gone":   pagesOver(t, gone),
 	}
@@ -621,6 +622,16 @@ func otherCaptures(t *testing.T, more ...map[any]http.Handler) map[any]http.Hand
 		maps.Copy(out, m)
 	}
 	return out
+}
+
+// unreadPods are the pages over F1 for a reader who may not list Pods.
+func unreadPods(t *testing.T) http.Handler {
+	t.Helper()
+	pages, err := ui.New(ui.Config{API: apitest.New(t, apitest.F1(t), apitest.DenyResources("pods")), Now: func() time.Time { return apitest.Now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pages
 }
 
 // oneMorePod is F1 with a second Pod of podinfo, whose name comes before the

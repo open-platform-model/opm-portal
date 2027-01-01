@@ -135,6 +135,10 @@ func (h *Handler) objects(r *http.Request, a *appView, q url.Values) {
 		a.Runs = pastRuns(v.History)
 	}
 	if open := q.Get("node"); open != "" {
+		if held, old := v.hasObject(open); held && !old && v.Tab == tabOverview && v.GraphProblem == nil {
+			// A line of the tree can be one that the graph has no box for.
+			complete(&g, v, func(ref v1.ObjectRef, _ *v1.ObjectHealth) bool { return objectNodeID(ref) == open })
+		}
 		a.Details = h.details(r, v, &g, open, ln)
 	}
 }

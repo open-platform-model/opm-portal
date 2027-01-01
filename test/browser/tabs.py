@@ -271,6 +271,17 @@ class Run:
             self.ctl("render", mode="ok")
         self.changed()
         self.until(lambda: page.locator("#logs select[name=log] option").count() == options, "the field without the second Pod")
+        # While the Pods cannot be read, nobody knows whether this one is gone.
+        try:
+            self.ctl("render", mode="unread")
+            self.changed()
+            self.until(lambda: page.locator('#logs [data-locked="pods"]').count() == 1, "the words that no Pod could be read")
+            after = page.evaluate(SHOWN)
+            self.check(kept(after) and after["word"] == "Live", f"while the Pods cannot be read, the log stays and says {after and after['word']!r}")
+        finally:
+            self.ctl("render", mode="ok")
+        self.changed()
+        self.until(lambda: page.locator('#logs [data-locked="pods"]').count() == 0, "the Pods to be there again")
         # The sample of the broken rollout has other Pods only.
         try:
             self.ctl("render", mode="broken")
@@ -281,6 +292,11 @@ class Run:
             self.check(kept(after) and after["word"] == "The Pod is gone", f"a rollout offers the new Pod, and the log of the old one stays and says {after and after['word']!r}")
         finally:
             self.ctl("render", mode="ok")
+        # A Pod that comes back under its name has a log again.
+        with page.expect_request(lambda r: r.method == "POST" and topic in (json.loads(r.post_data or "{}").get("add") or [])):
+            self.changed()
+        self.until(lambda: page.evaluate(SHOWN)["word"] != "The Pod is gone", "the log of the Pod that is back")
+        self.check(True, f"the log of a Pod that is back is asked for again ({page.evaluate(SHOWN)['word']!r})")
         self.say(topic, "after the change")
         self.until(lambda: page.evaluate(SHOWN)["texts"][-1] == "after the change", "a line after the change")
         self.ctl("send", frame="event: log\ndata: " + json.dumps({"topic": topic, "item": {"type": "marker", "marker": "dropped", "dropped": 37}}))

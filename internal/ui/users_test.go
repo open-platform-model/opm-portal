@@ -185,6 +185,13 @@ func TestNobodyIsCountedForAnUnknownClaim(t *testing.T) {
 	saysNot(t, "a verdict that the portal does not know", strange, "0 apps", "no app uses")
 	waits := claimed(t, apitest.F1(t), func(r *v1.Registration) { r.Active = false })
 	checkUsers(t, waits, providerPage+"?tab=provider", "instance/default/backup-consumer")
+	// Of two claims one is not known: the list says that it is not whole, and why.
+	two := mount(t, rewriting(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), func(_ string, doc map[string]any) {
+		if held, ok := doc["providerOf"].([]any); ok {
+			doc["providerOf"] = append(held, map[string]any{"registration": "other", "access": v1.AccessForbidden})
+		}
+	}))
+	says(t, "one claim of two", checkUsers(t, two, providerPage+"?tab=provider", "instance/default/backup-consumer"), "1 that you may read", "what one of the claims provides is not known")
 }
 
 // TestFromAProviderToAnAppAndBack: through the contract and through its
