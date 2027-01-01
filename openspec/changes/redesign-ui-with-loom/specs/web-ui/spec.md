@@ -253,7 +253,7 @@ SHALL keep its address.
 Where Controller is Failed or Stuck, Health is Degraded or Missing, or a claim is refused, the Overview SHALL
 begin with a part for each of these, in this order. The part SHALL show a sentence when the portal knows
 the reason, and else the reason as the cluster wrote it, and the whole message of the cluster. It SHALL say
-what to do where the portal knows that.
+what to do where the portal knows that. A claim that was refused SHALL have one part, also when it is why Health is not good.
 
 #### Scenario: An image that does not exist
 
@@ -1143,8 +1143,8 @@ unavailable or throwing, pages SHALL render in System. Source: portal:D14:R4/R5.
 ### Requirement: A lost stream shows a banner
 
 When the page's stream is not open (reconnecting, offline, topics refused, or a signed-out
-answer), the page SHALL show a red line above its content that stays in sight, so that a reader
-scrolled down the page still sees it, with the live mark's word, the time of the data on screen, and
+answer), or the cluster does not answer the portal, the page SHALL show a red line above its content that stays in sight on a page
+that is scrolled, with the live mark's word, the time of the data on screen, and
 a Reload link. The banner SHALL be neither a live region nor given a role. While the stream is healthy the
 page SHALL record the time of every stream message, a heartbeat included, and at load.
 
@@ -1153,6 +1153,17 @@ page SHALL record the time of every stream message, a heartbeat included, and at
 - **WHEN** the stream's connection drops 20 seconds after its last heartbeat at 10:42:07 UTC
 - **THEN** the live mark reads "Reconnecting"
 - **AND** the banner reads "Showing data read 20s ago. Reconnecting." with a Reload link
+
+#### Scenario: The cluster does not answer the portal
+
+- **WHEN** the stream is open, the cluster stops answering, and the server closes the topic of the apps
+- **THEN** the page keeps what it shows, and the banner ends with "The cluster does not answer."
+- **AND** once the page can be read again the banner goes, and its topics are followed again
+
+#### Scenario: One read fails and the page can be read
+
+- **WHEN** a topic closes because its read failed, and the page itself can be read
+- **THEN** no banner shows
 
 #### Scenario: A reader scrolled far down
 
@@ -1174,7 +1185,7 @@ page SHALL record the time of every stream message, a heartbeat included, and at
 
 The live mark SHALL say the state of the page's stream in capitalised words: "Live"
 while the stream is open, "Not live" before it opens, "Reconnecting", "Offline", "Signed out",
-"Topics refused", and "Session expired, reload". It SHALL be the one status region of the page, for a
+"Topics refused", "The cluster does not answer", and "Session expired, reload". It SHALL be the one status region of the page, for a
 screen reader only: who sees the page learns of a lost stream from the red line above the content.
 Source: portal:D19.
 

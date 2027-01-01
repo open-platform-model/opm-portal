@@ -29,11 +29,12 @@
 
 ## 5. Home
 
-- [ ] 5.1 What is wrong, in one list, from the same function as the page of an app
-- [ ] 5.2 Home: what is wrong, the groups, the Platform with its conditions and events, and "Lately", live
-- [ ] 5.3 The number of faults in the side
-- [ ] 5.4 Every old address of the Platform page leads on
-- [ ] 5.5 Remove the code of the Platform page
+- [x] 5.1 What is wrong, in one list, from the same function as the page of an app
+- [x] 5.2 Home: what is wrong, the groups, the Platform with its conditions and events, and "Lately", live
+- [x] 5.3 The number of faults in the side
+- [x] 5.4 Every old address of the Platform page leads on
+- [x] 5.5 Remove the code of the Platform page
+- [x] 5.6 Say within a minute that the cluster does not answer, on a page that opens and on one that is open
 
 ## 6. The gaps of the first version
 

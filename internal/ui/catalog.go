@@ -22,13 +22,6 @@ const (
 	tabUsers    = "users"
 )
 
-// Where a catalog comes from, beside sourceSubscription, as the filter csource
-// names it.
-const (
-	sourceRegistration = "registration"
-	sourceClaim        = "claim"
-)
-
 type catalogView struct {
 	Path, Version string
 	// Short is the title: the last part of the path without its version.
@@ -352,7 +345,7 @@ func (c *catalogRead) contents() *contentsView {
 		}
 	}
 	v.Form = newChoiceForm(f, "Filter the contents", keepHidden(c.q, contentsFilters.paramNames()...), formInput{
-		Omit: map[string]bool{"used": !c.uses.whole}, Placeholders: map[string]string{"q": "Name or what it does"}, Total: -1,
+		Omit: map[string]bool{"used": !c.uses.whole}, Placeholders: map[string]string{"q": "Name or what it does"},
 		ShownID: "contents-shown", ClearText: "Clear",
 	})
 	return v
@@ -454,22 +447,24 @@ func (c *catalogRead) about() catalogAbout {
 // catalogEvents is the tab Events: the events of the Platform and of the
 // claims for the catalog, the newest first.
 func (h *Handler) catalogEvents(r *http.Request, c *catalogRead) (lines *eventList, follow string) {
-	feed := h.events(r, "/platform/events", nil)
-	items := feed.Items
-	topics := []string{platformTopic, "events:platform"}
-	out := &eventList{Problem: feed.Problem}
+	topics := append(make([]string, 0, 2+len(c.regs)), platformTopic, "events:platform")
+	claims := make([]string, 0, len(c.regs))
 	var unread []string
 	for _, reg := range c.regs {
 		topics = append(topics, "events:registration:"+reg.Name)
-		of := h.events(r, "/platform/registrations/"+url.PathEscape(reg.Name)+"/events", nil)
+		claims = append(claims, reg.Name)
+	}
+	feeds := h.platformFeeds(r, claims)
+	items, out := feeds[0].Items, &eventList{Problem: feeds[0].Problem}
+	for i, of := range feeds[1:] {
 		if of.Problem != nil {
-			unread = append(unread, reg.Name)
+			unread = append(unread, claims[i])
 			continue
 		}
 		items = append(items, of.Items...)
 	}
 	if len(unread) > 0 {
-		out.LeftOut = "The events of " + strings.Join(unread, ", ") + " are not readable for you and are left out."
+		out.LeftOut = "The events of " + strings.Join(unread, ", ") + " could not be read and are left out."
 	}
 	slices.SortStableFunc(items, func(a, b v1.Event) int { return newestFirst(a.LastSeen, b.LastSeen) })
 	var reasons []string

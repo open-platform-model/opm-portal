@@ -491,7 +491,7 @@
       return;
     }
     // The count is the one inside the form that made the request, or the one
-    // it names (data-count): a page with two filter forms (the Platform page)
+    // it names (data-count): a page with two filter forms
     // has two counts. A form that shows none (a list the caller may not read)
     // announces nothing, never another form's count.
     var form = filterChange ? document.querySelector('form[data-filters="' + CSS.escape(filterChange) + '"]') : null;
@@ -572,6 +572,15 @@
     if (el) {
       el.textContent = text;
     }
+    sayLive();
+  }
+
+  // sayLive keeps the words beside the title of Home true. The server writes
+  // "not live", which holds without script and until the stream is open.
+  function sayLive() {
+    document.querySelectorAll("[data-live-word]").forEach(function (el) {
+      el.textContent = body.classList.contains("is-live") ? "read live" : "not live";
+    });
   }
 
   // ---- The stream's state and the banner ----
@@ -661,9 +670,26 @@
   }
 
   function settleLive() {
+    var back = lost;
     resyncing = false;
     lastRead = Date.now();
     setStream("live", "Live");
+    if (back) {
+      // What the server closed while the cluster did not answer is followed
+      // again. Without a loss it is not: then the portal may not read it.
+      sync();
+    }
+  }
+
+  // noAnswer is for a topic that the server closed because its read failed.
+  // Either the cluster does not answer, or only this read fails. The page tells
+  // them apart: it is read again, and when it fails too, the red line says so
+  // and each heartbeat tries again. The events and logs are left out, because
+  // their part of the page says by itself that they could not be read.
+  function noAnswer(topic) {
+    if (!resyncing && !expired && !/^(events|log):/.test(topic)) {
+      beginResync();
+    }
   }
 
   function beginResync() {
@@ -800,6 +826,7 @@
     }
     inflight = true;
     var url = location.pathname + location.search;
+    var word = "Offline";
     fetch(kept(url), { credentials: "same-origin", headers: { "Accept": "text/html" } }).then(function (res) {
       if (res.status === 401) {
         // The session is gone; a fetch answered so is not tried again.
@@ -810,6 +837,8 @@
         return null;
       }
       if (isResync && res.status !== 200) {
+        // The portal is there and says that it could not read.
+        word = res.status === 503 ? "The cluster does not answer" : word;
         throw new Error("status " + res.status);
       }
       return res.text();
@@ -859,7 +888,7 @@
     }).catch(function () {
       if (!expired) {
         resyncing = true;
-        setStream("lost", "Offline");
+        setStream("lost", word);
       }
     }).then(function () {
       inflight = false;
@@ -1133,6 +1162,9 @@
         el.setAttribute("title", "No longer live: " + (data.code || "closed"));
       });
       logState(data.topic, data.code === "not_found" ? "gone" : "lost");
+      if (data.code === "upstream_unavailable") {
+        noAnswer(data.topic);
+      }
     });
 
     // The session ended. The extension closes the stream on this event
@@ -1166,6 +1198,7 @@
   // A boosted navigation swaps #main: move the stream to the new page.
   document.addEventListener("htmx:afterSettle", function () {
     sync();
+    sayLive();
     rememberFilters();
   });
 

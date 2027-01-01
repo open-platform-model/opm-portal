@@ -1,9 +1,72 @@
 {{define "content"}}{{with .Main}}
-<header class="head"><h1>Home</h1></header>
+<header class="head"><h1>Home</h1><span id="read-live"><span class="mono">{{.Cluster}}</span>, <span data-live-word>not live</span></span></header>
 <div class="stack">
-<section class="stack" id="wrong"></section>
-<section class="stack" id="groups"></section>
-<section class="stack" id="platform"></section>
-<section class="stack" id="lately"></section>
+{{with .Wrong}}
+<section class="needs" id="wrong" aria-labelledby="wrong-h"{{if .Known}} data-count="{{len .Rows}}"{{end}} data-follow="{{.Follow}}">
+  <header><h2 id="wrong-h">{{.Title}}</h2>{{with .Beside}}<span>{{.}}</span>{{end}}</header>
+  {{template "unread-lists" .Unread}}
+  {{if .PlatformLocked}}<p class="locked" data-locked="platform">{{template "icon/lock" 18}}<span>You may not read the Platform, so a fault of it does not stand here.</span></p>{{end}}
+  {{if .ClaimsLocked}}<p class="locked" data-locked="claims">{{template "icon/lock" 18}}<span>You may not list the claims of providers, so a refused one that no app holds does not stand here.</span></p>{{end}}
+  {{with .PlatformProblem}}<p class="locked" data-unread="platform">{{template "icon/triangle-alert" 18}}<span>The Platform could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
+  <div data-keep-order>
+  {{range .Rows}}<article class="need" data-key="{{.Key}}">
+    <div><h3{{if .Raw}} class="mono"{{end}}>{{.Title}}</h3><p class="context"{{with .Said}} title="{{.}}"{{end}}>{{.Said}}</p><small>{{.Whose}}{{if .Since}}, since {{template "time" .Since}}{{end}}{{if .More}}, and {{.More}} more{{end}}</small></div>
+    <div class="row">{{range .Standings}}{{template "standing" .}}{{end}}</div>
+    <a class="button clear" href="{{.Href}}" data-focus-key="open:{{.Key}}">Open<span class="said"> {{.What}}</span></a>
+  </article>
+  {{end}}</div>
+</section>
+{{end}}
+<div class="wide-left">
+{{with .Groups}}
+<section class="sheet" id="groups" aria-labelledby="groups-h" data-follow="{{.Follow}}">
+  <h2 class="heading" id="groups-h">Installed {{if .Known}}<a class="link" href="/installed" data-filters-explicit>All {{.Total}}</a>{{end}}</h2>
+  {{if .Known}}{{range .Tallies}}<a class="tally" data-group="{{.Group}}" href="{{.Href}}">{{template "circle" circle .Circle 18 true}}<span>{{.Word}}</span><b>{{.N}}</b></a>
+  {{end}}{{end}}{{template "unread-lists" .Unread}}{{if .Unread.BothLocked}}<p class="locked"><a class="link" href="/installed">Name one namespace on Installed</a></p>{{end}}
+</section>
+{{end}}
+{{with .Platform}}
+<section class="sheet" id="platform" aria-labelledby="platform-h" data-follow="platform">
+  <h2 class="heading" id="platform-h">Platform</h2>
+  {{if .Locked}}<p class="locked" data-locked="platform">{{template "icon/lock" 18}}<span>You may not read the Platform.</span></p>
+  {{else if .None}}<p class="note" data-none="platform">This cluster has no Platform.</p>
+  {{else if .Problem}}{{template "could-not-read" .Problem}}
+  {{else}}<dl class="facts">
+    <dt>State</dt><dd data-fact="state"><span class="standing">{{template "circle" circle .State.Circle 18 true}}<span title="{{.State.Title}}">{{.State.Word}}</span></span></dd>
+    <dt>Type</dt><dd data-fact="type">{{with .Type}}{{.}}{{else}}<span class="muted">Not set</span>{{end}}</dd>
+    <dt>Controller</dt><dd data-fact="controller">{{with .Controller}}<span class="mono">{{.}}</span>{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+    <dt>Kubernetes</dt><dd data-fact="kubernetes">{{with .Kubernetes}}<span class="mono">{{.}}</span>{{else}}<span class="muted">Not known</span>{{end}}</dd>
+    <dt>Catalogs</dt><dd data-fact="catalogs"><a class="link" href="/catalogs">{{.Catalogs}}</a></dd>
+    <dt>Providers</dt><dd data-fact="providers">{{if .ClaimsLocked}}<span class="locked" title="You may not list the claims of providers">{{template "icon/lock" 16}}<span>Locked</span></span>{{else}}<a class="link" href="/providers">{{.Providers}}</a>{{end}}</dd>
+  </dl>{{end}}
+</section>
+{{end}}
+</div>
+{{if .Conditions}}<details class="more-of" id="platform-conditions"{{if .ConditionsOpen}} open{{end}}>
+  <summary class="link">Conditions of the Platform{{template "icon/chevron-down" 16}}</summary>
+  <section id="conditions" aria-label="Conditions of the Platform" data-follow="platform">{{with .Conditions}}{{template "conditions-table" .}}{{end}}</section>
+</details>{{end}}
+{{with .Lately}}
+<section id="lately" aria-labelledby="lately-h" data-follow="{{.Follow}}">
+  <h2 class="heading" id="lately-h">Lately <span>what the controller recorded</span></h2>
+  {{if .Lines}}<ul class="events sheet">
+  {{range .Lines}}<li data-key="{{.Key}}"><a class="event" href="{{.Href}}" data-focus-key="lately:{{.Key}}">{{template "circle" circle .Circle 24 true}}<b>{{.Name}}<span class="muted">{{.Namespace}}</span><span class="said">, {{.Kind}}</span></b><small>{{.Word}}, {{template "time" (timeOf .At)}}</small></a></li>
+  {{end}}</ul>
+  {{else if .Known}}<div class="empty"><b>The controller recorded nothing so far</b>It writes down when it applies an app.</div>
+  {{else}}<div class="empty"><b>Not known</b>Neither list of the apps could be read.</div>{{end}}
+</section>
+{{end}}
+{{if .Lines}}<details class="more-of" id="platform-events" hx-swap="outerHTML show:none"{{if .EventsOpen}} open{{end}}>
+  <summary class="link">Events of the Platform and of the claims{{template "icon/chevron-down" 16}}</summary>
+  <section class="stack" id="events" aria-label="Events of the Platform and of the claims" data-follow="{{.EventsFollow}}">{{with .Lines}}{{template "events" .}}{{end}}</section>
+</details>{{end}}
 </div>
 {{end}}{{end}}
+
+{{/* unread-lists names the lists that could not be read. */}}
+{{define "unread-lists" -}}
+{{if .InstancesLocked}}<p class="locked" data-locked="instances">{{template "icon/lock" 18}}<span>Module instances are locked: you may not list them in all namespaces.</span></p>{{end}}
+{{- if .PackagesLocked}}<p class="locked" data-locked="packages">{{template "icon/lock" 18}}<span>Module packages are locked: you may not list them in all namespaces.</span></p>{{end}}
+{{- with .InstancesProblem}}<p class="locked" data-unread="instances">{{template "icon/triangle-alert" 18}}<span>The module instances could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
+{{- with .PackagesProblem}}<p class="locked" data-unread="packages">{{template "icon/triangle-alert" 18}}<span>The module packages could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
+{{- end}}

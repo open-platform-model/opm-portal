@@ -112,6 +112,24 @@
 {{end}}
 {{- end}}
 
+{{/* conditions-table is the conditions of an app, of a claim or of the Platform. */}}
+{{define "conditions-table" -}}
+{{if .Rows}}<div class="sheet table told">
+<table data-of="{{.Of}}">
+  <thead><tr><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">What the cluster says</th><th scope="col">Since</th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr data-condition="{{.Type}}">
+    <td class="mono">{{.Type}}</td>
+    <td><span class="standing">{{template "circle" circle .Circle 18 true}}<span>{{.Status}}</span></span></td>
+    <td class="says">{{with .Reason}}<span class="mono">{{.}}</span>{{end}}{{with .Meaning}}<span class="line">{{.}}</span>{{end}}{{with .Message}}<span class="line whole">{{.}}</span>{{end}}{{with .Next}}<span class="line"><b>What to do:</b> {{.}}</span>{{end}}</td>
+    <td class="muted" data-label="Since">{{if .LastTransitionTime}}{{template "time" .LastTransitionTime}}{{else}}not recorded{{end}}</td>
+  </tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{else}}<div class="empty"><b>No condition is written yet</b>The controller writes them on its first run.</div>{{end}}
+{{- end}}
+
 {{/* from says where a catalog comes from. */}}
 {{define "from" -}}
 {{.Words}}{{range $i, $a := .Apps}}{{if $i}},{{end}} {{if $a.Href}}<a class="link" href="{{$a.Href}}">{{template "breakable" $a.Text}}</a>{{else}}<span class="mono">{{template "breakable" $a.Text}}</span>{{end}}{{end}}

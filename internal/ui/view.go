@@ -14,6 +14,9 @@ import (
 // unknownWord stands in wherever a value is missing or not one the portal knows.
 const unknownWord = "unknown"
 
+// wordLocked is the word shown, and read aloud, where a source is locked.
+const wordLocked = "locked"
+
 // lockedWord stands where the state of something that may not be read would.
 const lockedWord = "Locked"
 
@@ -157,6 +160,21 @@ func providerBadge(c v1.ProviderClaim) badge {
 		b.Title += ": " + c.Reason
 	}
 	return b
+}
+
+// tipData is what the "tip" partial draws: a trigger with its text box
+// (portal:D19, WCAG 2.2 1.4.13). The box holds text only.
+type tipData struct {
+	ID      string // the box's id, which the trigger's aria-describedby names
+	Trigger string // the words the trigger draws
+	Label   string // the trigger's accessible name, when its words are only a mark; "" for none
+	Text    string // the tip
+	End     bool   // align the box to the trigger's end, near the right edge
+	// Pill, when set, draws the trigger's words inside span.<Pill> (its
+	// classes), after the icon named Icon; Hidden is visually hidden text
+	// that follows the trigger, so a color is never the only carrier of
+	// what the pill says.
+	Pill, Icon, Hidden string
 }
 
 // providerPill is the provider badge of an Installed row: a pill of the
@@ -380,6 +398,7 @@ var funcs = template.FuncMap{
 	"plural":        plural,
 	"compact":       func(s string) string { return strings.TrimSuffix(s, " ago") },
 	"nodeKey":       nodeKey,
+	"timeOf":        func(t time.Time) *time.Time { return &t },
 	"add":           func(a, b int) int { return a + b },
 	"locked": func(access string) bool {
 		return access != "" && access != v1.AccessOK
@@ -398,4 +417,10 @@ func newestFirst(x, y *time.Time) int {
 		return -1
 	}
 	return y.Compare(*x)
+}
+
+// link is one plain link: the words and where they go.
+type link struct {
+	Text string
+	Href string
 }

@@ -262,7 +262,7 @@ func reasonForm(v *ownerView, q url.Values, reason string) *filterForm {
 	view := filterView{Key: "app-tree", Path: v.Base, Params: []filterParam{{Name: "reason", Label: "Reason", Any: "Any reason", Choices: true}}}
 	f := newChoiceForm(parseFilters(&view, url.Values{"reason": {reason}}), "Filter the objects", keepHidden(q, "reason", "node", "view", "focus"), formInput{
 		Choices: map[string][]string{"reason": choices}, Counts: map[string]map[string]int{"reason": counts},
-		Total: -1, ShownID: "tree-shown", ClearText: "Clear",
+		ShownID: "tree-shown", ClearText: "Clear",
 	})
 	f.Filters.Clear = linkWithout(v.Base, q, "reason")
 	return &f

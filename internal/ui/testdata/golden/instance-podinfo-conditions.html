@@ -1,4 +1,4 @@
-<main id="main" tabindex="-1" data-topics="instance:default/podinfo events:instance:default/podinfo" data-canonical="/instances/default/podinfo">
+<main id="main" tabindex="-1" data-topics="instance:default/podinfo events:instance:default/podinfo instances platform" data-canonical="/instances/default/podinfo">
 <header class="head app-head" id="owner-head" data-follow="instance:default/podinfo">
   <a class="link back" href="/installed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></svg>Installed</a>
   <h1>podinfo</h1><span>Instance in default</span>
@@ -10,30 +10,30 @@
 <div class="part">
   <h2 class="heading">Of the app</h2>
   <div class="sheet table told">
-  <table data-of="app">
-    <thead><tr><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">What the cluster says</th><th scope="col">Since</th></tr></thead>
-    <tbody>
-    <tr data-condition="Ready">
-      <td class="mono">Ready</td>
-      <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
-      <td class="says"><span class="mono">ReconciliationSucceeded</span><span class="line">Every object was applied. This says nothing about whether the workloads run; see Health.</span><span class="line whole">Reconciliation succeeded</span></td>
-      <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
-    </tr>
-    <tr data-condition="Healthy">
-      <td class="mono">Healthy</td>
-      <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
-      <td class="says"><span class="mono">RolledOut</span><span class="line">Every object of the inventory was read after the apply and judged healthy.</span><span class="line whole">2/2 objects ready</span></td>
-      <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:38Z" title="2026-10-21 16:04:38 UTC" data-relative aria-live="off">5m ago</time></td>
-    </tr>
-    <tr data-condition="ModuleResolved">
-      <td class="mono">ModuleResolved</td>
-      <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
-      <td class="says"><span class="mono">ModuleResolved</span><span class="line">The module version was found in the registry.</span><span class="line whole">module resolved: testing.opmodel.dev/modules/controller/podinfo@v0@v0.1.12</span></td>
-      <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
-    </tr>
-    </tbody>
-  </table>
-  </div>
+<table data-of="app">
+  <thead><tr><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">What the cluster says</th><th scope="col">Since</th></tr></thead>
+  <tbody>
+  <tr data-condition="Ready">
+    <td class="mono">Ready</td>
+    <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
+    <td class="says"><span class="mono">ReconciliationSucceeded</span><span class="line">Every object was applied. This says nothing about whether the workloads run; see Health.</span><span class="line whole">Reconciliation succeeded</span></td>
+    <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-condition="Healthy">
+    <td class="mono">Healthy</td>
+    <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
+    <td class="says"><span class="mono">RolledOut</span><span class="line">Every object of the inventory was read after the apply and judged healthy.</span><span class="line whole">2/2 objects ready</span></td>
+    <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:38Z" title="2026-10-21 16:04:38 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-condition="ModuleResolved">
+    <td class="mono">ModuleResolved</td>
+    <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
+    <td class="says"><span class="mono">ModuleResolved</span><span class="line">The module version was found in the registry.</span><span class="line whole">module resolved: testing.opmodel.dev/modules/controller/podinfo@v0@v0.1.12</span></td>
+    <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  </tbody>
+</table>
+</div>
 </div>
 </section>
 </div>

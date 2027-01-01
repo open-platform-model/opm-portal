@@ -24,7 +24,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="shell" id="app" hx-boost="true" hx-target="#main" hx-select="#main" hx-select-oob="#nav-pages,#nav-bar" hx-swap="outerHTML show:window:top">
 <nav class="side" id="nav" aria-label="OPM Portal">
-  <a class="logo" href="/" aria-label="OPM Portal, Platform"><i aria-hidden="true">O</i><span><b>OPM</b><small>Portal</small></span></a>
+  <a class="logo" href="/" aria-label="OPM Portal, Home"><i aria-hidden="true">O</i><span><b>OPM</b><small>Portal</small></span></a>
   <details class="pop" id="cluster-menu">
     <summary class="entry" title="The cluster that is read"><span class="cut mono">{{.Header.ClusterWord}}</span>{{template "icon/chevron-down" 16}}</summary>
     <div class="menu">
@@ -33,8 +33,8 @@
       </dl>
     </div>
   </details>
-  <div class="pages" id="nav-pages">
-    {{range navPages 18}}<a class="entry" id="nav-{{.Key}}" href="{{.Href}}"{{if eq .Key $.Nav}} aria-current="page"{{end}}>{{template "nav-icon" .}}<span>{{.Name}}</span></a>
+  <div class="pages" id="nav-pages"{{with .SideFollow}} data-follow="{{.}}"{{end}}>
+    {{range navPages 18}}<a class="entry" id="nav-{{.Key}}" href="{{.Href}}"{{if eq .Key $.Nav}} aria-current="page"{{end}}>{{template "nav-icon" .}}<span>{{.Name}}</span>{{if eq .Key "home"}}{{template "faults" $.Faults}}{{end}}</a>
     {{end}}
   </div>
   <details class="pop you" id="you-menu">
@@ -62,8 +62,8 @@
 {{template "content" .}}
   </main>
 </div>
-<nav class="bar" id="nav-bar" aria-label="Pages">
-  {{range navPages 22}}<a class="place" id="bar-{{.Key}}" href="{{.Href}}"{{if eq .Key $.Nav}} aria-current="page"{{end}}>{{template "nav-icon" .}}{{.Name}}</a>
+<nav class="bar" id="nav-bar" aria-label="Pages"{{with .SideFollow}} data-follow="{{.}}"{{end}}>
+  {{range navPages 22}}<a class="place" id="bar-{{.Key}}" href="{{.Href}}"{{if eq .Key $.Nav}} aria-current="page"{{end}}>{{template "nav-icon" .}}{{.Name}}{{if eq .Key "home"}}{{template "faults" $.Faults}}{{end}}</a>
   {{end}}
 </nav>
 </div>
@@ -73,4 +73,9 @@
 
 {{define "nav-icon" -}}
 {{if eq .Key "installed"}}{{template "icon/boxes" .Size}}{{else if eq .Key "providers"}}{{template "icon/plug" .Size}}{{else if eq .Key "catalogs"}}{{template "icon/library" .Size}}{{else}}{{template "icon/house" .Size}}{{end}}
+{{- end}}
+
+{{/* faults is the number of things that are wrong, beside Home. */}}
+{{define "faults" -}}
+{{if .}}<span class="count">{{.}}<span class="said"> {{plural . "thing is" "things are"}} wrong</span></span>{{end}}
 {{- end}}

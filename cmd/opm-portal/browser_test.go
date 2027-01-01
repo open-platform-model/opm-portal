@@ -408,8 +408,9 @@ func TestBrowserLoading(t *testing.T) {
 // fetch with routes. It checks the banner's words and time at each step, that
 // the live mark is the only status text that changes, that the banner goes
 // only after one fetch has replaced the followed regions, that a failed
-// fetch is tried again on the next heartbeat, and that a reader scrolled far
-// down still sees the banner. Run it after any change to the page script's
+// fetch is tried again on the next heartbeat, that a reader scrolled far down
+// still sees the banner, and that the banner also shows when the stream is fine
+// and the cluster does not answer. Run it after any change to the page script's
 // stream, banner or resync code.
 func TestBrowserStale(t *testing.T) {
 	script := browserScript(t, "stale.py")
@@ -477,7 +478,7 @@ func TestBrowserApp(t *testing.T) {
 // 300 ms) and writes the frames the script posts until it asks to drop.
 // The page's refresh fetch (a GET asking for exactly text/html) is counted
 // and answered by mode: ok, hold (until released), abort (the connection
-// is reset), 500 or 401.
+// is reset), 500, 503 (the cluster does not answer) or 401.
 //
 //	POST /ctl/send?frame=...   write one frame      POST /ctl/drop     end the connection
 //	POST /ctl/refuse?on=1|0    refuse connections   POST /ctl/fetch?mode=...
@@ -487,6 +488,7 @@ func TestBrowserApp(t *testing.T) {
 //	                           more (F1 and a package whose claim is refused), gone (F1 without
 //	                           default/backup-consumer), and each word of more
 //	GET  /ctl/state            "<streams> <fetches>"
+//	GET  /ctl/posted           the bodies of the topic changes, one in a line
 func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 	t.Helper()
 	const apiBase = "/api/v1alpha1/clusters/default"
@@ -498,6 +500,7 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 		fetches atomic.Int32
 		mode    atomic.Value
 		release = make(chan struct{}, 16)
+		posted  strings.Builder // under mu
 	)
 	mode.Store("ok")
 	var shown atomic.Value
@@ -523,11 +526,9 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 				}
 			case "abort":
 				panic(http.ErrAbortHandler)
-			case "500":
-				http.Error(w, "boom", http.StatusInternalServerError)
-				return
-			case "401":
-				http.Error(w, "signed out", http.StatusUnauthorized)
+			case "500", "503", "401":
+				code, _ := strconv.Atoi(mode.Load().(string))
+				http.Error(w, "refused by the test", code)
 				return
 			}
 			pages.ServeHTTP(w, r)
@@ -562,8 +563,17 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 				}
 			}
 		})
-		mux.HandleFunc("POST "+apiBase+"/stream/{stream}/topics", func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("POST "+apiBase+"/stream/{stream}/topics", func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+			mu.Lock()
+			posted.Write(append(body, '\n'))
+			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
+		})
+		mux.HandleFunc("GET /ctl/posted", func(w http.ResponseWriter, _ *http.Request) {
+			mu.Lock()
+			defer mu.Unlock()
+			_, _ = io.WriteString(w, posted.String())
 		})
 		mux.HandleFunc("POST /ctl/send", func(_ http.ResponseWriter, r *http.Request) {
 			mu.Lock()

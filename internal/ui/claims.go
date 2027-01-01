@@ -155,6 +155,13 @@ func takenFrom(p *v1.Platform, reg *v1.Registration) string {
 	return "Not by the Platform"
 }
 
+// The verdicts of the controller on a claim, beside Accepted.
+const (
+	verdictRefused        = "Refused"
+	verdictPending        = "Pending"
+	verdictRemovalBlocked = "RemovalBlocked"
+)
+
 // The standings of a claim, as far as the pages tell them apart.
 const (
 	standingProviding = "providing"

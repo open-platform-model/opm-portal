@@ -4,7 +4,7 @@ Usage: python3 stale.py <browser> <site URL> <server now, RFC 3339>
 
 The site (serveStaleSite in cmd/opm-portal/browser_test.go) is the UI over the F1 capture with a stream
 the script drives (frames, a drop, refused connections) and a page fetch it controls (ok, hold, abort,
-500, 401), over POST /ctl/*. The page clock is Playwright's, set 601 s ahead of the server's and paused
+500, 503, 401), over POST /ctl/*. The page clock is Playwright's, set 601 s ahead of the server's and paused
 before the load, so the page's skew is exact and run_for moves time by a known amount.
 Checks, each printing one line, exit 1 on the first failure:
 
@@ -24,6 +24,10 @@ Checks, each printing one line, exit 1 on the first failure:
 6. A reader scrolled 3000 px down: the drop leaves the banner and its Reload link in the viewport, at
    the top. Shift+Tab to a link above the viewport and a fragment link leave the target in the viewport
    and below the banner, with the banner and without it.
+7. The stream is fine and the cluster does not answer: the server closes the topic of the apps, the
+   page cannot be read (503), and the banner and the mark say "The cluster does not answer". A heartbeat
+   tries again. When the page can be read, the banner goes and the topic is asked for again. A topic
+   that closes while the page can be read, and the closed topic of events, show no banner.
 
 The page is Home. What a change does to the details of an object is held by app.py, and the words beside
 the title of Home by home.py.
@@ -31,6 +35,7 @@ the title of Home by home.py.
 With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
 """
 
+import json
 import os
 import re
 import sys
@@ -194,6 +199,64 @@ def main() -> int:
             r.close()
 
 
+def no_answer(r: Run) -> bool:
+    """7. The cluster does not answer, and the stream to the portal is fine."""
+    def closed(topic):
+        r.ctl("send", frame="event: closed\ndata: " + json.dumps({"topic": topic, "code": "upstream_unavailable"}))
+        page.wait_for_timeout(300)
+        page.clock.run_for(500)
+
+    def asked(topic):
+        lines = page.request.get(r.base + "/ctl/posted").text().splitlines()
+        return sum(topic in json.loads(line)["add"] for line in lines)
+
+    page = r.new_page()
+    page.clock.run_for(1000)
+    rows = page.locator("#wrong [data-key]").count()
+    before, fetches = asked("instances"), r.state()[1]
+    closed("events:platform")
+    page.wait_for_timeout(300)
+    if not r.check(page.evaluate(STATE)["hidden"] and r.state()[1] == fetches, "a closed topic of events shows no banner and reads nothing"):
+        return False
+    closed("platform")
+    if not r.until(lambda: r.state()[1] == fetches + 1, "the page to be read", step_ms=100):
+        return False
+    page.wait_for_timeout(300)
+    s = page.evaluate(STATE)
+    if not r.check(s["hidden"] and s["mark"] == "Live" and asked("platform") == before, "a topic that closes while the page can be read shows no banner and is left closed"):
+        return False
+
+    r.ctl("fetch", mode="503")
+    r.beat()
+    page.clock.run_for(20000)
+    closed("instances")
+    if not r.until(lambda: not page.evaluate(STATE)["hidden"], "the banner", step_ms=100):
+        return False
+    s = page.evaluate(STATE)
+    words = page.inner_text("[data-live-word]")
+    if not r.check(s["mark"] == "The cluster does not answer" and re.fullmatch(r"Showing data read \d+s ago\. The cluster does not answer\.", s["text"]) is not None and words == "not live",
+                   f"the mark reads {s['mark']!r}, the banner {s['text']!r}, beside the title {words!r}"):
+        return False
+    if not r.check(page.locator("#wrong [data-key]").count() == rows, "the page keeps what it showed"):
+        return False
+    n = r.state()[1]
+    r.beat()
+    page.clock.run_for(500)
+    if not r.until(lambda: r.state()[1] == n + 1, "a heartbeat to try again", step_ms=100):
+        return False
+    after = page.evaluate(STATE)
+    if not r.check(not after["hidden"] and after["datetime"] == s["datetime"], "still no answer: the banner stays with its time"):
+        return False
+    r.ctl("fetch", mode="ok")
+    r.beat()
+    page.clock.run_for(500)
+    if not r.until(lambda: page.evaluate(STATE)["hidden"], "the banner to go", step_ms=100):
+        return False
+    if not r.until(lambda: asked("instances") == before + 1 and asked("platform") == before + 1, "both topics to be asked for again", step_ms=100):
+        return False
+    return r.check(page.evaluate(STATE)["mark"] == "Live", "the cluster is back: the mark reads 'Live', and both topics are followed again")
+
+
 def steps(r: Run) -> bool:
     # 1 and 2. The drop, the banner, the held resync.
     page = r.new_page()
@@ -327,6 +390,9 @@ def steps(r: Run) -> bool:
     s = page.evaluate(STATE)
     if not r.check(r.state()[1] == fetches0 + 1 and s["mark"] == "Signed out",
                    f"a heartbeat after the 401 makes no new fetch ({r.state()[1] - fetches0} in all)"):
+        return False
+
+    if not no_answer(r):
         return False
 
     # 6. The scrolled reader and the focus.

@@ -421,7 +421,7 @@ func TestThePlatformThatFailed(t *testing.T) {
 		t.Fatalf("the row leads to %q, want the conditions on Home", open)
 	}
 	address, _, _ := strings.Cut(open, "#")
-	conds := findByID(homeAt(t, s, address).platform, "platform-conditions")
+	conds := homeAt(t, s, address).fold(t, "platform-conditions")
 	if !hasAttr(conds, "open") {
 		t.Error("the conditions are not open there")
 	}

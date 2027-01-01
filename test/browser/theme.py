@@ -94,8 +94,9 @@ def run(p, engine, base, context):
         page.evaluate("localStorage.setItem('opm-portal.theme', 'dark')")
         page.goto(base + "/", wait_until="load")
         # The page's CSP refuses wait_for_function (it evaluates a string); poll through evaluate.
+        # Each turn asks for a frame, because WebKit without a window draws none on a page where nothing moves.
         for _ in range(50):
-            if page.evaluate("window.__painted !== undefined"):
+            if page.evaluate("new Promise((r) => requestAnimationFrame(() => r(window.__painted !== undefined)))"):
                 break
             page.wait_for_timeout(100)
         theme, bg, painted = page.evaluate("[window.__theme, window.__bg, window.__painted]")

@@ -217,8 +217,10 @@ type installedReads struct {
 // in the namespace, which is the read the page made before (installed-23).
 func (h *Handler) readInstalled(r *http.Request, ns string) installedReads {
 	var rd installedReads
-	rd.instProb = h.fetch(r, "/instances", nil, &rd.instances)
-	rd.pkgProb = h.fetch(r, "/packages", nil, &rd.packages)
+	atOnce(
+		func() { rd.instProb = h.fetch(r, "/instances", nil, &rd.instances) },
+		func() { rd.pkgProb = h.fetch(r, "/packages", nil, &rd.packages) },
+	)
 	rd.wide = rd.instProb == nil && rd.instances.Access == v1.AccessOK &&
 		rd.pkgProb == nil && rd.packages.Access == v1.AccessOK
 	if ns == "" || !dnsLabel(ns) {
@@ -269,7 +271,8 @@ func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
 	fv := v.Filters.Values
 	ns := fv["namespace"]
 
-	rd := h.readInstalled(r, ns)
+	o := h.readForHome(r, ns)
+	rd := &o.installedReads
 	if unauthenticated(rd.instProb) || unauthenticated(rd.pkgProb) {
 		h.signIn(w, r)
 		return
@@ -306,7 +309,11 @@ func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Topic = topic
 	status := max(problemStatus(v.InstancesProblem), problemStatus(v.PackagesProblem))
-	h.render(w, r, status, "installed", page{Title: "Installed", Nav: "installed", Topics: []string{topic}, Main: &v})
+	if rd.scoped {
+		// The side counts every namespace, and these lists hold one.
+		o = nil
+	}
+	h.render(w, r, status, "installed", page{Title: "Installed", Nav: "installed", Topics: []string{topic}, Main: &v, read: o})
 }
 
 // scope says what the total counts when it is not every row (installed-23):

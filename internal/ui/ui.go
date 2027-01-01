@@ -150,10 +150,11 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		p.Canonical = r.URL.Path
 	}
 	p.StreamURL = h.cfg.APIBase + "/stream"
-	p.Header = h.header(r)
-	if layout == "layout" {
-		p.Header.Controller = h.controllerVersion(r)
+	if p.read == nil {
+		p.read = h.readForHome(r, "")
 	}
+	p.Header = p.read.header
+	side(&p)
 	p.FilterSpec = filterSpec()
 	p.Now = h.cfg.Now().UTC().Format(time.RFC3339)
 	var buf bytes.Buffer
@@ -208,6 +209,13 @@ type page struct {
 	Path      string
 	StreamURL string
 	Main      any
+	// Faults is how many things are wrong, which stands beside Home, and
+	// SideFollow are the topics of that number.
+	Faults     int
+	SideFollow string
+
+	// read is what the page read already of what the side shows.
+	read *homeReads
 }
 
 // header is the connection the page header names: the cluster, the reader
@@ -283,14 +291,22 @@ func (hd header) Letter() string {
 	return "?"
 }
 
-// controllerVersion is the version of the controller as the Platform
-// document gives it, or empty.
-func (h *Handler) controllerVersion(r *http.Request) string {
-	var p v1.Platform
-	if h.fetch(r, "/platform", nil, &p) != nil {
-		return ""
+// side fills in what the side shows of the cluster on every page: how many
+// things are wrong, and the version of the controller. The page follows both.
+func side(p *page) {
+	o := p.read
+	if o.signedOut() {
+		return
 	}
-	return p.ControllerVersion
+	p.Header.Controller = o.plat.Doc.ControllerVersion
+	if o.known() {
+		p.Faults = len(o.faults())
+	}
+	p.SideFollow = strings.Join(o.topics(), " ")
+	p.Topics = append([]string(nil), p.Topics...)
+	for _, t := range o.topics() {
+		p.Topics = appendUnique(p.Topics, t)
+	}
 }
 
 // navPage is one page of the side and of the bar, with the size of its icon.
@@ -299,10 +315,13 @@ type navPage struct {
 	Size            int
 }
 
+// navHome is the key of Home.
+const navHome = "home"
+
 // navPages are the pages of the side and of the bar.
 func navPages(size int) []navPage {
 	return []navPage{
-		{"home", "/", "Platform", size},
+		{navHome, "/", "Home", size},
 		{"installed", "/installed", "Installed", size},
 		{"providers", "/providers", "Providers", size},
 		{"catalogs", "/catalogs", "Catalogs", size},

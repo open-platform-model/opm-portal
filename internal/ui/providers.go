@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
@@ -149,4 +150,87 @@ func providerLineOf(r *providerRow, uses *usesRead, in []catalogs.Use) providerL
 		l.Used = "no app uses it yet"
 	}
 	return l
+}
+
+// --- The claims of the Platform ---
+
+// holderLink is an instance or package holding a registration.
+type holderLink struct {
+	Kind string // instance or package
+	Href string
+	Text string
+}
+
+// holderOf links a holder to its Provider tab.
+func holderOf(ref v1.ObjectRef) holderLink {
+	k := instanceKind
+	if ref.Kind == kindModulePackage {
+		k = packageKind
+	}
+	return holderLink{Kind: k.Topic, Href: k.base(ref.Namespace, ref.Name) + "?tab=" + tabProvider, Text: ref.Namespace + "/" + ref.Name}
+}
+
+// providerRow is one registration with the instances and packages that
+// hold it.
+type providerRow struct {
+	v1.Registration
+	Holders []holderLink
+	// RefElsewhere: spec.providerRef names a ModuleInstance no holder is,
+	// so both are shown (portal:D15, portal:D4:R2).
+	RefElsewhere bool
+	// NameHref is the first holder's Provider tab, "" when nothing holds it.
+	NameHref string
+}
+
+func providerRows(p *v1.Platform, f map[string]string) (rows []providerRow, total int) {
+	for i := range p.Registrations {
+		r := providerRow{Registration: p.Registrations[i]}
+		r.RefElsewhere = r.Provider != nil
+		for _, ref := range r.HeldBy {
+			r.Holders = append(r.Holders, holderOf(ref))
+			if r.Provider != nil && ref.Kind == r.Provider.Kind && ref.Namespace == r.Provider.Namespace && ref.Name == r.Provider.Name {
+				r.RefElsewhere = false
+			}
+		}
+		if len(r.Holders) > 0 {
+			r.NameHref = r.Holders[0].Href
+		}
+		total++
+		if matchesProvider(&r, f) {
+			rows = append(rows, r)
+		}
+	}
+	return rows, total
+}
+
+func matchesProvider(r *providerRow, f map[string]string) bool {
+	if q := strings.ToLower(f["pq"]); q != "" {
+		hay := make([]string, 0, 2+len(r.Provides)+len(r.Holders))
+		hay = append(hay, r.Name, r.Catalog)
+		hay = append(hay, r.Provides...)
+		for _, h := range r.Holders {
+			hay = append(hay, h.Text)
+		}
+		if !strings.Contains(strings.ToLower(strings.Join(hay, " ")), q) {
+			return false
+		}
+	}
+	if want := f["provides"]; want != "" && !slices.Contains(r.Provides, want) {
+		return false
+	}
+	switch f["pstatus"] {
+	case "active":
+		return r.Active
+	case "accepted":
+		return r.Accepted
+	case slugInactive:
+		return r.Accepted && !r.Active
+	case "refused":
+		return r.Verdict == verdictRefused
+	case "blocked":
+		return r.Verdict == verdictRemovalBlocked
+	case "pending":
+		return r.Verdict == verdictPending
+	}
+	return true
 }

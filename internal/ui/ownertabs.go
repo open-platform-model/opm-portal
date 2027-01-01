@@ -144,7 +144,7 @@ func (v *eventList) filter(f filters, items []v1.Event, hidden []hiddenField, in
 	for i := range items {
 		e := &items[i]
 		types[e.Type]++
-		if fits(f, "resource", resourceValue(e.Regarding)) && fits(f, "type", e.Type) && fits(f, "reason", e.Reason) {
+		if fits(f, "resource", resourceValue(e.Regarding)) && fits(f, "eresource", eventResource(e.Regarding)) && fits(f, "type", e.Type) && fits(f, "reason", e.Reason) {
 			v.Rows = append(v.Rows, eventLine{Event: *e, Object: strings.TrimSpace(e.Regarding.Kind + " " + e.Regarding.Name)})
 		}
 	}
@@ -152,7 +152,7 @@ func (v *eventList) filter(f filters, items []v1.Event, hidden []hiddenField, in
 		in.Counts = map[string]map[string]int{}
 	}
 	in.Counts["type"] = types
-	in.Total, in.ShownID, in.ClearText = -1, "events-shown", "Clear"
+	in.ShownID, in.ClearText = "events-shown", "Clear"
 	v.Form = newChoiceForm(f, "Filter events", hidden, in)
 }
 
@@ -229,7 +229,7 @@ func logsOf(v *ownerView, q url.Values) *logsTab {
 	view := filterView{Key: "app-log", Path: v.Base, Params: []filterParam{pick}}
 	f := parseFilters(&view, url.Values{"log": {t.Pane.ID}})
 	t.Form = newChoiceForm(f, "Pick a container", keepHidden(q, "log"), formInput{
-		Groups: map[string]map[string]string{"log": groups}, Required: map[string]bool{"log": true}, Total: -1,
+		Groups: map[string]map[string]string{"log": groups}, Required: map[string]bool{"log": true},
 	})
 	t.Hint = hintOf(t.Pane, v)
 	return t

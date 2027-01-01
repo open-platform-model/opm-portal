@@ -63,7 +63,7 @@ A Go client ignores SameSite, so only this tier catches a launch whose cookie a 
 | Tab count | The count beside the tab Events follows live changes | The tab count code |
 | Filter forms | Filter forms apply as you type and announce the count | The filter forms |
 | Loading state | A slow request shows a loading state; relative times keep counting | The loading or time code |
-| Lost stream | The banner of a lost stream shows, and the page resyncs | Stream or banner code |
+| Lost stream | The banner of a lost stream shows, also when the stream is fine and the cluster does not answer, and the page resyncs | Stream or banner code |
 | Frame and Installed | Measured contrast in light and dark, phone widths, the two menus, the mode, the circles beside Loom's own, a live list that keeps its order, moves between the pages | `portal.css`, the layout, Installed, or the copy of Loom |
 | Page of an app | Measured contrast in light and dark, phone widths, the details at the right that open, close and cover the phone, the same without script, a live change that closes and moves nothing, a group opened in place, the YAML kept over a live change | `portal.css`, the Overview of an app, its tree or its details |
 | Tabs, Providers and Catalogs | Events, Logs, Conditions and Provider of an app, and the pages of the providers and the catalogs: measured contrast in light and dark, the buttons and the container of the logs, a log that keeps its place, focus and tail over a live change, filters that apply as you type, the same without script, the old addresses | `portal.css`, a tab of an app, Providers, Catalogs, a catalog, or the log code of the page script |

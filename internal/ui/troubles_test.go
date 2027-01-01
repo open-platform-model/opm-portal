@@ -69,7 +69,7 @@ func TestTheCauseThatIsTold(t *testing.T) {
 		"what the portal can put in words":      {shopOf(workload("Deployment", "web", "Degraded", "Late", child("raw", "Degraded", "X"), titled)), "titled"},
 		"else the first":                        {shopOf(workload("Deployment", "one", "Degraded", "Late"), workload("Deployment", "two", "Degraded", "Late")), "one"},
 	} {
-		causes, _ := causesOf(tc.app)
+		causes, _, _ := causesOf(tc.app)
 		if len(causes) == 0 || causes[0].ref.Name != tc.want {
 			t.Errorf("%s: the page tells of %+v, want %s", name, causes, tc.want)
 		}
@@ -105,6 +105,37 @@ func TestAComponentWithALockedObject(t *testing.T) {
 		}
 		if got := shownState(o.head, "health"); got.circle != want {
 			t.Errorf("without the right to read %s the app has the circle %q, want %q", denied, got.circle, want)
+		}
+	}
+}
+
+// TestARefusedClaimIsOneTrouble: the object of a refused claim is not well
+// either, and that is the same trouble. Anything else that is not well stays
+// one of its own.
+func TestARefusedClaimIsOneTrouble(t *testing.T) {
+	bad := func(kind, name string) v1.InventoryObject {
+		return v1.InventoryObject{Ref: v1.ObjectRef{Kind: kind, Name: name}, Access: v1.AccessOK, Health: &v1.ObjectHealth{State: healthDegraded, Reason: "X"}}
+	}
+	held := claim(verdictRefused, false)
+	object := bad(kindRegistration, held.Registration)
+	for name, tc := range map[string]struct {
+		claim   v1.ProviderClaim
+		objects []v1.InventoryObject
+		want    []string
+	}{
+		"only the claim":        {held, []v1.InventoryObject{object}, []string{"claim"}},
+		"a Deployment too":      {held, []v1.InventoryObject{object, bad(kindDeployment, "a")}, []string{"health", "claim"}},
+		"another claim":         {held, []v1.InventoryObject{bad(kindRegistration, "other")}, []string{"health", "claim"}},
+		"an accepted claim":     {claim(verdictAccepted, true), []v1.InventoryObject{object}, []string{"health"}},
+		"no object that is bad": {held, nil, []string{"health", "claim"}},
+	} {
+		v := &ownerView{Kind: instanceKind, Health: v1.Health{State: healthDegraded}, ProviderOf: []v1.ProviderClaim{tc.claim}, Components: []v1.Component{{Objects: tc.objects}}}
+		var got []string
+		for _, tr := range troubles(v, &v1.Graph{}, appLinks{}) {
+			got = append(got, tr.By)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: the troubles are %q, want %q", name, got, tc.want)
 		}
 	}
 }

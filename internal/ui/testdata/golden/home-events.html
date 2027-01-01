@@ -1,0 +1,106 @@
+<main id="main" tabindex="-1" data-topics="instances platform events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture" data-canonical="/">
+<header class="head"><h1>Home</h1><span id="read-live"><span class="mono">kind-opm-portal-e2e</span>, <span data-live-word>not live</span></span></header>
+<div class="stack">
+<section class="needs" id="wrong" aria-labelledby="wrong-h" data-count="2" data-follow="instances platform">
+  <header><h2 id="wrong-h">2 things are wrong</h2></header>
+  
+  
+  <div data-keep-order>
+  <article class="need" data-key="package/pkg/podinfo">
+    <div><h3>The source of the package is not ready</h3><p class="context" title="getting OCIRepository pkg/podinfo-release: no matches for kind &#34;OCIRepository&#34; in version &#34;source.toolkit.fluxcd.io/v1&#34;">getting OCIRepository pkg/podinfo-release: no matches for kind &#34;OCIRepository&#34; in version &#34;source.toolkit.fluxcd.io/v1&#34;</p><small>podinfo in pkg, since <time datetime="2026-10-21T16:04:21Z" title="2026-10-21 16:04:21 UTC" data-relative aria-live="off">5m ago</time></small></div>
+    <div class="row"><span class="stated" data-axis="controller"><span class="axis">Controller</span><span class="standing"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span title="Failed">Failed, tries again</span></span></span><span class="stated" data-axis="health"><span class="axis">Health</span><span class="standing"><svg class="state" data-state="unknown" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="1.8" stroke-dasharray="3.203 3.080"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="0"/><circle cx="12" cy="12" r="0"/></svg><span title="Unknown">Not known</span></span></span></div>
+    <a class="button clear" href="/packages/pkg/podinfo" data-focus-key="open:package/pkg/podinfo">Open<span class="said"> podinfo</span></a>
+  </article>
+  <article class="need" data-key="claim/default.refused-claim-fixture">
+    <div><h3>The claim of a provider was refused</h3><p class="context" title="Claimed catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0 at 0.1.0 could not be resolved: fetching catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module not found">Claimed catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0 at 0.1.0 could not be resolved: fetching catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module not found</p><small>default.refused-claim-fixture, no app holds it, since <time datetime="2026-10-21T16:04:50Z" title="2026-10-21 16:04:50 UTC" data-relative aria-live="off">5m ago</time></small></div>
+    <div class="row"><span class="stated" data-axis="claim"><span class="axis">Claim</span><span class="standing"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span title="default.refused-claim-fixture: CatalogUnresolved">Refused</span></span></span></div>
+    <a class="button clear" href="/providers" data-focus-key="open:claim/default.refused-claim-fixture">Open<span class="said"> the providers</span></a>
+  </article>
+  </div>
+</section>
+<div class="wide-left">
+<section class="sheet" id="groups" aria-labelledby="groups-h" data-follow="instances platform">
+  <h2 class="heading" id="groups-h">Installed <a class="link" href="/installed" data-filters-explicit>All 7</a></h2>
+  <a class="tally" data-group="wrong" href="/installed?state=wrong"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span>Something is wrong</span><b>1</b></a>
+  <a class="tally" data-group="working" href="/installed?state=working"><svg class="state" data-state="work" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="7"/><circle cx="12" cy="12" r="0"/></svg><span>On its way</span><b>0</b></a>
+  <a class="tally" data-group="suspended" href="/installed?state=suspended"><svg class="state" data-state="stopped" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M8 12C9.3 12 10.6 12 12 12C13.3 12 14.6 12 16 12" fill="none" stroke-width="2.4"/><circle cx="12" cy="12" r="0"/></svg><span>Suspended</span><b>0</b></a>
+  <a class="tally" data-group="fine" href="/installed?state=fine"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>All is well</span><b>6</b></a>
+</section>
+<section class="sheet" id="platform" aria-labelledby="platform-h" data-follow="platform">
+  <h2 class="heading" id="platform-h">Platform</h2>
+  <dl class="facts">
+    <dt>State</dt><dd data-fact="state"><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span title="Applied">Applied</span></span></dd>
+    <dt>Type</dt><dd data-fact="type">kubernetes</dd>
+    <dt>Controller</dt><dd data-fact="controller"><span class="mono">v1.0.0-beta.9</span></dd>
+    <dt>Kubernetes</dt><dd data-fact="kubernetes"><span class="mono">v1.36.1</span></dd>
+    <dt>Catalogs</dt><dd data-fact="catalogs"><a class="link" href="/catalogs">2 in use</a></dd>
+    <dt>Providers</dt><dd data-fact="providers"><a class="link" href="/providers">1 accepted, 1 refused</a></dd>
+  </dl>
+</section>
+</div>
+<details class="more-of" id="platform-conditions">
+  <summary class="link">Conditions of the Platform<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+  <section id="conditions" aria-label="Conditions of the Platform" data-follow="platform"><div class="sheet table told">
+<table data-of="platform">
+  <thead><tr><th scope="col">Condition</th><th scope="col">Status</th><th scope="col">What the cluster says</th><th scope="col">Since</th></tr></thead>
+  <tbody>
+  <tr data-condition="Ready">
+    <td class="mono">Ready</td>
+    <td><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>True</span></span></td>
+    <td class="says"><span class="mono">Generated</span><span class="line">The platform module was generated and built.</span><span class="line whole">Platform module generated and built for generation 1</span></td>
+    <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:17Z" title="2026-10-21 16:04:17 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  <tr data-condition="ContractsFulfilled">
+    <td class="mono">ContractsFulfilled</td>
+    <td><span class="standing"><svg class="state" data-state="planned" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="1.5"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="0"/><circle cx="12" cy="12" r="0"/></svg><span>False</span></span></td>
+    <td class="says"><span class="mono">UnfulfilledContracts</span><span class="line">Some provider contracts have no provider yet. This is normal on a new platform; a module that needs one waits until a provider registers.</span><span class="line whole">1 provider-fulfilled contract is defined by an enabled catalog and implemented by nothing on the platform; a module demanding one will not resolve until a provider registers:
+  opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1 (defined by opmodel.dev/catalogs/opm@v4)</span></td>
+    <td class="muted" data-label="Since"><time datetime="2026-10-21T16:04:46Z" title="2026-10-21 16:04:46 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  </tbody>
+</table>
+</div>
+</section>
+</details>
+<section id="lately" aria-labelledby="lately-h" data-follow="instances platform">
+  <h2 class="heading" id="lately-h">Lately <span>what the controller recorded</span></h2>
+  <ul class="events sheet">
+  <li data-key="instance/web/web"><a class="event" href="/instances/web/web" data-focus-key="lately:instance/web/web"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>web<span class="muted">web</span><span class="said">, Instance</span></b><small>By the CLI, <time datetime="2026-10-21T16:04:56Z" title="2026-10-21 16:04:56 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="instance/default/backup-consumer"><a class="event" href="/instances/default/backup-consumer" data-focus-key="lately:instance/default/backup-consumer"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>backup-consumer<span class="muted">default</span><span class="said">, Instance</span></b><small>Applied, <time datetime="2026-10-21T16:04:49Z" title="2026-10-21 16:04:49 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="instance/default/backup-provider"><a class="event" href="/instances/default/backup-provider" data-focus-key="lately:instance/default/backup-provider"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>backup-provider<span class="muted">default</span><span class="said">, Instance</span></b><small>Applied, <time datetime="2026-10-21T16:04:45Z" title="2026-10-21 16:04:45 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="instance/default/podinfo"><a class="event" href="/instances/default/podinfo" data-focus-key="lately:instance/default/podinfo"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>podinfo<span class="muted">default</span><span class="said">, Instance</span></b><small>Applied, <time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="instance/cert-manager/cert-manager"><a class="event" href="/instances/cert-manager/cert-manager" data-focus-key="lately:instance/cert-manager/cert-manager"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>cert-manager<span class="muted">cert-manager</span><span class="said">, Instance</span></b><small>Applied, <time datetime="2026-10-21T16:04:26Z" title="2026-10-21 16:04:26 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="package/pkg/podinfo"><a class="event" href="/packages/pkg/podinfo" data-focus-key="lately:package/pkg/podinfo"><svg class="state" data-state="error" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><b>podinfo<span class="muted">pkg</span><span class="said">, Package</span></b><small>Failed, tries again, <time datetime="2026-10-21T16:04:21Z" title="2026-10-21 16:04:21 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  <li data-key="instance/opm-system/opm-controller"><a class="event" href="/instances/opm-system/opm-controller" data-focus-key="lately:instance/opm-system/opm-controller"><svg class="state" data-state="done" width="24" height="24" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><b>opm-controller<span class="muted">opm-system</span><span class="said">, Instance</span></b><small>By the CLI, <time datetime="2026-10-21T16:04:04Z" title="2026-10-21 16:04:04 UTC" data-relative aria-live="off">5m ago</time></small></a></li>
+  </ul>
+</section>
+<details class="more-of" id="platform-events" hx-swap="outerHTML show:none" open>
+  <summary class="link">Events of the Platform and of the claims<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+  <section class="stack" id="events" aria-label="Events of the Platform and of the claims" data-follow="events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture">
+<h2 class="heading">Events <span class="shown" id="events-shown">1 of 2</span></h2>
+<form class="filters" id="filters-platform-events" data-stay method="get" action="/" role="search" aria-label="Filter events" hx-swap="outerHTML show:none" data-count="events-shown" data-filters="platform-events" hx-sync="this:replace" hx-replace-url="true">
+  <label class="select"><span>Resource</span><b>default.refused-claim-fixture</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-eresource" name="eresource" aria-label="Resource"><option value="">All of them</option><option value="platform">The Platform (1)</option><optgroup label="Claims"><option value="registration:default.backup-provider">default.backup-provider (0)</option><option value="registration:default.refused-claim-fixture" selected>default.refused-claim-fixture (1)</option></optgroup></select></label>
+  
+  <a class="button quiet fclear" href="/" data-filters-explicit>Clear</a>
+  <button class="button strong apply" id="apply-platform-events" type="submit">Apply</button>
+  
+</form>
+<div class="sheet table told">
+<table>
+  <thead><tr><th scope="col">What happened</th><th scope="col">To</th><th scope="col">Message</th><th scope="col">Times</th><th scope="col">Last</th></tr></thead>
+  <tbody>
+  <tr data-type="Warning">
+    <td><span class="standing" title="A warning"><svg class="state" data-state="error" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 6.9C12 7.9 12 8.9 12 9.9C12 10.9 12 11.9 12 12.9" fill="none" stroke-width="2.2"/><circle cx="12" cy="16.8" r="1.25"/></svg><span>CatalogUnresolved<span class="said">, Warning</span></span></span></td>
+    <td data-label="To"><a class="link" href="/?eresource=registration%3Adefault.refused-claim-fixture" title="Only the events of this object">TransformerRegistration default.refused-claim-fixture</a></td>
+    <td class="says">Claimed catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0 at 0.1.0 could not be resolved: fetching catalog testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0.1.0: module not found</td>
+    <td data-label="Times">1</td>
+    <td data-label="Last" class="muted"><time datetime="2026-10-21T16:04:50Z" title="2026-10-21 16:04:50 UTC" data-relative aria-live="off">5m ago</time></td>
+  </tr>
+  </tbody>
+</table>
+</div>
+<p class="note">Kubernetes keeps events for about an hour. States never come from them.</p>
+</section>
+</details>
+</div>
+  </main>

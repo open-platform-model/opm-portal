@@ -97,7 +97,7 @@ func fieldNamed(f filterForm, name string) *field {
 // TestFilterFieldsNameTheirEmptyChoice: each select's first option names the
 // empty choice in words, and a field without choices is a text field.
 func TestFilterFieldsNameTheirEmptyChoice(t *testing.T) {
-	form := newChoiceForm(parseFilters(&installedFilters, nil), "x", nil, formInput{Total: 0})
+	form := newChoiceForm(parseFilters(&installedFilters, nil), "x", nil, formInput{})
 	for _, name := range []string{"uses", "namespace", "module"} {
 		if fld := fieldNamed(form, name); fld == nil || fld.IsSelect {
 			t.Errorf("%s is %+v; with no choices supplied it stays a text input", name, fld)

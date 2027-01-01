@@ -262,6 +262,19 @@ function as the heading of Home. Alternative: the number on Home only. Somebody 
 The redirect is decided from the address alone, before anything is read. A browser that remembers filters of the old tabs keeps them unused,
 because the page no longer names these views.
 
+### A cluster that does not answer
+
+Found on the fixture cluster with its node paused. Three things kept a page from saying so:
+
+- A page made its reads one after the other, and each waited for itself. They run together now (`atOnce`), and Installed shares its lists with the side.
+- The list of the instances asked for a review for each object of each app, 5 seconds each, so Installed did not come at all. The first review or read that
+  runs into its limit ends the waiting of its document (`authz.OneWait`). Alternative: remember the failure for all readers. But a failure is never cached
+  (portal:D6:R4).
+- A page that stayed open said "read live", because its stream to the portal was fine. The server closes a topic that it cannot authorize. The
+  page then reads itself again: when that fails too, the red line shows, and each heartbeat tries again. When it can be read, only that one topic is closed, as before.
+
+The red line comes when the held decisions run out, which is at most about 50 seconds after the cluster went away.
+
 ### Names in the markup of section 5
 
 - Home: `header.head` with `h1` "Home" and `#read-live`, which holds the name of the cluster, and `[data-live-word]` with "read live" or "not live".

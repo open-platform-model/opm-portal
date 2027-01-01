@@ -11,16 +11,11 @@ import (
 var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html"}
 
 // pageTemplates name each page by its file.
-var pageTemplates = []string{"platform", "home", "installed", "app", "providers", "catalogs", "catalog", "message"}
+var pageTemplates = []string{"home", "installed", "app", "providers", "catalogs", "catalog", "message"}
 
-// layoutOf is the layout that the page name stands in. Only the Platform page
-// still has the old one, with the old stylesheet.
-func layoutOf(name string) string {
-	if name == "platform" {
-		return "layout-old"
-	}
-	return "layout"
-}
+// layoutOf is the layout that the page name stands in. No page has the old one
+// any more, and the last part of the redesign takes it away.
+func layoutOf(string) string { return "layout" }
 
 // parsePages parses one template set per page, each the base templates and
 // the page's own file.

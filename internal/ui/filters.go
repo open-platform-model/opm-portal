@@ -105,25 +105,11 @@ var installedFilters = filterView{Key: "installed", Path: "/installed", Params: 
 	{Name: "provider", Label: "Provider", Place: placeChip, Values: []string{"yes", "no"}},
 }}
 
-// providerFilters and catalogFilters are the Platform page's two tabs.
-var (
-	providerFilters = filterView{Key: "providers", Path: "/", Params: []filterParam{
-		{Name: "pq", Label: "Search"},
-		{Name: "pstatus", Label: "Status", Any: "Any status", Values: []string{"accepted", "active", "refused", "inactive", "blocked", "pending"},
-			Text: map[string]string{"accepted": "Accepted", "active": "Active", "refused": "Refused", "inactive": "Inactive", "blocked": "Removal blocked", "pending": "Pending"}},
-		{Name: "provides", Label: "Provides", Any: "Anything", Choices: true, Option: contractShort, Chip: contractShort},
-	}}
-	catalogFilters = filterView{Key: "catalogs", Path: "/", Params: []filterParam{
-		{Name: "cq", Label: "Search"},
-		{Name: "csource", Label: "Source", Any: "Any source", Values: []string{sourceSubscription, "registration", "claim"},
-			Text: map[string]string{sourceSubscription: "Subscription", "registration": "Contributed", "claim": "Claimed only"}},
-		{Name: "claimed", Label: "Claimed", Any: "Either", Values: []string{"yes", "no"},
-			Text: map[string]string{"yes": "Claimed", "no": "Unclaimed"}},
-	}}
-)
+// yesWord is the value of a filter that asks for what is so.
+const yesWord = "yes"
 
 // rememberedViews are the views the browser remembers filters for.
-var rememberedViews = []*filterView{&installedFilters, &providerFilters, &catalogFilters}
+var rememberedViews = []*filterView{&installedFilters}
 
 // filterSpec is the remembered views' parameters as the page scripts read
 // them from the page head: {key: {path, params: {name: [values] | null}}}.
@@ -294,25 +280,12 @@ type formInput struct {
 	// Suggest are the suggestions of a text input (a datalist).
 	Suggest      map[string][]string
 	Placeholders map[string]string
-	// Shown, Total and Scope draw the count row, "Showing n of M scope";
-	// Total below zero hides it. ShownID is the id of the followed region
-	// that holds it, Follow its data-follow topics.
-	Shown, Total int
-	Scope        string
-	ShownID      string
-	Follow       string
-	// Variant is filtersCard (its own card) or filtersStrip (a flat strip
-	// inside a panel), or empty for the plain form.
-	Variant string
+	// ShownID is the id of the count that the page script announces after a
+	// filter applied.
+	ShownID string
 	// ClearText is the words of the link that drops every filter.
 	ClearText string
 }
-
-// The two forms a filter form takes (design.md, "Filter forms").
-const (
-	filtersCard  = "card"
-	filtersStrip = "strip"
-)
 
 // fields returns the form's controls in f's parameter order: a select for
 // each enumerated parameter and each Choices parameter that has supplied
@@ -479,15 +452,7 @@ type filterForm struct {
 	Fields  []field
 	Filters filters
 	Hidden  []hiddenField
-	// Variant is filtersCard or filtersStrip; empty draws the plain form of
-	// the owner page's Resources reason form.
-	Variant string
-	// Shown, Total and Scope draw the always-present count row; Total
-	// below zero hides it. ShownID and Follow make it a followed region.
-	Shown, Total int
-	Scope        string
-	ShownID      string
-	Follow       string
+	ShownID string
 	// ClearText is the words of the link that drops every filter.
 	ClearText string
 }
@@ -533,15 +498,30 @@ func newChoiceForm(f filters, aria string, hidden []hiddenField, in formInput) f
 	}
 	return filterForm{
 		Action: f.View.Path, Aria: aria, Fields: f.fields(in), Filters: f, Hidden: hidden,
-		Variant: in.Variant, Shown: in.Shown, Total: in.Total, Scope: in.Scope,
-		ShownID: in.ShownID, Follow: in.Follow, ClearText: in.ClearText,
+		ShownID: in.ShownID, ClearText: in.ClearText,
 	}
 }
 
-// newFilterForm builds a filter form that offers suggestions to its text
-// inputs and draws no count row, "Clear filters" as its clear link: the form
-// of a view that has not moved to newChoiceForm (the owner page's Resources
-// reason form).
-func newFilterForm(f filters, aria string, hidden []hiddenField, suggest map[string][]string, placeholders map[string]string) filterForm {
-	return newChoiceForm(f, aria, hidden, formInput{Suggest: suggest, Placeholders: placeholders, Total: -1, ClearText: "Clear filters"})
+// withoutFilter moves an applied filter to the ignored ones.
+func withoutFilter(f filters, name string) filters {
+	if _, ok := f.Values[name]; !ok {
+		return f
+	}
+	delete(f.Values, name)
+	active := f.Active[:0:0]
+	for _, c := range f.Active {
+		if c.Name == name {
+			f.Ignored = append(f.Ignored, c)
+			continue
+		}
+		active = append(active, c)
+	}
+	f.Active = active
+	return f
+}
+
+// optionGroup is some options below their heading.
+type optionGroup struct {
+	Label   string
+	Options []selectOption
 }

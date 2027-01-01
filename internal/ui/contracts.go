@@ -256,7 +256,17 @@ func usersOf(u *usesRead, contracts []string, in []catalogs.Use, what, path stri
 	v.Choose = len(counts) > 1 || len(f.Active)+len(f.Ignored) > 0
 	v.Form = newChoiceForm(f, "Filter who uses it", keepHidden(q, usersFilter.Name), formInput{
 		Hide: map[string]map[string]bool{usersFilter.Name: unused}, Counts: map[string]map[string]int{usersFilter.Name: counts},
-		NoCount: map[string]bool{usersFilter.Name: !u.whole}, ShownID: "users-shown", ClearText: "Clear", Total: -1,
+		NoCount: map[string]bool{usersFilter.Name: !u.whole}, ShownID: "users-shown", ClearText: "Clear",
 	})
 	return v
+}
+
+// contractShort names a contract by its last two path segments and its
+// version, as the pages show it; the full name goes in a title.
+func contractShort(c string) string {
+	parts := strings.Split(c, "/")
+	if len(parts) <= 2 {
+		return c
+	}
+	return strings.Join(parts[len(parts)-2:], "/")
 }

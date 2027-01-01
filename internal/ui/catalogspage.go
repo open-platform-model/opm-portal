@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/http"
+	"strings"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
@@ -17,6 +18,20 @@ var catalogsFilters = filterView{Key: "catalogs-page", Path: "/catalogs", Params
 		Text: map[string]string{sourceSubscription: "Subscription", sourceRegistration: "A provider", sourceClaim: "Only a claim"}},
 	{Name: "claimed", Label: "Claimed", Place: placeChip, Values: []string{yesWord, "no"}, Text: map[string]string{yesWord: "Yes", "no": "No"}},
 }}
+
+// The sources of a catalog, as the filter csource names them.
+const (
+	sourceSubscription = "subscription"
+	sourceRegistration = "registration"
+	sourceClaim        = "claim"
+)
+
+// The conditions of the Platform that say something of its catalogs.
+const (
+	conditionReady     = "Ready"
+	conditionContracts = "ContractsFulfilled"
+	condFalse          = "False"
+)
 
 type catalogsView struct {
 	Problem *v1.Problem
@@ -145,4 +160,121 @@ func (h *Handler) catalogsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Filters = f
 	h.render(w, r, status, "catalogs", page{Title: "Catalogs", Nav: "catalogs", Topics: []string{platformTopic}, Main: v})
+}
+
+// --- The catalogs of the Platform ---
+
+// platformStatus is the conditions of the Platform that say something of its
+// catalogs.
+type platformStatus struct {
+	Ready     *v1.Condition
+	Contracts *v1.Condition
+}
+
+func statusOf(p *v1.Platform) platformStatus {
+	var st platformStatus
+	for i := range p.Conditions {
+		switch c := &p.Conditions[i]; c.Type {
+		case conditionReady:
+			st.Ready = c
+		case conditionContracts:
+			st.Contracts = c
+		}
+	}
+	return st
+}
+
+// claimant is a registration claiming a catalog, with its holders.
+type claimant struct {
+	Name    string
+	Holders []holderLink
+}
+
+// catalogRow is one catalog the Platform subscribes to, holds in its
+// resolved registry, or a readable registration claims.
+type catalogRow struct {
+	Path    string
+	Version string
+	// Source is subscription, registration or claim, as the csource
+	// filter names it; SourceText says it in words.
+	Source        string
+	SourceText    string
+	ContributedBy string
+	Resolved      bool
+	// Enabled is nil when the Platform says nothing about it.
+	Enabled   *bool
+	Claimants []claimant
+}
+
+func catalogRows(p *v1.Platform, f map[string]string) (rows []catalogRow, total int) {
+	claims := map[string][]claimant{}
+	for i := range p.Registrations {
+		r := &p.Registrations[i]
+		c := claimant{Name: r.Name}
+		for _, ref := range r.HeldBy {
+			c.Holders = append(c.Holders, holderOf(ref))
+		}
+		claims[r.Catalog] = append(claims[r.Catalog], c)
+	}
+	seen := map[string]bool{}
+	var all []catalogRow
+	for i := range p.Catalogs {
+		c := &p.Catalogs[i]
+		enabled := c.Enabled
+		row := catalogRow{Path: c.Catalog, Version: c.Version, Resolved: true, Enabled: &enabled,
+			ContributedBy: c.ContributedBy, Claimants: claims[c.Catalog]}
+		switch c.Source {
+		case "Subscription":
+			row.Source, row.SourceText = sourceSubscription, "subscription"
+		case "Registration":
+			row.Source, row.SourceText = "registration", "contributed"
+		default:
+			row.Source, row.SourceText = strings.ToLower(c.Source), c.Source
+		}
+		seen[c.Catalog] = true
+		all = append(all, row)
+	}
+	for _, s := range p.Subscriptions {
+		if seen[s.Catalog] {
+			continue
+		}
+		seen[s.Catalog] = true
+		all = append(all, catalogRow{Path: s.Catalog, Version: s.Version, Source: sourceSubscription, SourceText: "subscription",
+			Enabled: s.Enable, Claimants: claims[s.Catalog]})
+	}
+	for i := range p.Registrations {
+		r := &p.Registrations[i]
+		if seen[r.Catalog] {
+			continue
+		}
+		seen[r.Catalog] = true
+		all = append(all, catalogRow{Path: r.Catalog, Version: r.Version, Source: "claim", SourceText: "claimed only",
+			Claimants: claims[r.Catalog]})
+	}
+	for i := range all {
+		if matchesCatalog(&all[i], f) {
+			rows = append(rows, all[i])
+		}
+	}
+	return rows, len(all)
+}
+
+func matchesCatalog(c *catalogRow, f map[string]string) bool {
+	if q := strings.ToLower(f["cq"]); q != "" {
+		hay := make([]string, 0, 2+len(c.Claimants))
+		hay = append(hay, c.Path, c.ContributedBy)
+		for _, cl := range c.Claimants {
+			hay = append(hay, cl.Name)
+		}
+		if !strings.Contains(strings.ToLower(strings.Join(hay, " ")), q) {
+			return false
+		}
+	}
+	if want := f["csource"]; want != "" && c.Source != want {
+		return false
+	}
+	if want := f["claimed"]; want != "" && (len(c.Claimants) > 0) != (want == "yes") {
+		return false
+	}
+	return true
 }

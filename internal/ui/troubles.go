@@ -29,8 +29,12 @@ type trouble struct {
 	Events string
 }
 
-// claimRefused is the sentence of a refused claim.
-const claimRefused = "The claim of a provider was refused"
+// The sentence of a refused claim, and the one of a run that failed without a
+// reason.
+const (
+	claimRefused       = "The claim of a provider was refused"
+	controllerCouldNot = "The controller could not apply it"
+)
 
 // troubles lists what is wrong with an app: what the controller could not do,
 // then what does not run, then each claim that was refused. It is empty for an
@@ -41,7 +45,9 @@ func troubles(v *ownerView, g *v1.Graph, ln appLinks) []trouble {
 		out = append(out, controllerTrouble(v, g, ln))
 	}
 	if v.Health.State == healthDegraded || v.Health.State == healthMissing {
-		out = append(out, healthTrouble(v, ln))
+		if t, ok := healthTrouble(v, ln); ok {
+			out = append(out, t)
+		}
 	}
 	for _, c := range v.ProviderOf {
 		if c.Access == v1.AccessOK && c.Verdict == verdictRefused {
@@ -65,7 +71,7 @@ func controllerTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 		}
 	}
 	if r.Reason == "" {
-		t.Said = "The controller could not apply it"
+		t.Said = controllerCouldNot
 		t.Notes = append(t.Notes, "The controller gives no reason.")
 	}
 	if n := failedRun(v.History); n > 1 {
@@ -132,8 +138,10 @@ func (c *cause) before(d *cause) int {
 func badHealth(state string) bool { return state == healthDegraded || state == healthMissing }
 
 // causesOf lists the objects that the reader may read and that are not well,
-// the one to tell of first. locked says that there are objects it may not read.
-func causesOf(v *ownerView) (causes []cause, locked bool) {
+// the one to tell of first. locked says that there are objects it may not read,
+// and refused that a claim is not well because it was refused, which has a
+// trouble of its own.
+func causesOf(v *ownerView) (causes []cause, locked, refused bool) {
 	comps := v.Components
 	for i := range comps {
 		for j := range comps[i].Objects {
@@ -144,6 +152,10 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 				continue
 			}
 			if o.Health != nil && badHealth(o.Health.State) {
+				if v.refused(o.Ref) {
+					refused = true
+					continue
+				}
 				causes = append(causes, cause{ref: o.Ref, health: *o.Health, podsUnread: o.ChildrenUnread})
 			}
 			locked = locked || o.ChildrenUnread
@@ -163,19 +175,30 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 		}
 	}
 	slices.SortStableFunc(causes, func(a, b cause) int { return a.before(&b) })
-	return causes, locked
+	return causes, locked, refused
 }
 
-// healthTrouble tells of the object that is the cause.
-func healthTrouble(v *ownerView, ln appLinks) trouble {
-	t := trouble{By: "health", Said: "Health is " + v.Health.State}
-	causes, locked := causesOf(v)
+// refused says that the object is a claim that the controller refused.
+func (v *ownerView) refused(ref v1.ObjectRef) bool {
+	return ref.Kind == kindRegistration && slices.ContainsFunc(v.ProviderOf, func(c v1.ProviderClaim) bool {
+		return c.Registration == ref.Name && c.Access == v1.AccessOK && c.Verdict == verdictRefused
+	})
+}
+
+// healthTrouble tells of the object that is the cause. ok is false when a
+// refused claim is the only one.
+func healthTrouble(v *ownerView, ln appLinks) (t trouble, ok bool) {
+	t = trouble{By: "health", Said: "Health is " + v.Health.State}
+	causes, locked, refused := causesOf(v)
 	if len(causes) == 0 {
+		if refused {
+			return t, false
+		}
 		t.Notes = []string{"The portal found no reason."}
 		if locked {
 			t.Notes = []string{"An object that you may not read can be the cause."}
 		}
-		return t
+		return t, true
 	}
 	c := &causes[0]
 	t.Title, t.Reason, t.Next, t.Message = c.health.Title, c.health.Reason, c.health.NextStep, c.health.Message
@@ -189,7 +212,7 @@ func healthTrouble(v *ownerView, ln appLinks) trouble {
 		t.Notes = append(t.Notes, siblingNote(c)...)
 	}
 	t.Show = link{Text: "Show the " + c.ref.Kind, Href: ln.node(objectNodeID(c.ref))}
-	return t
+	return t, true
 }
 
 // siblingNote says how the other Pods beside a broken one are.
