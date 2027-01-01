@@ -158,6 +158,9 @@ type NodeFold struct {
 	ObjectsState health.State `json:"objectsState,omitempty"`
 	Pods         int          `json:"pods"`
 	PodsState    health.State `json:"podsState,omitempty"`
+	// PodsUnread: the Pods of an object in it could not be read, so Pods
+	// leaves them out.
+	PodsUnread bool `json:"podsUnread,omitempty"`
 	// Claim is the verdict of a claim it holds that is not accepted.
 	Claim health.Verdict `json:"claim,omitempty"`
 }

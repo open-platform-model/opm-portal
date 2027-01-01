@@ -170,6 +170,9 @@ func (l *treeRow) tell(n *v1.GraphNode) {
 	if n.Health != nil && n.Health.Reason != "" && n.Health.State != healthHealthy {
 		l.Small = n.Health.Reason
 	}
+	if n.ChildrenUnread {
+		l.Small = strings.TrimPrefix(l.Small+", "+podsNotRead, ", ")
+	}
 	// What could not be read below a line is said beside its state.
 	if n.Health != nil && n.Health.Partial {
 		l.Small = strings.TrimPrefix(l.Small+", partial", ", ")

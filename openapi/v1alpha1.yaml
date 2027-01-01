@@ -1402,6 +1402,9 @@ components:
           description: "The worst health among the Pods."
           x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
           type: string
+        podsUnread:
+          description: "The Pods of an object in it could not be read, so `pods` leaves them out."
+          type: boolean
         claim:
           description: "The verdict of a claim that it holds and that is not accepted."
           x-extensible-enum: [Refused, Pending, RemovalBlocked, Unknown]

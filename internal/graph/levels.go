@@ -187,6 +187,7 @@ func (l *leveler) foldingOf(p *piece) NodeFold {
 	}
 	for i := range p.objects {
 		o := p.objects[i].o
+		f.PodsUnread = f.PodsUnread || o.ChildrenUnread
 		if o.Access == health.AccessOK && o.Health.State != "" {
 			worse(&f.ObjectsState, o.Health.State)
 		}
@@ -426,6 +427,7 @@ func (f *NodeFold) add(o *NodeFold) {
 	}
 	f.Objects += o.Objects
 	f.Pods += o.Pods
+	f.PodsUnread = f.PodsUnread || o.PodsUnread
 	sum(&f.ObjectsState, o.ObjectsState)
 	sum(&f.PodsState, o.PodsState)
 }

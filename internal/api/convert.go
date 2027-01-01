@@ -408,7 +408,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 	if f := n.Fold; f != nil {
 		out.Fold = &v1.GraphFold{
 			Open: f.Open, Objects: f.Objects, ObjectsState: string(f.ObjectsState),
-			Pods: f.Pods, PodsState: string(f.PodsState), Claim: string(f.Claim),
+			Pods: f.Pods, PodsState: string(f.PodsState), PodsUnread: f.PodsUnread, Claim: string(f.Claim),
 		}
 	}
 	if h := n.Health; h != nil {

@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"sigs.k8s.io/yaml"
@@ -34,6 +35,9 @@ type detailsView struct {
 	InGraph string
 	Part    link
 	Follow  string
+	// LeftOut: the graph has more boxes than it draws, and this node is none
+	// of them, so nothing says that the object is gone.
+	LeftOut bool
 	// Problem: the graph could not be read, so nothing is known.
 	Problem *v1.Problem
 }
@@ -52,6 +56,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 	})
 	n := findNode(g, id)
 	if n == nil {
+		d.LeftOut = leavesOut(g)
 		return d
 	}
 	d.name(n)
@@ -163,4 +168,9 @@ func (h *Handler) yamlOf(r *http.Request, base string, ref v1.ObjectRef) objectY
 // Lines are the lines of the document, without the empty one at its end.
 func (o objectYAML) Lines() []string {
 	return strings.Split(strings.TrimSuffix(o.YAML, "\n"), "\n")
+}
+
+// leavesOut says that the graph has more boxes than it draws.
+func leavesOut(g *v1.Graph) bool {
+	return slices.ContainsFunc(g.Nodes, func(n v1.GraphNode) bool { return n.Group != nil && n.Group.Kind == groupMore })
 }

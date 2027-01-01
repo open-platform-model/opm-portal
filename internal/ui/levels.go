@@ -328,7 +328,7 @@ func (d *levelDrawing) box(n *v1.GraphNode) graphBox {
 	}
 	l := label{kind: kindWordOf(n), name: n.Label}
 	if s := nodeStanding(n); s != nil && !b.Locked {
-		b.State, l.word = s.Circle, s.Word
+		b.State, l.word = s.Circle, s.said()
 	}
 	if n.Ref != nil {
 		l.name = n.Ref.Name
@@ -358,6 +358,9 @@ func (d *levelDrawing) lines(n *v1.GraphNode, b *graphBox, l *label) {
 		d.component(n, b, l)
 	case n.Kind == kindObject || n.Kind == kindRuntime:
 		d.object(n, b, l)
+		if n.ChildrenUnread {
+			l.holds = podsNotRead
+		}
 	default: // a source, or a package that this one depends on
 		b.Name, b.More, b.Made = l.name, l.kind, n.Kind == kindSource
 		if b.Made && b.State != circleDone && l.word != "" {
@@ -439,23 +442,23 @@ func (d *levelDrawing) component(n *v1.GraphNode, b *graphBox, l *label) {
 		b.Href = d.ln.toggle(n.ID, f.Open)
 		l.holds = heldIn(f)
 		if f.Open {
-			b.More = l.holds
+			b.More = inSight(*f)
 		}
 		if n.Group != nil {
 			l.holds = countOf(len(n.Group.Members), "component", "components") + ", " + l.holds
 		}
 		return
 	}
-	objects, pods := 0, 0
+	var f v1.GraphFold
 	for i := range d.g.Nodes {
 		if m := &d.g.Nodes[i]; m.Kind == kindObject && d.made[m.ID] == n.ID {
-			objects++
+			f.Objects++
+			f.PodsUnread = f.PodsUnread || m.ChildrenUnread
 		} else if m.Ref != nil && m.Ref.Kind == kindPod && m.Kind == kindRuntime && holds(d.g, n.ID, m.ID) {
-			pods++
+			f.Pods++
 		}
 	}
-	l.holds = heldIn(&v1.GraphFold{Objects: objects, Pods: pods})
-	b.More = l.holds
+	l.holds, b.More = heldIn(&f), inSight(f)
 }
 
 // heldIn says how much a component holds, such as "6 objects, 3 Pods".
@@ -464,14 +467,36 @@ func heldIn(f *v1.GraphFold) string {
 	if f.Pods > 0 {
 		s += ", " + countOf(f.Pods, "Pod", "Pods")
 	}
+	if f.PodsUnread {
+		s += ", " + podsNotRead
+	}
 	return s
 }
 
+// inSight is heldIn without the Pods that could not be read: the eye sees them
+// locked, beside the object that made them.
+func inSight(f v1.GraphFold) string {
+	f.PodsUnread = false
+	return heldIn(&f)
+}
+
+// podsNotRead is said of an object whose Pods the reader may not read, and of
+// what holds one. Without it the missing Pods would look like none.
+const podsNotRead = "Pods not read"
+
 // sums are the two boxes beside a folded component or family, and their lines.
-// They repeat what its box says, so only the eye gets them.
+// Beside an object whose Pods could not be read stands one, with a lock. They
+// repeat what its box says, so only the eye gets them.
 func (d *levelDrawing) sums(n *v1.GraphNode) (boxes []graphBox, wires []wire) {
 	f := n.Fold
-	if f == nil || f.Open || len(d.g.Layout.Columns) == 0 {
+	if len(d.g.Layout.Columns) == 0 {
+		return nil, nil
+	}
+	if n.ChildrenUnread && (n.Access == "" || n.Access == v1.AccessOK) {
+		b, w := d.lockedPods(n, n.X+d.width(n.Column), d.ln.node(n.ID), detailsKey)
+		return []graphBox{b}, []wire{w}
+	}
+	if f == nil || f.Open {
 		return nil, nil
 	}
 	mid, from := n.Y+n.Height/2, n.X+d.width(n.Column)
@@ -481,21 +506,47 @@ func (d *levelDrawing) sums(n *v1.GraphNode) (boxes []graphBox, wires []wire) {
 			return
 		}
 		c := d.g.Layout.Columns[column]
-		s := objectStanding(state)
-		if sum != groupPods && n.Health != nil && n.Health.Counts != nil {
-			s = s.of(*n.Health.Counts)
-		}
+		s := sumStanding(n, sum == groupPods, state)
 		boxes = append(boxes, graphBox{
 			Href: d.ln.toggle(n.ID, false), Then: nodeKey(n.ID), Sum: sum, SumOf: n.ID,
 			X: c.X, Y: n.Y, W: c.Width, H: n.Height, State: s.Circle, Bad: s.Circle == circleError,
-			Name: words, Title: words + ", " + s.Word, Stack: count > 1, Made: sum == groupPods, Faint: faint,
+			Name: words, Title: words + ", " + s.said(), Stack: count > 1, Made: sum == groupPods, Faint: faint,
 		})
 		wires = append(wires, wire{From: n.ID, To: n.ID, D: fmt.Sprintf("M%d %dH%d", from, mid, c.X), Faint: faint})
 		from = c.X + c.Width
 	}
 	add("objects", 2, f.Objects, countOf(f.Objects, "object", "objects"), f.ObjectsState)
 	add(groupPods, len(d.g.Layout.Columns)-1, f.Pods, countOf(f.Pods, "Pod", "Pods"), f.PodsState)
+	if f.Pods == 0 && f.PodsUnread {
+		b, w := d.lockedPods(n, from, d.ln.toggle(n.ID, false), nodeKey(n.ID))
+		boxes, wires = append(boxes, b), append(wires, w)
+	}
 	return boxes, wires
+}
+
+// sumStanding is the standing of a box that sums up the objects or the Pods of
+// n. What could not be read is never part of something that is well.
+func sumStanding(n *v1.GraphNode, pods bool, state string) standing {
+	s := objectStanding(state)
+	switch {
+	case pods && n.Fold.PodsUnread && s.Circle == circleDone:
+		return objectStanding("")
+	case !pods && n.Health != nil && n.Health.Counts != nil:
+		return s.of(*n.Health.Counts)
+	}
+	return s
+}
+
+// lockedPods is the box for Pods that the reader may not read. from is where
+// its line begins.
+func (d *levelDrawing) lockedPods(n *v1.GraphNode, from int, href, then string) (graphBox, wire) {
+	c := d.g.Layout.Columns[len(d.g.Layout.Columns)-1]
+	faint := d.lit != nil && !d.lit[n.ID]
+	const said = "Pods, " + lockedWord
+	return graphBox{
+		Href: href, Then: then, Sum: groupPods, SumOf: n.ID, X: c.X, Y: n.Y, W: c.Width, H: n.Height,
+		Name: said, Title: said, Locked: true, Made: true, Faint: faint,
+	}, wire{From: n.ID, To: n.ID, D: fmt.Sprintf("M%d %dH%d", from, n.Y+n.Height/2, c.X), Faint: faint}
 }
 
 // wire is the line of an edge. The components of an open family have a frame
