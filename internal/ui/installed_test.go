@@ -147,10 +147,21 @@ func wordsOf(n *html.Node) string {
 		return ""
 	}
 	var out []string
+	// A <wbr> is a place where a long word may break, and no space.
+	glue := false
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
+		if n.Data == "wbr" && n.Type == html.ElementNode {
+			glue = true
+		}
 		if n.Type == html.TextNode {
-			out = append(out, strings.Fields(n.Data)...)
+			words := strings.Fields(n.Data)
+			if glue && len(words) > 0 && len(out) > 0 {
+				out[len(out)-1] += words[0]
+				words = words[1:]
+			}
+			glue = false
+			out = append(out, words...)
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			walk(c)

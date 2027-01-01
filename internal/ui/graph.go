@@ -575,7 +575,7 @@ func newDrawing(g *v1.Graph, id, page, panel string, expanded []string) *drawing
 	}
 	for i := range g.Edges {
 		switch e := &g.Edges[i]; e.Kind {
-		case "owns":
+		case edgeOwns:
 			d.objects[e.From]++
 		case "controls":
 			d.controller[e.To] = e.From

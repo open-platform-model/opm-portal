@@ -158,8 +158,23 @@ func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true"
 
 // layoutAt is the layout of the page open at address.
 func layoutAt(address string) string {
-	if u, err := url.Parse(address); err == nil && u.Path == installedFilters.Path {
+	u, err := url.Parse(address)
+	if err != nil {
+		return layoutOf("")
+	}
+	if u.Path == installedFilters.Path {
 		return layoutOf("installed")
+	}
+	// An app is /instances/<namespace>/<name> or /packages/..., and its
+	// Overview is the page of every address that names no other tab.
+	at := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(at) == 3 && (at[0] == instanceKind.Path || at[0] == packageKind.Path) {
+		for _, t := range ownerTabsFor(true) {
+			if t.Name != tabOverview && t.Name == u.Query().Get("tab") {
+				return layoutOf("owner")
+			}
+		}
+		return layoutOf("app")
 	}
 	return layoutOf("")
 }

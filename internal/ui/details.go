@@ -1,0 +1,141 @@
+package ui
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+
+	"sigs.k8s.io/yaml"
+
+	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
+)
+
+// detailsView is the panel at the right of the Overview: one node of the
+// graph, with what is known about it, its events and its YAML.
+type detailsView struct {
+	*nodePanel
+	Icon string
+	// KindWord and Title name the object.
+	KindWord, Title string
+	// LockedText says why it may not be read.
+	LockedText string
+	Standings  []standing
+	View       string
+	Tabs       []tabLink
+	// Close is the page without the panel, and After the focus key of the
+	// line that gets the focus then.
+	Close, After string
+	// Log is the log of a Pod.
+	Log    string
+	Events eventsView
+	YAML   objectYAML
+	Follow string
+	// Problem: the graph could not be read, so nothing is known.
+	Problem *v1.Problem
+}
+
+// details makes the panel of the node id.
+func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string, ln appLinks) *detailsView {
+	d := &detailsView{Close: ln.closed(), After: nodeKey(id), View: viewAbout, Icon: "file-text", Follow: v.countFollow()}
+	if v.GraphProblem != nil {
+		d.Problem, d.nodePanel = v.GraphProblem, &nodePanel{ID: id}
+		return d
+	}
+	asked := r.URL.Query().Get("view")
+	d.nodePanel = h.panel(r, g, id, panelContext{
+		owner: v.Kind, base: v.Base, firstContainer: v.firstContainer, self: v,
+		bare: asked == viewEvents || asked == viewYAML,
+	})
+	n := findNode(g, id)
+	if n == nil {
+		return d
+	}
+	d.name(n)
+	if d.Locked {
+		d.LockedText = accessText(n.Access)
+		return d
+	}
+	if d.Root {
+		d.Standings = []standing{controllerStanding(v.Reconcile), healthStanding(v.Health)}
+	} else if s := nodeStanding(n); s != nil {
+		d.Standings = []standing{*s}
+	}
+	d.tabs(d.ofItsOwn(n), asked, ln)
+	if n.Ref != nil && isPod(*n.Ref) && !n.Missing {
+		d.Log = logHref(v, n.Ref.Name)
+	}
+	switch d.View {
+	case viewEvents:
+		var q url.Values
+		if !d.Root {
+			q = refQuery(*n.Ref)
+		}
+		d.Events = h.events(r, v.Base+"/events", q, "")
+	case viewYAML:
+		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
+	}
+	return d
+}
+
+// name sets the icon, the kind and the name of the node.
+func (d *detailsView) name(n *v1.GraphNode) {
+	d.Icon, d.KindWord, d.Title = nodeIcon(n), d.Kind, n.Label
+	switch {
+	case n.Ref != nil:
+		d.KindWord, d.Title = n.Ref.Kind, n.Ref.Name
+	case n.Group != nil:
+		d.Icon = "boxes"
+		d.Title, _ = groupName(n.Group, n.Label)
+	}
+}
+
+// ofItsOwn reports whether the node has events and YAML of its own: an object
+// that is there. A Secret is never read.
+func (d *detailsView) ofItsOwn(n *v1.GraphNode) bool {
+	return n.Ref != nil && !n.Missing && !isSecret(*n.Ref) && (d.Root || n.Kind == kindObject || n.Kind == kindRuntime)
+}
+
+// tabs sets the tabs, and opens the one that was asked for when there is one.
+func (d *detailsView) tabs(object bool, asked string, ln appLinks) {
+	tabs := []ownerTab{{viewAbout, "About"}}
+	if object {
+		tabs = append(tabs, ownerTab{viewEvents, "Events"}, ownerTab{viewYAML, "YAML"})
+	}
+	for _, t := range tabs {
+		if asked == t.Name {
+			d.View = t.Name
+		}
+	}
+	for _, t := range tabs {
+		d.Tabs = append(d.Tabs, tabLink{Name: t.Name, Label: t.Label, Href: ln.view(t.Name), Current: t.Name == d.View})
+	}
+}
+
+// logHref opens the log of a Pod's first container.
+func logHref(v *ownerView, pod string) string {
+	if c := v.firstContainer(pod); c != "" {
+		return logLink(v.Base, logID(pod, c))
+	}
+	return v.Base + "?tab=" + tabLogs
+}
+
+// yamlOf reads the document of one object.
+func (h *Handler) yamlOf(r *http.Request, base string, ref v1.ObjectRef) objectYAML {
+	out := objectYAML{Ref: ref, Text: refText(ref)}
+	var doc v1.Object
+	if out.Problem = h.fetch(r, base+"/object", refQuery(ref), &doc); out.Problem != nil {
+		return out
+	}
+	b, err := yaml.Marshal(doc.Object)
+	if err != nil {
+		out.Problem = unavailable()
+		return out
+	}
+	out.YAML = string(b)
+	return out
+}
+
+// Lines are the lines of the document, without the empty one at its end.
+func (o objectYAML) Lines() []string {
+	return strings.Split(strings.TrimSuffix(o.YAML, "\n"), "\n")
+}

@@ -484,6 +484,26 @@
     armFilter(el.form);
   });
 
+  // A link that opens or closes something in the page (the details, a group
+  // of the tree) says where the focus goes then: data-then is the focus key of
+  // that element, and a link without it keeps the focus itself.
+  var focusThen = null;
+  document.addEventListener("htmx:beforeRequest", function (evt) {
+    var elt = evt.detail && evt.detail.elt;
+    if (elt && elt.matches && elt.matches("#main a")) {
+      focusThen = elt.getAttribute("data-then") || elt.getAttribute("data-focus-key");
+    }
+  });
+
+  document.addEventListener("htmx:afterSettle", function (evt) {
+    if (!isMainSettle(evt) || !focusThen) {
+      return;
+    }
+    var key = focusThen;
+    focusThen = null;
+    refocus({ key: key });
+  });
+
   document.addEventListener("htmx:beforeRequest", function (evt) {
     var elt = evt.detail && evt.detail.elt;
     var own = !!(elt && elt.matches && elt.matches("form[data-filters]"));
@@ -829,7 +849,9 @@
           shown = el;
         } else {
           el.querySelectorAll("details.log").forEach(unfollow);
+          var at = scrolls(el);
           el.replaceWith(fresh);
+          rescroll(fresh, at);
         }
         if (typeof htmx !== "undefined") {
           htmx.process(shown);
@@ -969,6 +991,23 @@
     }
     if (el && el.focus) {
       el.focus({ preventScroll: true });
+    }
+  }
+
+  // scrolls says how far the details and the YAML in them are scrolled, and
+  // rescroll puts their replacements there.
+  function scrolls(el) {
+    var code = el.querySelector(".code");
+    return { top: el.scrollTop, left: code ? code.scrollLeft : 0 };
+  }
+
+  function rescroll(el, at) {
+    if (at.top) {
+      el.scrollTop = at.top;
+    }
+    var code = at.left ? el.querySelector(".code") : null;
+    if (code) {
+      code.scrollLeft = at.left;
     }
   }
 
@@ -2143,7 +2182,7 @@
   });
 
   // Escape steps back one thing per press: a shown info tip, an open
-  // menu, an open hover card, a selection that is not the resting node, an
+  // menu, the details at the right, an open hover card, a selection that is not the resting node, an
   // open configuration group (as Overview does), then full screen.
   document.addEventListener("keydown", function (evt) {
     if (evt.key !== "Escape" || evt.defaultPrevented) {
@@ -2160,6 +2199,12 @@
       if (s) {
         s.focus();
       }
+      evt.preventDefault();
+      return;
+    }
+    var close = document.getElementById("details-close");
+    if (close) {
+      close.click();
       evt.preventDefault();
       return;
     }

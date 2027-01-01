@@ -141,10 +141,10 @@ paths:
   /clusters/{cluster}/instances/{namespace}/{name}/object:
     get:
       operationId: getInstanceObject
-      summary: One object a instance's inventory reaches, for a YAML view
+      summary: The instance itself or one object its inventory reaches, for a YAML view
       description: |
-        The object named by the query parameters, which must be in the instance's inventory or a
-        ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
+        The object named by the query parameters, which must be the instance itself, in its inventory
+        or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
         or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
         object: get on the instance, then get on the object. Any object no inventory reaches, a
@@ -249,10 +249,10 @@ paths:
   /clusters/{cluster}/packages/{namespace}/{name}/object:
     get:
       operationId: getPackageObject
-      summary: One object a package's inventory reaches, for a YAML view
+      summary: The package itself or one object its inventory reaches, for a YAML view
       description: |
-        The object named by the query parameters, which must be in the package's inventory or a
-        ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
+        The object named by the query parameters, which must be the package itself, in its inventory
+        or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
         or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
         object: get on the package, then get on the object. Any object no inventory reaches, a
@@ -560,7 +560,7 @@ components:
           type: string
           x-extensible-enum: [normal, abnormal, progressing, informational, unknown]
         title:
-          description: "The reason in one short sentence, in the portal's words; absent for a reason that is no failure or that the portal does not know."
+          description: "The failure that the reason names, in a few words; absent for a reason that is no failure or that the portal does not know."
           type: string
         meaning:
           description: "What the reason means, in the portal's words; absent for a reason the portal does not know."
@@ -639,7 +639,7 @@ components:
         reason:
           type: string
         title:
-          description: "The reason in one short sentence, in the portal's words; absent for a reason that is no failure or that the portal does not know."
+          description: "The reason in a few words; absent for a reason the portal does not know."
           type: string
         message:
           description: "Why the object has its state. For an opmodel.dev object it is the controller's Ready message, absent in-cluster."

@@ -1277,7 +1277,7 @@ func TestAboutAPackage(t *testing.T) {
 	if got := factNamed(t, a, "source"); !strings.HasPrefix(got, "OCIRepository pkg/podinfo-release") {
 		t.Errorf("the source reads %q", got)
 	}
-	for label, want := range map[string]string{"interval": "1m", "path": ".", "namespace": "pkg", "managed by": "opm-controller", "objects": "0", "revision": "not recorded", "last applied": "not recorded"} {
+	for label, want := range map[string]string{"interval": "every 1 min", "path": ".", "namespace": "pkg", "managed by": "opm-controller", "objects": "0", "revision": "not recorded", "last applied": "not recorded"} {
 		if got := factNamed(t, a, label); !strings.EqualFold(got, want) {
 			t.Errorf("About says %q beside %q, want %q", got, label, want)
 		}

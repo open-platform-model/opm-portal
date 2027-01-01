@@ -13,7 +13,7 @@
 
 {{/* could-not-read says why a list or a document is missing. */}}
 {{define "could-not-read" -}}
-<div class="notice" data-by="error">{{template "icon/triangle-alert" 18}}<p>{{if eq .Code "not_readable_by_portal"}}The portal holds no readable copy of this right now: it may not watch it, or its first read is not done.{{else}}The cluster did not answer when this was read. It is read again as soon as it answers.{{end}} <span class="mono">{{.Code}}</span></p></div>
+{{if eq .Code "forbidden"}}<div class="notice">{{template "icon/lock" 18}}<p>You may not read this.</p></div>{{else}}<div class="notice" data-by="error">{{template "icon/triangle-alert" 18}}<p>{{if eq .Code "not_readable_by_portal"}}The portal holds no readable copy of this right now: it may not watch it, or its first read is not done.{{else}}The cluster did not answer when this was read. It is read again as soon as it answers.{{end}} <span class="mono">{{.Code}}</span></p></div>{{end}}
 {{- end}}
 
 {{/* pick is one filter as Loom's select: the words of what is chosen, and the

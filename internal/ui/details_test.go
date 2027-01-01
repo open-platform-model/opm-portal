@@ -45,6 +45,9 @@ func viewsOf(t *testing.T, side *html.Node) (views map[string]*html.Node, order 
 	t.Helper()
 	views = map[string]*html.Node{}
 	nav := firstNode(side, func(n *html.Node) bool { return n.Data == "nav" && hasClass(n, "tabs") })
+	if nav == nil {
+		return views, nil, ""
+	}
 	for _, a := range descendants(nav, isTag("a")) {
 		label := strings.Fields(wordsOf(a))[0]
 		views[label] = a

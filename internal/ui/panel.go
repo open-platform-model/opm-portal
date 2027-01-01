@@ -23,6 +23,8 @@ type panelContext struct {
 	// self is the owner the page is about, for the identity facts of the
 	// panel of the owner's own node. It is nil where the page did not need it.
 	self *ownerView
+	// bare leaves out the facts that need a read of the object.
+	bare bool
 }
 
 // nodePanel is what a graph node's detail panel shows: only the fields
@@ -180,9 +182,10 @@ func (h *Handler) panel(r *http.Request, g *v1.Graph, id string, ctx panelContex
 		p.Renders = rendersOf(g, n.ID)
 	}
 	p.Root = isOwnerNode(n, ctx)
-	if p.Root {
+	switch {
+	case p.Root:
 		p.Facts = ownerFacts(ctx.self)
-	} else {
+	case !ctx.bare:
 		p.Facts, p.FactsUnread = h.objectFacts(r, n, ctx)
 	}
 	p.Links = panelLinks(r, n, ctx)

@@ -10,7 +10,7 @@
 
 ## 2. The page of an app
 
-- [ ] 2.1 States, sentence, tree, about, history and the details at the right
+- [x] 2.1 States, sentence, tree, about, history and the details at the right
 
 ## 3. The graph
 

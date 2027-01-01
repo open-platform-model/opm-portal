@@ -275,7 +275,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	// A package with an empty inventory lists one row, its source, and counts it
 	// (portal:D19:R4: a count covers everything the tab lists), also under a
 	// reason filter that hides the row.
-	for _, path := range []string{"/packages/pkg/podinfo", "/packages/pkg/podinfo?tab=resources", "/packages/pkg/podinfo?tab=resources&reason=X"} {
+	for _, path := range []string{"/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=resources", "/packages/pkg/podinfo?tab=resources&reason=X"} {
 		pkg := tabsOf(mainOf(s.get(t, path).body))
 		if !strings.Contains(pkg, `Resources <span class="tab-n" id="tab-n-resources" data-follow="package:pkg/podinfo events:package:pkg/podinfo">1</span>`) {
 			t.Errorf("%s: the package tabs:\n%s", path, pkg)

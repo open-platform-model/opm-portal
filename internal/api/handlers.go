@@ -570,11 +570,14 @@ func (s *Server) ownerEventsDoc(ctx context.Context, who authz.Identity, o owner
 }
 
 // ownerReaches checks the owner exists and, when the request names an
-// object, that the owner's inventory reaches it. Only a named object needs
-// the inventory walked; the owner's own events need just its existence, so
-// a missing owner is still not found without evaluating its health.
+// object, that it is the owner itself or that the owner's inventory reaches
+// it. Only another object needs the inventory walked; the owner's own events
+// and document need just its existence, so a missing owner is still not found
+// without evaluating its health.
 func (s *Server) ownerReaches(ctx context.Context, who authz.Identity, g authz.Grant, o owner, about readmodel.ObjectRef, named bool) error {
-	if !named {
+	self := o.ref()
+	self.Version = about.Version
+	if !named || about == self {
 		if o.kind == kindModulePackage {
 			return s.cfg.Model.PackageExists(ctx, who, g, o.namespace, o.name)
 		}

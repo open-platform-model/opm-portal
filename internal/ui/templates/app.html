@@ -1,0 +1,119 @@
+{{define "content"}}{{with .Main}}{{$v := .}}
+<header class="head app-head" id="owner-head" data-follow="{{.HeadFollow}}">
+  <a class="link back" href="/installed">{{template "icon/arrow-left" 16}}Installed</a>
+  <h1>{{.Name}}</h1><span>{{.KindLine}}</span>
+  {{with .Standings}}<div class="end">{{range .}}{{template "standing" .}}{{end}}</div>{{end}}
+</header>
+{{with .Problem}}{{template "app-problem" .}}{{else}}
+<nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Follow}}<span class="count" id="count-{{.Name}}" data-follow="{{.Follow}}">{{with .Count}}{{.}}{{end}}</span>{{end}}</a>{{end}}</nav>
+<div class="stack overview" hx-swap="outerHTML show:none">
+<div class="stack" id="trouble" data-follow="{{.HeadFollow}}">
+  {{range .Troubles}}{{template "trouble" .}}{{end}}
+</div>
+<div class="wide-left">
+  <section class="sheet" id="tree" aria-labelledby="tree-h" data-follow="{{.Topic}}">
+    <h2 class="heading" id="tree-h">What it is made of</h2>
+    {{if .GraphProblem}}{{template "could-not-read" .GraphProblem}}{{else}}
+    {{with .Tree.Lines}}<ul class="tree">{{range .}}{{template "tree-line" .}}{{end}}</ul>{{end}}
+    {{if .NothingYet}}<div class="empty"><b>Nothing is applied yet</b>Its objects stand here after the first run.</div>{{else if not .Tree.Lines}}<div class="empty"><b>It has no objects</b></div>{{end}}
+    {{end}}
+  </section>
+  <div class="stack">
+    <section class="sheet" id="about" aria-labelledby="about-h" data-follow="{{.Topic}}">
+      <h2 class="heading" id="about-h">About</h2>
+      <dl class="facts">{{range .About}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{template "app-fact" .}}</dd>{{end}}</dl>
+    </section>
+    <section class="sheet" id="history" aria-labelledby="history-h" data-follow="{{.Topic}}">
+      <h2 class="heading" id="history-h">History</h2>
+      {{with .Runs}}<ol class="list runs">{{range .}}<li><span class="grow"><span class="standing">{{template "circle" circle .Circle 18 true}}<b>{{.Word}}</b></span><small>{{with .Action}}{{.}}{{end}}{{with .Objects}}, {{.}}{{end}}{{if .At}}, {{template "time" .At}}{{end}}</small>{{with .Message}}<small class="whole">{{.}}</small>{{end}}</span></li>{{end}}</ol>
+      {{else}}<p class="note">No run is recorded.</p>{{end}}
+    </section>
+  </div>
+</div>
+{{with .Details}}{{template "details" .}}{{end}}
+</div>
+{{end}}
+{{end}}{{end}}
+
+{{define "app-problem" -}}
+{{if eq .Code "forbidden"}}<div class="notice" data-locked="app">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read this, or the portal does not serve it.</p></div>
+{{else if eq .Code "not_found"}}<div class="empty"><b>Not found.</b>The cluster has no object of this name.</div>
+{{else}}{{template "could-not-read" .}}{{end}}
+{{- end}}
+
+{{define "trouble" -}}
+<article class="trouble" data-by="{{.By}}" aria-label="{{.Name}}">
+  {{template "circle" circle "error" 24 false}}
+  <div class="grow">
+    <h2{{if .Raw}} class="mono"{{end}}>{{.Heading}}</h2>
+    {{with .Message}}<p class="whole">{{.}}</p>{{end}}
+    {{if or .Notes .Since (and .Title .Reason)}}<p class="note">{{if and .Title .Reason}}<span class="mono">{{.Reason}}</span>{{if or .Notes .Since}} · {{end}}{{end}}{{range .Notes}}{{.}} {{end}}{{if .Since}}Since {{template "time" .Since}}.{{end}}</p>{{end}}
+    {{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}
+  </div>
+  <div class="row">{{if .Show.Text}}<a class="button clear" href="{{.Show.Href}}" data-then="details">{{.Show.Text}}</a>{{end}}<a class="button quiet" href="{{.Events}}">Events</a></div>
+</article>
+{{- end}}
+
+{{define "tree-line" -}}
+<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{end}}{{end}}</a></li>
+{{- end}}
+
+{{define "app-fact" -}}
+{{if .Time}}{{template "time" .Time}}{{else if .List}}<ul class="uses">{{range .List}}<li class="mono">{{template "breakable" .}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
+{{- end}}
+
+{{define "named-icon" -}}
+{{if eq . "layers"}}{{template "icon/layers" 18}}{{else if eq . "copy"}}{{template "icon/copy" 18}}{{else if eq . "container"}}{{template "icon/container" 18}}{{else if eq . "network"}}{{template "icon/network" 18}}{{else if eq . "waypoints"}}{{template "icon/waypoints" 18}}{{else if eq . "plug"}}{{template "icon/plug" 18}}{{else if eq . "folder"}}{{template "icon/folder" 18}}{{else if eq . "user-round"}}{{template "icon/user-round" 18}}{{else if eq . "box"}}{{template "icon/box" 18}}{{else if eq . "boxes"}}{{template "icon/boxes" 18}}{{else if eq . "package"}}{{template "icon/package" 18}}{{else if eq . "chevron-right"}}{{template "icon/chevron-right" 18}}{{else if eq . "chevron-down"}}{{template "icon/chevron-down" 18}}{{else}}{{template "icon/file-text" 18}}{{end}}
+{{- end}}
+
+{{/* details is the panel at the right. */}}
+{{define "details" -}}
+<aside class="panel" id="details" data-node="{{.ID}}" data-focus-key="details" tabindex="-1" aria-label="Details" data-follow="{{.Follow}}">
+  <div class="panel-head">{{template "named-icon" .Icon}}<div class="grow">{{with .KindWord}}<p class="note">{{.}}</p>{{end}}<h2>{{if .Title}}{{template "breakable" .Title}}{{else}}Details{{end}}</h2></div><a class="button bare only" id="details-close" href="{{.Close}}" aria-label="Close the details" title="Close, or press Esc" data-then="{{.After}}">{{template "icon/x" 18}}</a></div>
+  {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .Missing}}<div class="empty"><b>It is not there any more</b>The app has no such object now.</div>
+  {{else if .Locked}}<div class="notice" data-locked="object">{{template "icon/lock" 18}}<p>{{.LockedText}}</p></div>
+  {{else}}
+  {{with .Standings}}<div class="states">{{range .}}{{template "standing" .}}{{end}}</div>{{end}}
+  {{with .Log}}<p><a class="button quiet small" href="{{.}}">{{template "icon/file-text" 16}}Log</a></p>{{end}}
+  {{with .Tabs}}<nav class="tabs" aria-label="Details">{{range .}}<a href="{{.Href}}" data-focus-key="view:{{.Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  {{if eq .View "events"}}{{template "details-events" .Events}}
+  {{else if eq .View "yaml"}}{{template "details-yaml" .YAML}}
+  {{else}}{{template "details-about" .}}{{end}}
+  {{end}}
+</aside>
+{{- end}}
+
+{{define "details-about" -}}
+{{if .Component}}<p class="note">A component is a part of the module and no object of Kubernetes, so it has no events and no YAML.</p>{{end}}
+{{with .Message}}<p class="notice whole"{{if eq $.Tone "degraded"}} data-by="error"{{end}}>{{.}}</p>{{end}}
+<dl class="facts">
+  {{with .Ref}}{{with .Namespace}}<dt>Namespace</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Group}}<dt>API group</dt><dd class="mono">{{.}}</dd>{{end}}{{end}}
+  {{with .Health}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{if .Partial}}<dt>Partial</dt><dd>Some objects could not be read and were left out.</dd>{{end}}{{if .NotLive}}<dt>Not live</dt><dd>Some objects are read again from time to time.</dd>{{end}}{{end}}
+  {{if .Root}}{{with .Reconcile}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}{{end}}{{end}}
+  {{range .Facts}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{if .Mono}}{{template "breakable" .Value}}{{else}}{{.Value}}{{end}}</dd>{{end}}
+  {{if .Renders}}<dt>Objects</dt><dd>{{range .Renders}}<span class="line">{{.}}</span>{{end}}</dd>{{end}}
+  {{if and .Replicas (not .Facts)}}<dt>Replicas</dt><dd>{{.Replicas}}</dd>{{end}}
+  {{if .ScaledDown}}<dt>Old revisions</dt><dd>{{.ScaledDown}} at zero, not shown</dd>{{end}}
+  {{if .Unread}}<dt>Pods</dt><dd>Could not be read; the health is the object's own.</dd>{{end}}
+  {{range .Kinds}}<dt>{{.Kind}}</dt><dd>{{.Count}}</dd>{{end}}
+  {{if not .Kinds}}{{with .Group}}<dt>Stands for</dt><dd>{{len .Members}}{{range .Hidden}}, {{.Count}} {{.Kind}}{{end}}</dd>{{end}}{{end}}
+  {{with .Src}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}<dt>Revision</dt><dd>{{with .Revision}}<span class="mono">{{template "breakable" .}}</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd>{{end}}
+  {{with .Reg}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}{{with .ActiveBy}}<dt>Not active</dt><dd class="whole">{{.}}</dd>{{end}}<dt>Catalog</dt><dd class="mono">{{if .CatalogHref}}<a class="link" href="{{.CatalogHref}}">{{.CatalogText}}</a>{{else}}{{.CatalogText}}{{end}}</dd>{{end}}
+</dl>
+{{with .Src}}{{with .Sentence}}<p class="note">{{.}}</p>{{end}}{{end}}
+{{with .Reg}}<p class="note">{{.Role}}{{with .ProviderRef}} {{.}}{{end}}</p>{{end}}
+{{if .FactsUnread}}<p class="note">More about the object could not be read.</p>{{end}}
+{{- end}}
+
+{{define "details-events" -}}
+{{if .Problem}}{{template "could-not-read" .Problem}}
+{{else if .Items}}<ul class="list happened">{{range .Items}}<li><span class="grow"><b{{if eq .Type "Warning"}} data-state="error"{{end}}>{{.Reason}}{{if eq .Type "Warning"}}<span class="said">, a warning</span>{{end}}</b>{{with .Note}}<small class="whole">{{.}}</small>{{end}}<small>{{template "time" .LastSeen}}{{if gt .Count 1}}, {{.Count}} times{{end}}</small></span></li>{{end}}</ul>
+{{else}}<div class="empty"><b>No events</b>Kubernetes keeps them for about an hour.</div>{{end}}
+{{- end}}
+
+{{define "details-yaml" -}}
+{{if .Problem}}{{template "could-not-read" .Problem}}
+{{else}}<p class="note">As the cluster serves it, without managed fields and without the values of an app.</p>
+<pre class="code sheet" tabindex="0" role="region" aria-label="YAML of {{.Text}}">{{range $i, $l := .Lines}}<span data-n="{{add $i 1}}"><span>{{$l}}</span></span>{{"\n"}}{{end}}</pre>{{end}}
+{{- end}}

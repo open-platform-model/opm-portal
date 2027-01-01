@@ -68,8 +68,8 @@ type Condition struct {
 	// Stalled=True is a fault and ContractsFulfilled=False is information.
 	Tone string `json:"tone"`
 	// Title, Meaning and NextStep are the portal's explanation of Reason,
-	// absent for a reason the portal does not know. Title is one short
-	// sentence, for a reason that is a failure.
+	// absent for a reason the portal does not know. Title is the failure in a
+	// few words, and a reason that is no failure has none.
 	Title    string `json:"title,omitempty"`
 	Meaning  string `json:"meaning,omitempty"`
 	NextStep string `json:"nextStep,omitempty"`
@@ -121,8 +121,8 @@ type Health struct {
 type ObjectHealth struct {
 	State  string `json:"state"`
 	Reason string `json:"reason,omitempty"`
-	// Title says Reason in one short sentence, absent for a reason that the
-	// portal does not know.
+	// Title is the reason in a few words, absent for one the portal does not
+	// know.
 	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
 }

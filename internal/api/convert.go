@@ -39,7 +39,7 @@ func condition(c health.Condition) v1.Condition {
 		Tone:               string(health.ConditionTone(c)),
 	}
 	if e, ok := health.Explain(c.Reason); ok {
-		out.Meaning, out.NextStep = e.Meaning, e.NextStep
+		out.Title, out.Meaning, out.NextStep = e.Title, e.Meaning, e.NextStep
 	}
 	return out
 }
@@ -84,7 +84,7 @@ func healthSummary(h health.Summary) v1.Health {
 }
 
 func objectHealth(h health.ObjectHealth) v1.ObjectHealth {
-	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Message: h.Message}
+	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: health.ObjectTitle(h.Reason), Message: h.Message}
 }
 
 func digests(d readmodel.Digests) v1.Digests {

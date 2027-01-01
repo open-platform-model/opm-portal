@@ -128,6 +128,9 @@ type goldenPage struct {
 }
 
 var f1Pages = []goldenPage{
+	{"instance-podinfo-overview", "/instances/default/podinfo", false},
+	{"instance-podinfo-overview-details", "/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo", false},
+	{"package-podinfo-overview", "/packages/pkg/podinfo", false},
 	{"platform", "/", false},
 	{"platform-catalogs", "/?tab=catalogs", false},
 	{"platform-providers-refused", "/?pstatus=refused&eresource=registration:default.refused-claim-fixture", false},

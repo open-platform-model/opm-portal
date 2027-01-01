@@ -16,6 +16,7 @@ import (
 
 // Owner page tabs.
 const (
+	tabOverview  = "overview"
 	tabGraph     = "graph"
 	tabResources = "resources"
 	tabEvents    = "events"
@@ -29,18 +30,18 @@ type ownerTab struct{ Name, Label string }
 // ownerTabs is the strip in order; a page that holds a registration puts the
 // Provider tab after Graph (see ownerTabsFor).
 var ownerTabs = []ownerTab{
-	{tabGraph, "Graph"}, {tabResources, "Resources"}, {tabEvents, "Events"}, {tabLogs, "Logs"}, {tabYAML, "YAML"},
+	{tabOverview, "Overview"}, {tabGraph, "Graph"}, {tabResources, "Resources"}, {tabEvents, "Events"}, {tabLogs, "Logs"}, {tabYAML, "YAML"},
 }
 
-// ownerTabsFor is the tabs a page offers, in order: Graph, Provider when the
+// ownerTabsFor is the tabs a page offers, in order: Overview, Graph, Provider when the
 // item holds a registration, Resources, Events, Logs and YAML.
 func ownerTabsFor(provider bool) []ownerTab {
 	if !provider {
 		return ownerTabs
 	}
 	out := make([]ownerTab, 0, len(ownerTabs)+1)
-	out = append(out, ownerTabs[0], ownerTab{tabProvider, "Provider"})
-	return append(out, ownerTabs[1:]...)
+	out = append(out, ownerTabs[0], ownerTabs[1], ownerTab{tabProvider, "Provider"})
+	return append(out, ownerTabs[2:]...)
 }
 
 // selectionParams are the parameters that name the object the page is on: node
@@ -56,6 +57,16 @@ func tabHref(base string, q url.Values, name string) string {
 		if v := q.Get(k); v != "" {
 			out.Set(k, v)
 		}
+	}
+	if name == tabOverview {
+		out.Del("tab")
+		out.Del("focus")
+	}
+	if es := q["expand"]; len(es) > 0 && (name == tabOverview || name == tabGraph) {
+		out["expand"] = es
+	}
+	if len(out) == 0 {
+		return base
 	}
 	return base + "?" + out.Encode()
 }
@@ -275,7 +286,7 @@ func annotateObject(o objectView, component string, focus func(v1.ObjectRef, str
 // loadOwner reads the owner document of the page at ns/name and the lists
 // the page derives from it. A document that failed is in Problem.
 func (h *Handler) loadOwner(r *http.Request, k ownerKind, ns, name string) ownerView {
-	v := ownerView{Kind: k, Namespace: ns, Name: name, Base: k.base(ns, name), Tab: tabGraph, Topic: k.Topic + ":" + ns + "/" + name}
+	v := ownerView{Kind: k, Namespace: ns, Name: name, Base: k.base(ns, name), Tab: tabOverview, Topic: k.Topic + ":" + ns + "/" + name}
 	var comps []v1.Component
 	if k == instanceKind {
 		var doc v1.Instance
@@ -321,7 +332,7 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 			}
 			v.Tabs = append(v.Tabs, tab)
 		}
-		if v.Problem == nil {
+		if v.Problem == nil && v.Tab != tabOverview {
 			h.ownerTabsOf(r, &v)
 		}
 		topics := []string{v.Topic, "events:" + v.Topic}
@@ -333,12 +344,13 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 			// The tab joins the instances that use what a registration provides.
 			topics = append(topics, "instances")
 		}
-		h.render(w, r, problemStatus(v.Problem), "owner", page{
-			Title:  k.Title + " " + ns + "/" + name,
-			Nav:    "installed",
-			Topics: topics,
-			Main:   v,
-		})
+		p := page{Title: k.Title + " " + ns + "/" + name, Nav: "installed", Topics: topics, Main: v}
+		if v.Tab == tabOverview {
+			p.Main = h.appOverview(r, &v)
+			h.render(w, r, problemStatus(v.Problem), "app", p)
+			return
+		}
+		h.render(w, r, problemStatus(v.Problem), "owner", p)
 	}
 }
 

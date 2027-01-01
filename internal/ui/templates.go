@@ -11,11 +11,11 @@ import (
 var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html", "panel-body.html"}
 
 // pageTemplates name each page and fragment by its file.
-var pageTemplates = []string{"platform", "installed", "owner", "catalog", "message", "object", "events", "panel", "problem"}
+var pageTemplates = []string{"platform", "installed", "app", "owner", "catalog", "message", "object", "events", "panel", "problem"}
 
 // rebuilt are the pages in Loom's look. Every other page still has the old
 // layout and the old stylesheet.
-var rebuilt = map[string]bool{"installed": true}
+var rebuilt = map[string]bool{"installed": true, "app": true}
 
 // layoutOf is the layout that the page name stands in.
 func layoutOf(name string) string {
