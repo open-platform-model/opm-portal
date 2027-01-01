@@ -10,6 +10,26 @@ optional, so that a client of before reads the document as before.
 - **WHEN** the health of a Pod has the reason `ImagePullBackOff`
 - **THEN** the document carries the title "A container image cannot be pulled" beside it
 
+### Requirement: The graph reads take the options of a graph by level
+The graph of an instance and of a package SHALL take `components` (`fold`, `folded` or `open`), `expand`, `close` and
+`first` (each repeatable) and `show`. Any other value of `components` SHALL be refused `400`. Without `components` the
+document SHALL be as before, and `close`, `first` and `show` SHALL do nothing.
+
+#### Scenario: Folded on request
+
+- **WHEN** a caller reads the graph of `cert-manager/cert-manager` with `components=fold`
+- **THEN** the document has `folding` with `folds` true, `shown` and `total`, and each component has `fold`
+
+#### Scenario: A reader of before
+
+- **WHEN** a caller reads the same graph without `components`
+- **THEN** the document has none of these fields, and its nodes are those of before
+
+#### Scenario: A word that the API does not know
+
+- **WHEN** a caller reads it with `components=some`
+- **THEN** the response is `400`
+
 ## MODIFIED Requirements
 
 ### Requirement: A kind the cluster does not serve and an object no inventory reaches are refused

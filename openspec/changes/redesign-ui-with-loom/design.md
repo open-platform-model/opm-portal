@@ -92,6 +92,58 @@ its nodes, its edges and its groups. What opens in one is `expand` in the addres
 Alternative: a second walk over the inventory, as the Resources tab has. It would fold by rules of its
 own, and the two would come apart.
 
+### The folding is a mode of the graph, in `internal/graph`
+
+`graph.Options` gets `Components` (`graph.Fold`, `graph.Folded`, `graph.Open`, empty for the graph of before), `Close`, `First`
+and `Show` beside `Expand`. The constants are `FewBoxes = 40` and `LevelNodeCap = 600`. With `Components` set,
+`Instance` and `Package` build the graph by level, else exactly the graph of before, so nobody who reads the API sees a
+change. In the document (`api/v1alpha1` and `openapi/`), each field optional:
+
+| Field | What it says |
+| --- | --- |
+| `folding` on the graph | `folds` (the components fold), `shown` and `total` (boxes) |
+| `layout.frames[]` | `group`, `x`, `y`, `width`, `height`: the frame of an open family |
+| `layout.columns[].width` | The width of the boxes of this column |
+| `nodes[].height` | The height of this box |
+| `nodes[].fold` | `open`, `objects`, `objectsState`, `pods`, `podsState`, and `claim` with the verdict of a claim that is not accepted. Only on what can fold: each component of an app whose components fold, and each family, which is a node also while it is open |
+
+In the scope of a graph by level, the Pods of a parent that are open keep `memberOf` with the id of their group, as today.
+Alternative: folding in the pages. The tree, the graph and any other reader would then each have rules of their own.
+
+### What is open when nobody said so
+
+The first rule that fits decides whether a component, a family or a group of Pods is open: `expand` names it; it holds
+the node of `show`; `close` names it; `expand=all`; `close=all`; for a component that `first` names: folded; the app does not
+fold: open; a component that is broken: open; else folded.
+
+### A live update asks for what is on the screen
+
+What is open by itself, because it is broken, would fold when it gets well, and a small app would fold when it grows. So the
+page carries in `data-keep` the query of what it shows: `expand` and `close`, `first` with every component in its order, and
+`folds` (`1` or `0`, which become `folded` and `open`). A live refresh, and a press on a link in the page, send these beside
+the address. The address never holds `first` or `folds`, so a page that is loaded again begins with its own order. Links
+inside the page name everything that is open now in `expand`, and what a person folded in `close`.
+
+The view is kept by the box: the topmost box of the column Component that is in sight stays at its place on the screen.
+
+### Names in the markup of the graph
+
+- `section.sheet.graph#graph[data-graph]` with `data-follow`. `.full` is the full screen. `data-keep` stands on it, and on
+  `#tree` of the Overview.
+- In its `header`: `.shows[data-box-count]`, the links `[data-open-all]`, `[data-fold-all]` (only where something folds)
+  and `[data-show-all]` ("Show everything", only with `focus`), and the buttons `[data-zoom]` with `out`, `one`, `in`, `fit`, and
+  `[data-graph-full]`.
+- `.view` scrolls. In it `svg.heads` with a `text.col-name` for each column, and `svg.drawing` with `rect.frame[data-frame-for]`,
+  `path.wire[data-from][data-to]` and the boxes.
+- A box is `a.node[data-node]` with `data-state` (the circle, or `locked`, or none), `data-made="cluster"` for what the cluster
+  made, `aria-current="true"` when its details are open, `.faint` outside the spotlight, and `aria-expanded` when a press opens or
+  folds it. Its texts are `.name` and `.more`.
+- The two boxes beside a folded component are `a[data-sum="objects"]` and `a[data-sum="pods"]` with `data-sum-of`, the id of
+  the component. They are not counted and not in the order of the keyboard, because the component says the same.
+- The Pods of a parent that are open fold with `a[data-fold-pods]` at the box of the parent.
+- Below: `ul.key` with two lines. In the details: `a[data-in-graph]` ("Show in the graph") and `a[data-component]`.
+- In the tree a component that folds has `aria-expanded` like a group.
+
 ### The app itself has a YAML view
 
 The details of the app itself show its document, which the `object` read refused until now, although the
@@ -100,7 +152,7 @@ without `spec.values`, under the same two reviews as any other object.
 
 ### The old tabs stay in the old frame for now
 
-The Overview is a page of its own in the new frame. The tabs Graph, Resources, Events, Logs, YAML and
+The Overview and the Graph are pages in the new frame. The tabs Resources, Events, Logs, YAML and
 Provider keep the old frame until the sections that rebuild them. Every tab links to every other.
 
 ### What is wrong comes from one function

@@ -299,9 +299,14 @@ circle with its word. The tree SHALL follow live and keep its order.
   ReplicaSet and its two Pods
 
 ### Requirement: The tree folds and locks as the graph does
-A group of the graph SHALL be one line of the tree with its counts, which opens in place, also without
-script. An object that the reader may not read SHALL have a lock and the word "Locked", and never a state. An app
-that has applied nothing SHALL say so.
+What is one box in the graph SHALL be one line of the tree with its counts, which opens in place, also without
+script: in a large app each component that is not broken, and everywhere a group. An object that the reader may not
+read SHALL have a lock and the word "Locked", and never a state. An app that has applied nothing SHALL say so.
+
+#### Scenario: A large app
+
+- **WHEN** a reader opens an app of 418 boxes with one broken component
+- **THEN** the objects of the broken component stand in the tree, and every other component is one line
 
 #### Scenario: A group of configuration
 
@@ -382,6 +387,164 @@ message, the newest first. A time SHALL stand only where the cluster recorded on
 
 - **WHEN** the history of an app is empty
 - **THEN** "History" says that no run is recorded
+
+### Requirement: The tab Graph shows a graph by level
+The tab Graph of an instance and of a package SHALL draw the graph by level, folded when the app is large, as SVG
+made by the server. Each column SHALL have its title, which stays in sight while the graph scrolls. The lines SHALL
+run from each box to what it made. Above it SHALL stand "Shows 43 of 418 boxes", or the number alone when all are
+drawn. An app that has applied nothing SHALL say so.
+
+#### Scenario: A large app
+
+- **WHEN** a browser opens the Graph tab of an app of 418 boxes with one broken component
+- **THEN** the page says "Shows 43 of 418 boxes", the broken component stands open at the top, and every other
+  component is one line with "6 objects" and "3 Pods" beside it
+
+#### Scenario: A small app
+
+- **WHEN** a browser opens the Graph tab of `default/podinfo` on the F1 capture
+- **THEN** every box is drawn, and there is nothing to fold
+
+#### Scenario: Nothing applied
+
+- **WHEN** a browser opens the Graph tab of `/packages/pkg/podinfo` on the F1 capture
+- **THEN** it shows the package and its source, and says that nothing is applied yet
+
+### Requirement: A box has a circle, a name and a line below
+A box SHALL show the circle of its state, a name and a line below it: for an object its kind and then its name, for a
+ReplicaSet, a Job or a Pod the part of its name that tells it apart and then its reason or state, for a component
+what it holds. What is broken SHALL have a red border, and what the cluster made a dashed one. The accessible name SHALL
+hold the kind, the whole name and the word of the state.
+
+#### Scenario: A Pod that waits
+
+- **WHEN** a Pod of podinfo waits with the reason `ImagePullBackOff`
+- **THEN** its box has the red circle, a dashed red border, the last part of its name and `ImagePullBackOff`
+
+#### Scenario: A box that may not be read
+
+- **WHEN** the reader may not read Services
+- **THEN** the box of the Service has a lock and "Locked", and no circle
+
+### Requirement: The graph says the state of a claim and of a source
+The box of a TransformerRegistration SHALL show the standing of its claim, and a component that is folded SHALL NOT look
+well while it holds a claim that is not accepted. The box of a source SHALL show whether the source is ready, with its
+reason. A package that another one depends on SHALL have no circle, because its state is not read.
+
+#### Scenario: An accepted claim
+
+- **WHEN** a browser opens the Graph tab of `default/backup-provider` on the F1 capture
+- **THEN** the box of the registration says "Accepted"
+
+#### Scenario: A kind that is not installed
+
+- **WHEN** a browser opens the Graph tab of `/packages/pkg/podinfo` on the F1 capture
+- **THEN** the box of the source says "Kind not installed"
+
+### Requirement: A line opens and folds in place
+A press on a folded line SHALL open it where it stands, and a press on an open component of a large app or an open family
+SHALL fold it. Several MAY be open at once. "Open all" and "Fold all" SHALL do so for the whole graph. What is open SHALL stand
+in the address, as `expand` and `close`, and SHALL be open in the tree of the Overview too. Without script each SHALL work
+as a link.
+
+#### Scenario: Two are open
+
+- **WHEN** a reader opens one component of a large app and then a second one
+- **THEN** both are open, the address names both, and the order of the lines is as before
+
+#### Scenario: A broken component is folded
+
+- **WHEN** a reader presses the broken component, which is open, and then loads the page again
+- **THEN** it is folded, and the address names it as `close`
+
+#### Scenario: Seen in the tree
+
+- **WHEN** a reader opens a component in the graph and then the tab Overview
+- **THEN** the objects of this component stand in the tree
+
+### Requirement: A live update leaves the graph as it was
+A live update SHALL change circles, words and counts in the graph and in the tree. It SHALL NOT change the order of the
+components, open or fold anything, move what the reader looks at, change the zoom, leave the full screen or
+close the details. This SHALL hold too when a component breaks or gets well, and when the app grows or shrinks past 40 boxes.
+
+#### Scenario: A rollout while two components are open
+
+- **WHEN** a reader has two components of a large app open, one of them broken, and the details of an object, and a new version
+  is rolled out that heals the one and breaks another
+- **THEN** the circles change without a reload, both components are still open and no other is, the lines have the order
+  of before, the box at the top of the view stands where it stood, and the details are open
+
+#### Scenario: A small app grows
+
+- **WHEN** an app of 38 boxes gets 5 more Pods while its graph is open
+- **THEN** every component is still open
+
+#### Scenario: Loaded again
+
+- **WHEN** the reader then loads the page again
+- **THEN** the component that is broken now stands first
+
+### Requirement: A press on a box opens its details
+A press on a box that is no line to open SHALL open the details of its object at the right, as the tree does, with the same
+tabs, and mark the box. The box of the app itself SHALL open the details of the app. The graph SHALL keep its place, its
+zoom and its full screen. Escape SHALL close the details first and then leave the full screen.
+
+#### Scenario: The YAML of a Deployment
+
+- **WHEN** a reader presses the Deployment in the graph and then the tab YAML
+- **THEN** the details show its YAML, the box is marked, and the address holds `node`
+
+#### Scenario: In the full screen
+
+- **WHEN** a reader opens the details of a Pod while the graph fills the window, and presses Escape twice
+- **THEN** the first press closes the details, and the second leaves the full screen
+
+### Requirement: The details lead to the graph
+The details of an object SHALL have the link "Show in the graph", and the details of an object of a component a link to
+the details of this component. "Show in the graph" SHALL open the tab Graph with `focus` in the address: the box is in the
+middle of the view, and everything that is neither above nor below it is faint. "Show everything" SHALL end this, and
+the details SHALL stay open.
+
+#### Scenario: From the tree into the graph
+
+- **WHEN** a reader presses "Show in the graph" in the details of a Pod of podinfo
+- **THEN** the Graph tab opens with this Pod, its ReplicaSet, its Deployment, the component and the app in full, and the Service
+  faint
+
+#### Scenario: A Pod in a folded component
+
+- **WHEN** a link has `focus` with a Pod of a component that is folded
+- **THEN** the component is open, and the Pod is in sight
+
+#### Scenario: Show everything
+
+- **WHEN** the reader then presses "Show everything"
+- **THEN** nothing is faint, and the address holds `node` and no `focus`
+
+### Requirement: The graph zooms, fits and fills the window
+With script the graph SHALL have buttons for smaller, larger, back to 100 %, fit, and full screen, each with a name. It
+SHALL open at 100 %. Ctrl or Cmd with the wheel SHALL zoom at the pointer, from 10 % to 200 %, and a pull with the mouse
+SHALL move the graph and press nothing. The full screen SHALL fill the window of the page and stay while lines open and
+fold.
+
+#### Scenario: Fit
+
+- **WHEN** a reader presses "Fit" on a graph that is larger than its view
+- **THEN** the whole graph is in sight, and the button for 100 % says the new size
+
+#### Scenario: A pull is no press
+
+- **WHEN** a reader pulls the graph with the mouse from a box
+- **THEN** the view moves and no details open
+
+### Requirement: A key says what the borders mean
+Below the graph a key SHALL say which border means "Applied by" and the name of who manages the app, `opm-controller` or
+`opm-cli`, and which one "Made by the cluster".
+
+#### Scenario: An app of the CLI
+
+- **WHEN** a browser opens the Graph tab of `web/web` on the F1 capture
+- **THEN** the key says "Applied by opm-cli"
 
 ## MODIFIED Requirements
 
@@ -538,6 +701,46 @@ choices cover every namespace. Source: portal:D7:R2, portal:D14:R2/R7.
 
 - **WHEN** a signed-in browser opens `/installed?namespace=default` on the F1 capture
 - **THEN** the list holds the three instances in `default` and says it shows 3 of 7
+
+### Requirement: Each graph renders server-side as SVG
+Each graph SHALL render server-side as SVG from the read API's laid-out graph document, with no edge
+from an instance to a contract. Edges SHALL be drawn as orthogonal elbows through the document's
+route points, without arrowheads. Graphs SHALL appear on instance and package pages; the Platform
+page SHALL not draw one. The instance page SHALL not draw the module node; the module's path and
+version stand in "About" on the Overview. Source: portal:D4:R1/R3/R5, portal:D3:R1, portal:D17,
+portal:D19.
+
+#### Scenario: Elbow edges
+
+- **WHEN** any instance graph is rendered
+- **THEN** every edge path is made of horizontal and vertical segments and carries no arrowhead
+
+### Requirement: Graph nodes are named and reachable with the keyboard
+Each box of a graph SHALL be a link with an accessible name and a title with its full label, and SHALL be
+reachable with the keyboard from the top to the bottom, each component before what it holds. A name too long for its
+box SHALL keep the part that tells boxes apart. A line that opens SHALL say whether it is open. Source: portal:D4:R1/R3/R5,
+portal:D3:R1, portal:D17.
+
+#### Scenario: Keyboard focus
+
+- **WHEN** the user tabs into podinfo's graph
+- **THEN** focus moves from the app to the component and its objects, and each announces its kind, name and
+  health
+
+### Requirement: A change on a followed topic re-renders the open page
+A change on a followed topic SHALL re-render every region of the open page tab that shows it, and
+the states at its head, from one fetch of the page, so the regions of one refresh come from the same
+moment. A refresh SHALL keep the open page tab, the `focus` parameter, the selected node, the zoom
+and what is open; a page tab not shown SHALL be rendered fresh when opened.
+
+#### Scenario: An image break on the open page
+
+- **WHEN** podinfo's image is changed to a tag that does not exist while its page is open on the
+  Graph tab
+- **THEN** without a reload the graph shows the new ReplicaSet and the Pod waiting on the image,
+  Health reads Degraded and Controller still reads Applied, and the Graph tab stays open with its
+  zoom
+- **AND** opening the Resources tab then lists the new ReplicaSet and the waiting Pod
 
 ## REMOVED Requirements
 
@@ -707,3 +910,93 @@ their place.
 **Reason**: The cards of the page of an app are gone. The head, the sentence, "About" and "History" take
 their place.
 **Migration**: The tab Provider stands beside the Overview.
+
+### Requirement: Selecting a graph node fills the details panel
+
+**Reason**: The graph is drawn by level: a press on a box opens the details at the right, as in the tree.
+**Migration**: None.
+
+### Requirement: Configuration groups open one at a time inside a frame
+
+**Reason**: The graph is drawn by level: several lines can be open at once.
+**Migration**: None.
+
+### Requirement: The graph toolbar groups and counts configuration
+
+**Reason**: The graph is drawn by level: "Open all" and "Fold all" stand above the graph, and a small app is open completely.
+**Migration**: None.
+
+### Requirement: The graph explains its marks
+
+**Reason**: The graph is drawn by level: a key says what the borders mean, and every circle has its word.
+**Migration**: None.
+
+### Requirement: An empty inventory shows a placeholder
+
+**Reason**: The graph is drawn by level: a sentence below the graph says that nothing is applied yet.
+**Migration**: None.
+
+### Requirement: Registration and source nodes show their own state
+
+**Reason**: The graph is drawn by level: "The graph says the state of a claim and of a source" replaces it.
+**Migration**: None.
+
+### Requirement: A source node is toned and labelled by the source's state
+
+**Reason**: The graph is drawn by level: "The graph says the state of a claim and of a source" replaces it.
+**Migration**: None.
+
+### Requirement: The resting node is marked apart and a selection returns to it
+
+**Reason**: The graph is drawn by level: the details open only when something is pressed.
+**Migration**: None.
+
+### Requirement: A node's fill, outline and mark carry its state
+
+**Reason**: The graph is drawn by level: the circle carries the state, and the states of the app stand at the head of the page.
+**Migration**: None.
+
+### Requirement: A graph node shows three lines
+
+**Reason**: The graph is drawn by level: a box has a circle and two lines.
+**Migration**: None.
+
+### Requirement: A graph can be selected, fitted, panned and zoomed
+
+**Reason**: The graph is drawn by level: "The graph zooms, fits and fills the window" replaces it.
+**Migration**: None.
+
+### Requirement: A graph shows a card beside a node
+
+**Reason**: The graph is drawn by level: the details at the right hold what the card held.
+**Migration**: None.
+
+### Requirement: Activating a graph node selects it and dims nothing
+
+**Reason**: The graph is drawn by level: "A press on a box opens its details" replaces it.
+**Migration**: None.
+
+### Requirement: A focus parameter spotlights a node and its chain
+
+**Reason**: The graph is drawn by level: "The details lead to the graph" replaces it.
+**Migration**: None.
+
+### Requirement: Clear selection removes the selection and the spotlight
+
+**Reason**: The graph is drawn by level: closing the details ends the selection, and "Show everything" the spotlight.
+**Migration**: None.
+
+### Requirement: A graph opens in full screen
+
+**Reason**: The graph is drawn by level: "The graph zooms, fits and fills the window" replaces it.
+**Migration**: None.
+
+### Requirement: A graph zooms, fits and pans
+
+**Reason**: The graph is drawn by level: "The graph zooms, fits and fills the window" replaces it.
+**Migration**: None.
+
+### Requirement: A group node expands in place
+
+**Reason**: The graph is drawn by level: "A line opens and folds in place" replaces it.
+**Migration**: None.

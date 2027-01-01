@@ -14,7 +14,10 @@
 
 ## 3. The graph
 
-- [ ] 3.1 Columns by level, folding, zoom, full screen, source and spotlight
+- [ ] 3.1 The graph by level in `internal/graph`: folding, order, count, layout, and its options in the read API
+- [ ] 3.2 The tab Graph in the new frame, with the details at the right, zoom, full screen and spotlight
+- [ ] 3.3 The tree of the Overview folds by the same rules
+- [ ] 3.4 A live update leaves order, view, zoom and what is open as they are
 
 ## 4. Events, Logs, Conditions, Provider, and the pages for providers and catalogs
 
