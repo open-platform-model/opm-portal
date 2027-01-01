@@ -91,7 +91,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) routes() {
-	h.mux.HandleFunc("/{$}", h.platformPage)
+	h.mux.HandleFunc("/{$}", h.homePage)
 	h.mux.HandleFunc("/installed", h.installedPage)
 	h.mux.HandleFunc("/providers", h.providersPage)
 	h.mux.HandleFunc("/catalogs", h.catalogsPage)
@@ -302,7 +302,7 @@ type navPage struct {
 // navPages are the pages of the side and of the bar.
 func navPages(size int) []navPage {
 	return []navPage{
-		{"platform", "/", "Platform", size},
+		{"home", "/", "Platform", size},
 		{"installed", "/installed", "Installed", size},
 		{"providers", "/providers", "Providers", size},
 		{"catalogs", "/catalogs", "Catalogs", size},

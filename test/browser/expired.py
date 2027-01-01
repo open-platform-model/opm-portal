@@ -7,7 +7,7 @@ exit 1 on the first failure:
 
 1. The live mark reads "Session expired, reload" and stays so: the server counts the stream requests
    (GET <page URL>streams), and past the stream's 300 ms retry several times over it still reads one.
-2. The banner is shown in the header. It reads "Session expired. Showing data read" and a time, then a
+2. The banner is shown above the page, outside of what a refresh writes. It reads "Session expired. Showing data read" and a time, then a
    period. The time is a time element of the time partial's form: the instant in datetime, the same
    instant in UTC in title ("YYYY-MM-DD HH:MM:SS UTC"), and relative words. The instant is the last
    message the stream delivered (its open event), a few seconds ago at most, not the page's load later.
@@ -31,11 +31,11 @@ STATE = """() => {
     const t = b.querySelector("time");
     return {
         hidden: b.hidden,
-        text: b.querySelector(".rb-text").textContent.replace(/\\s+/g, " ").trim(),
+        text: b.querySelector("p").textContent.replace(/\\s+/g, " ").trim(),
         datetime: t.getAttribute("datetime"), title: t.getAttribute("title"), rel: t.textContent,
         role: b.getAttribute("role"), live: b.getAttribute("aria-live"),
-        reload: b.querySelector(".rb-reload").href,
-        inHeader: b.parentElement.id === "masthead",
+        reload: b.querySelector("a").href,
+        above: !b.closest("main") && !!b.closest(".main"),
     };
 }"""
 
@@ -77,8 +77,8 @@ def main() -> int:
 
             s = page.evaluate(STATE)
             print(f"{engine}: banner {s}")
-            if s["hidden"] or not s["inHeader"]:
-                print(f"{engine}: FAIL the banner is not shown in the header")
+            if s["hidden"] or not s["above"]:
+                print(f"{engine}: FAIL the banner is not shown above the page")
                 return 1
             m = re.fullmatch(r"Session expired\. Showing data read (just now|\d+[smhd] ago)\.", s["text"])
             if not m:
@@ -100,7 +100,7 @@ def main() -> int:
                 return 1
 
             # The Reload link is a full page load: a new page, a new stream.
-            page.locator("#region-banner .rb-reload").click()
+            page.locator("#region-banner a").click()
             page.wait_for_load_state("load")
             page.locator("#live .live-text").filter(has_text=WANT).wait_for(timeout=15000)
             page.wait_for_timeout(1500)

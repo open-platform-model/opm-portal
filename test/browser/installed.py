@@ -19,16 +19,16 @@ sizes       At 390 and 360 px the page does not scroll sideways, the bar stands 
 menus       Both menus open without script, and stay inside the window at 1280 and at 360 px. With
             script Escape closes one and gives the focus back. A long name is cut in the side and whole
             in the menu.
-theme       Dark turns the page dark at once and is marked. The next page opens dark, also one that is
-            not rebuilt yet, and so does a page that is loaded again.
+theme       Dark turns the page dark at once and is marked. The next page opens dark, and so does a page
+            that is loaded again.
 circles     The color, the line and the gaps of each circle are the ones that Loom's script draws, in
             light and in dark.
 live        An app that breaks changes in place, without a reload, and keeps its place. After a reload
             it stands first. A new app comes in where the server puts it, one that is gone goes, and
             the count and the numbers in the filter State follow.
 row         A press on any cell opens the app.
-frames      A press on a page in the side, and on the phone in the bar, opens it in its own frame, and
-            both mark it. Back returns to Installed.
+frames      A press on a page in the side, and on the phone in the bar, changes the page and keeps the
+            frame, and both mark it. Back and Forward each show a whole page.
 lost        When the stream drops, a red line stands at the top of a page that is scrolled, with a
             Reload link, and only the live mark speaks.
 filters     More opens without script, and the form sends without script. A remembered group is used
@@ -285,7 +285,7 @@ class Run:
         page.reload(wait_until="load")
         self.check(page.evaluate(ground) < 0.1 and page.evaluate(pressed) == ["dark"], "the page that is loaded again is dark")
         page.goto(self.base + "/", wait_until="load")
-        self.check(page.evaluate("document.documentElement.getAttribute('data-mode')") == "dark" and page.evaluate(pressed) == ["dark"], "the next page, in the old frame, is dark")
+        self.check(page.evaluate("document.documentElement.getAttribute('data-mode')") == "dark" and page.evaluate(pressed) == ["dark"], "the next page is dark")
 
     def circles(self):
         for mode in ("light", "dark"):
@@ -377,25 +377,24 @@ class Run:
             self.check(good, f"a press on cell {i + 1} of {cells} opens the app")
 
     def frames(self):
-        marked = "(nav) => [...document.querySelectorAll(nav + ' [aria-current=page]')].map((e) => e.textContent.trim())"
+        marked = "(nav) => [...document.querySelectorAll(nav + ' [aria-current=page]')].map((e) => e.id)"
+        sheets = "[...document.styleSheets].map((s) => new URL(s.href).pathname)"
         for nav, size in (("#nav", WIDE), ("#nav-bar", {"width": 390, "height": 780})):
             page = self.open(PATH, viewport=size)
             self.need(nav, "navigation")
-            page.locator(f'{nav} a[href="/"]').last.click()
-            self.until(lambda: page.evaluate("location.pathname") == "/", "the Platform page")
-            page.wait_for_load_state("load")
-            self.until(lambda: page.evaluate("document.title").startswith("Platform"), "the title of the Platform page")
-            sheets = page.evaluate("[...document.styleSheets].map((s) => new URL(s.href).pathname)")
-            self.check(sheets == ["/static/old.css"] and page.evaluate(marked, "#nav") == ["Platform"], f"from {nav}: Platform opens in its own frame and is marked ({sheets}, {page.evaluate(marked, '#nav')})")
-            page.locator('#nav a[href="/installed"]').click()
-            self.until(lambda: page.evaluate("location.pathname") == PATH and page.locator(".shell").count() == 1, "Installed in the new frame")
-            page.wait_for_load_state("load")
-            sheets = page.evaluate("[...document.styleSheets].map((s) => new URL(s.href).pathname)")
-            self.check("/static/old.css" not in sheets and page.evaluate(marked, "#nav") == ["Installed"] and page.evaluate(marked, "#nav-bar") == ["Installed"], f"and back: Installed is marked in the side and in the bar ({sheets})")
+            page.evaluate("window.__same = 1")
+            page.locator(f'{nav} .entry[href="/"], {nav} .place[href="/"]').click()
+            self.until(lambda: page.evaluate("location.pathname") == "/" and page.inner_text("main h1") == "Home", "Home")
+            self.until(lambda: page.title().startswith("Home"), "the title of Home")
+            self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(sheets), f"from {nav}: the way to Home keeps the frame ({page.evaluate(sheets)})")
+            self.check(page.evaluate(marked, "#nav") == ["nav-home"] and page.evaluate(marked, "#nav-bar") == ["bar-home"], f"the side and the bar mark Home ({page.evaluate(marked, '#nav')}, {page.evaluate(marked, '#nav-bar')})")
+            page.locator(f'{nav} a[href="/installed"]').click()
+            self.until(lambda: page.evaluate("location.pathname") == PATH and len(self.rows()) == 7, "Installed")
+            self.check(page.evaluate("window.__same") == 1 and page.evaluate(marked, "#nav") == ["nav-installed"] and page.evaluate(marked, "#nav-bar") == ["bar-installed"], f"and back: Installed is marked in the side and in the bar ({page.evaluate(marked, '#nav')})")
             page.go_back()
-            self.until(lambda: page.evaluate("location.pathname") == "/" and page.locator(".shell").count() == 0, "the Platform page after Back")
+            self.until(lambda: page.evaluate("location.pathname") == "/" and page.locator("main h1").count() == 1 and page.inner_text("main h1") == "Home", "Home after Back")
             page.go_forward()
-            self.until(lambda: page.evaluate("location.pathname") == PATH and page.locator(".shell").count() == 1, "Installed after Forward")
+            self.until(lambda: page.evaluate("location.pathname") == PATH and page.locator(".shell #list").count() == 1, "Installed after Forward")
             self.check(len(self.rows()) == 7, "Back and Forward each show a whole page")
 
     def lost(self):

@@ -136,8 +136,8 @@ func playwright(ctx context.Context, t *testing.T, script []byte, mounts []strin
 // TestBrowserTheme checks, in real browsers (task test:browser), what only
 // a browser shows: a stored Dark theme paints dark first on a light system,
 // a stored Installed filter opens filtered on a full load and on a boosted
-// navigation, a stale stored value is dropped (portal:D14), the Instance chip
-// reads in both themes, and nothing animates in on page load (portal:D19).
+// navigation, a stale stored value is dropped (portal:D14), and nothing
+// animates in on page load (portal:D19).
 func TestBrowserTheme(t *testing.T) {
 	script := browserScript(t, "theme.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
@@ -227,9 +227,8 @@ func TestBrowserTabCount(t *testing.T) {
 // adds a page adds its path here.
 var phonePages = []string{
 	"/",
-	"/?tab=providers",
-	"/?tab=catalogs",
-	"/?pstatus=refused&eresource=registration:default.refused-claim-fixture",
+	"/?open=conditions",
+	"/?eresource=registration:default.refused-claim-fixture",
 	"/installed",
 	"/installed?q=backup",
 	"/installed?q=zzz",
@@ -307,8 +306,8 @@ func TestBrowserPhone(t *testing.T) {
 			longContext, longEntry := strings.Repeat("c", 90), strings.Repeat("e", 90)
 			srv := apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, longContext, longEntry)
 			url := serveHandlerWith(t, srv, nil, nil, nil)
-			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/?tab=catalogs"); err != nil {
-				t.Fatalf("the header with a banner and two long names does not hold 360 px: %v", err)
+			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/installed"); err != nil {
+				t.Fatalf("a page with the banner and two long names does not hold 360 px: %v", err)
 			}
 		})
 		t.Run(browser+"/endpoints", func(t *testing.T) {
@@ -322,30 +321,22 @@ func TestBrowserPhone(t *testing.T) {
 	}
 }
 
-// tipFragment is the golden fragment-tip.html, the tip partial's output, which
-// package main cannot import from internal/ui.
-const tipFragment = "../../internal/ui/testdata/golden/fragment-tip.html"
-
-// TestBrowserTip drives the info tip in real browsers (task test:browser):
-// focus and hover show its box, Escape hides it with focus or the pointer
-// kept where they were, Enter and Space toggle it, the pointer reaches the
-// box, and a tap opens, closes and is closed by a tap outside (WCAG 2.2
-// 1.4.13). No page shows a tip yet, so the script inserts the markup of the
-// golden fragment-tip.html into the Platform page, where the real old.css
-// and portal.js act on it; the change that puts a tip on a page adds a case
-// on that page.
-func TestBrowserTip(t *testing.T) {
-	script := browserScript(t, "tip.py")
-	markup, err := os.ReadFile(tipFragment)
-	if err != nil {
-		t.Fatal(err)
-	}
+// TestBrowserHome opens Home in real browsers (task test:browser): the measured
+// contrast in light and dark, rows of one height at every width, the page
+// without script, the words beside the title while the stream is open, lost and
+// back, a fault that comes and one that goes while the rows keep their order and
+// what is folded open stays open, the number beside Home on the page of a
+// catalog, each group beside the list that it opens, the events, and filters
+// that an earlier portal remembered. Run it after any change to Home, to the
+// side, to portal.css or to the part of the page script that refreshes.
+func TestBrowserHome(t *testing.T) {
+	script := browserScript(t, "home.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t), strings.TrimSpace(string(markup))); err != nil {
-				t.Fatalf("the tip did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t), apitest.Context); err != nil {
+				t.Fatalf("Home did not hold: %v", err)
 			}
 		})
 	}
@@ -442,8 +433,7 @@ const loomState = "../../internal/ui/testdata/loom/state.js"
 // real browsers (task test:browser): the measured contrast in light and dark,
 // the widths of a phone, both menus with and without script, the choice of the
 // mode, the circles beside the ones of Loom's own script, a live refresh that
-// keeps the order, the moves between the two frames, and the line of a lost
-// stream. Run it after any change to portal.css, the layout or Installed.
+// keeps the order, the moves between the pages, and the line of a lost stream. Run it after any change to portal.css, the layout or Installed.
 func TestBrowserInstalled(t *testing.T) {
 	script := browserScript(t, "installed.py")
 	loom, err := os.ReadFile(loomState)
@@ -466,7 +456,7 @@ func TestBrowserInstalled(t *testing.T) {
 // test:browser): the measured contrast in light and dark, the widths of a
 // phone, the details at the right that open, close and cover the window, the
 // same without script, a live change that closes and moves nothing, a group
-// that opens in place, and the moves between the two frames. Run it after any
+// that opens in place, and the moves between the pages. Run it after any
 // change to the page of an app or to portal.css.
 func TestBrowserApp(t *testing.T) {
 	script := browserScript(t, "app.py")
@@ -730,7 +720,7 @@ func TestBrowserExpired(t *testing.T) {
 	}
 }
 
-// serveExpiringPage serves, on a free loopback port, the Platform page as
+// serveExpiringPage serves, on a free loopback port, Home as
 // the UI renders it over an API that serves nothing, and a stream that
 // sends its open event, then its expired event, and ends, asking the
 // client to retry after 300 ms. It returns the page's URL and the count of

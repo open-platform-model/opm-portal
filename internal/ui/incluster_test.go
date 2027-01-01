@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // inClusterPages are the pages and fragments that show controller text in
 // local mode, rendered over an in-cluster read API.
 var inClusterPages = []goldenPage{
-	{"in-cluster/platform", "/"},
+	{"in-cluster/home", "/"},
 	{"in-cluster/instance-podinfo", "/instances/default/podinfo?tab=graph"},
 	{"in-cluster/package-podinfo", "/packages/pkg/podinfo?tab=graph"},
 }
@@ -75,8 +76,7 @@ func TestNoControllerTextOnAnInClusterPage(t *testing.T) {
 	const apiBase = "/api/v1alpha1/clusters/default"
 	sources := map[string][]string{
 		"/": {apiBase + "/platform", apiBase + "/platform/events", apiBase + "/platform/registrations/default.refused-claim-fixture/events",
-			apiBase + "/platform/registrations/default.backup-provider/events"},
-		"/?tab=catalogs":                                {apiBase + "/platform"},
+			apiBase + "/platform/registrations/default.backup-provider/events", apiBase + "/packages/pkg/podinfo", apiBase + "/instances/default/podinfo"},
 		"/instances/default/podinfo?tab=events":         {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
 		"/instances/default/backup-provider?tab=events": {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
 		"/packages/pkg/podinfo?tab=events":              {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
@@ -172,37 +172,31 @@ func controllerEvent(ev map[string]any) bool {
 	return false
 }
 
-// TestInClusterPlatformPageShowsReasonsOnly (platform-21, platform-23): in
-// cluster mode the Platform page keeps every reason and no controller message:
-// the events table carries no controller note (the reporter's name stays), the contracts note has no
-// "Controller message" fold, and a provider row shows its reason with no
-// message after it. The local site proves the same pieces exist there.
-func TestInClusterPlatformPageShowsReasonsOnly(t *testing.T) {
-	local := newSite(t, apitest.F1(t), apitest.AllowAll)
-	in := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
-
-	cats := between(mainOf(in.get(t, "/?tab=catalogs").body), `id="contracts"`, "</div>")
-	if cats == "" || strings.Contains(cats, "<details") || strings.Contains(cats, "Controller message") {
-		t.Errorf("the in-cluster contracts note is missing or carries the controller message:\n%s", cats)
+// TestInClusterHomeShowsReasonsOnly: in a cluster Home keeps every sentence,
+// every state and every reason, and has no message of the controller. The
+// message of a Pod is not one. The local pages have them, so the test sees what
+// it looks for.
+func TestInClusterHomeShowsReasonsOnly(t *testing.T) {
+	local := homeAt(t, newSite(t, apitest.F1Broken(t), apitest.AllowAll), "/")
+	in := homeAt(t, newInClusterSite(t, apitest.F1Broken(t), apitest.AllowAll), "/")
+	keys := []string{podinfoKey, packageKey, claimOfNobody}
+	checkWrong(t, "a local portal", local, keys...)
+	checkWrong(t, "in a cluster", in, keys...)
+	for _, key := range keys {
+		there, here := local.need(t, key), in.need(t, key)
+		if headingOf(there) != headingOf(here) || !slices.Equal(statesOf(there), statesOf(here)) {
+			t.Errorf("%s reads %q %q in a cluster, and %q %q on a computer", key, headingOf(here), statesOf(here), headingOf(there), statesOf(there))
+		}
+		if contextOf(there) == "" {
+			t.Errorf("%s has no message on a computer, so this checks nothing", key)
+		}
+		if got := contextOf(here); (got == "") == (key == podinfoKey) {
+			t.Errorf("%s has the message %q in a cluster", key, got)
+		}
 	}
-	if !strings.Contains(between(mainOf(local.get(t, "/?tab=catalogs").body), `id="contracts"`, "</div>"), "<details") {
-		t.Error("the local contracts note has no fold, so the in-cluster check proves nothing")
-	}
-
-	main := mainOf(in.get(t, "/").body)
-	events := between(main, `<table class="table rows events-table">`, "</table>")
-	if !strings.Contains(events, "CatalogUnresolved") || strings.Contains(events, `class="ev-note"`) {
-		t.Errorf("the in-cluster events table shows a controller note:\n%s", events)
-	}
-	if !strings.Contains(between(mainOf(local.get(t, "/").body), `<table class="table rows events-table">`, "</table>"), `class="ev-note"`) {
-		t.Error("the local events table has no note, so the in-cluster check proves nothing")
-	}
-	providers := between(main, `<div id="providers"`, "</table>")
-	if !strings.Contains(providers, `<span class="mono">CatalogUnresolved</span>`) || strings.Contains(providers, `class="msg"`) {
-		t.Errorf("the in-cluster provider rows show a message, or lose the reason:\n%s", providers)
-	}
-	status := between(main, `id="platform-status"`, "</section>")
-	if !strings.Contains(status, "CatalogUnresolved") || strings.Contains(status, "Generated") {
-		t.Errorf("the in-cluster status block does not read from reasons:\n%s", status)
+	for _, reason := range []string{"CatalogUnresolved", "UnfulfilledContracts"} {
+		if !strings.Contains(wordsOf(in.main), reason) {
+			t.Errorf("in a cluster Home does not have the reason %s", reason)
+		}
 	}
 }

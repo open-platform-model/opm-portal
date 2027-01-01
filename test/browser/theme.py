@@ -12,7 +12,7 @@ first failure:
    stylesheet yet (it reports a transparent body), but it does not paint before that stylesheet is
    in, so the earlier reading says nothing about what was painted. At `load` itself WebKit can
    still report the body as transparent for a stylesheet of about 55 KB or more, with the root's
-   custom properties already resolved (measured: old.css of main plus 6.7 KB of comment failed
+   custom properties already resolved (measured: the first stylesheet of the portal plus 6.7 KB of comment failed
    5 of 8 runs; main alone failed 0 of 14), so the load-time reading is kept in the output only.
 2. A stored Installed filter opens filtered on a full load: /installed becomes
    /installed?kind=package and lists only packages. A MutationObserver records each document
@@ -21,7 +21,7 @@ first failure:
    which depends on the stylesheet having loaded). The replaced /installed document either never
    reached <body> (the head script replaced it first) or reached it with the class; the output
    says which. The final document must have a record, without the class.
-3. A boosted navigation restores it too: from the Platform page, the Installed link of the
+3. A boosted navigation restores it too: from Home, the Installed link of the
    navigation requests /installed?kind=package (an htmx request) and the browser ends there.
 4. A stale stored value is dropped: health=Bogus&namespace=default opens
    /installed?namespace=default, and a stored query that validates to nothing is removed.
@@ -29,25 +29,21 @@ first failure:
    stays as it is and the stored query becomes health=Degraded.
 6. Filters stored under another context are not restored.
 7. With storage throwing on every call, pages render and the menu of the reader still switches the theme.
-8. The Instance chip reads in both themes (portal:D19:R2): under a stored Dark theme
-   the Instance chip of /instances/default/podinfo has the slate fill rgb(58, 67, 82) and a light text colour; under Light it
-   has the ink fill rgb(20, 24, 32) and a light text colour.
-9. Nothing animates in (portal:D19, the owner's decision of 2026-10-11): /installed loaded with
+8. Nothing animates in (portal:D19, the owner's decision of 2026-10-11): /installed loaded with
    motion allowed has, right after the load event, no running animation whose target lies inside
    main. The live dot's pulse lies outside main.
-10. The theme menu fits a phone (PIC-A2) and marks the choice with a check (platform-32): at a
-   360 px viewport on the Platform page, with the menu open, its box lies inside the viewport and
-   the page does not scroll sideways; the check SVG of the pressed choice is visible and the
-   others are not.
+9. The menu of the reader fits a phone (PIC-A2) and marks the choice with a check (platform-32): at a
+   360 px viewport on Home, with the menu open, its box lies inside the viewport and the page does
+   not scroll sideways; the check SVG of the pressed choice is visible and the others are not.
 """
 
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
 
-DARK_BG = "rgb(12, 15, 20)"
-CHIP_DARK = "rgb(58, 67, 82)"
-CHIP_LIGHT = "rgb(20, 24, 32)"
+# A ground is dark when its red, green and blue together stay below this, of 765.
+DARK = 150
 
 # Records every document as soon as its <body> appears (before DOMContentLoaded, so a document
 # the head script replaces is still seen if it gets that far), the theme at DOMContentLoaded, and
@@ -77,6 +73,12 @@ THROWING = (
 )
 
 
+def dark(color):
+    """Says whether a color that the browser computed, such as rgb(12, 15, 20), is a dark one that covers."""
+    parts = [float(n) for n in re.findall(r"[\d.]+", color or "")]
+    return color.startswith("rgb") and len(parts) >= 3 and sum(parts[:3]) < DARK and (len(parts) == 3 or parts[3] == 1)
+
+
 def check(engine, ok, line):
     print(f"{engine}: {line}")
     return ok
@@ -97,7 +99,7 @@ def run(p, engine, base, context):
                 break
             page.wait_for_timeout(100)
         theme, bg, painted = page.evaluate("[window.__theme, window.__bg, window.__painted]")
-        if not check(engine, theme == "dark" and painted == DARK_BG,
+        if not check(engine, theme == "dark" and dark(painted),
                      f"data-mode={theme!r} at DOMContentLoaded, background={painted!r} two frames after load "
                      f"({bg!r} at load)"):
             return False
@@ -167,20 +169,6 @@ def run(p, engine, base, context):
         if not check(engine, theme == "dark" and rows > 0, f"storage throwing: {rows} rows, theme {theme!r} after picking Dark"):
             return False
 
-        for mode, want in (("dark", CHIP_DARK), ("light", CHIP_LIGHT)):
-            context_ = browser.new_context(color_scheme="light")
-            chip_page = context_.new_page()
-            chip_page.goto(base + "/")
-            chip_page.evaluate(f"localStorage.setItem('opm-portal.theme', {mode!r})")
-            chip_page.goto(base + "/")
-            fill, ink = chip_page.evaluate(
-                "(() => { const s = getComputedStyle(document.querySelector('main .kind-instance'));"
-                " return [s.backgroundColor, s.color]; })()")
-            light_text = sum(int(c) for c in ink[ink.index("(") + 1:ink.index(")")].split(",")[:3]) > 450
-            if not check(engine, fill == want and light_text, f"{mode} theme: Instance chip fill {fill}, text {ink}"):
-                return False
-            context_.close()
-
         motion = browser.new_context(color_scheme="light", reduced_motion="no-preference").new_page()
         motion.add_init_script(RECORD)
         motion.goto(base + "/installed", wait_until="load")
@@ -190,18 +178,18 @@ def run(p, engine, base, context):
 
         phone = browser.new_context(viewport={"width": 360, "height": 640}, color_scheme="light").new_page()
         phone.goto(base + "/", wait_until="load")
-        phone.locator("details.theme > summary").click()
+        phone.locator("#you-menu > summary").click()
         box = phone.evaluate(
-            "(() => { const r = document.querySelector('.theme-list').getBoundingClientRect();"
+            "(() => { const r = document.querySelector('#you-menu .menu').getBoundingClientRect();"
             " return [r.left, r.right, r.top, r.bottom, window.innerWidth, window.innerHeight,"
             " Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)]; })()")
         if not check(engine, box[0] >= 0 and box[1] <= box[4] and box[2] >= 0 and box[3] <= box[5] and box[6] <= 360,
                      f"360 px, menu open: box {box[0]:.0f} to {box[1]:.0f} of {box[4]}, down to {box[3]:.0f} of {box[5]}, page scrolls {box[6]}"):
             return False
         marks = phone.evaluate(
-            "[...document.querySelectorAll('.theme-list button')].map(b => [b.getAttribute('aria-pressed'),"
-            " getComputedStyle(b.querySelector('.theme-check')).visibility])")
-        if not check(engine, marks == [["false", "hidden"], ["false", "hidden"], ["true", "visible"]],
+            "[...document.querySelectorAll('#you-menu [data-theme-choice]')].map(b => [b.getAttribute('aria-pressed'),"
+            " b.querySelector('svg:last-of-type').getBoundingClientRect().width > 0])")
+        if not check(engine, marks == [["false", False], ["false", False], ["true", True]],
                      f"the check shows on the pressed choice only: {marks}"):
             return False
     finally:

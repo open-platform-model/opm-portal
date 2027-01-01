@@ -1,4 +1,4 @@
-"""stale.py: the banner of a lost stream, the resync and the sticky header, in a real browser.
+"""stale.py: the banner of a lost stream and the resync, in a real browser.
 
 Usage: python3 stale.py <browser> <site URL> <server now, RFC 3339>
 
@@ -21,13 +21,12 @@ Checks, each printing one line, exit 1 on the first failure:
 4. A fetch answered 401: the mark reads "Signed out", the banner reads "Signed out. Showing data read"
    and the time, and a heartbeat afterwards makes no new fetch.
 5. A heartbeat while healthy is the time of the data: after a drop 5 s later the banner shows it.
-6. html's scroll-padding-top is the header's height plus 8 px, with the banner and without.
-7. A reader scrolled 3000 px down: the drop leaves the banner and its Reload link in the viewport, at
-   the top. Shift+Tab to a link above the viewport and a fragment link leave the target below the
-   header, with the banner and without it.
+6. A reader scrolled 3000 px down: the drop leaves the banner and its Reload link in the viewport, at
+   the top. Shift+Tab to a link above the viewport and a fragment link leave the target in the viewport
+   and below the banner, with the banner and without it.
 
-The page is the Platform, which still has the header. What a change does to the details of an object is
-held by app.py.
+The page is Home. What a change does to the details of an object is held by app.py, and the words beside
+the title of Home by home.py.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
 """
@@ -46,16 +45,21 @@ OFF_MS = 601 * 1000
 STATE = """() => {
     const b = document.getElementById("region-banner");
     const t = b.querySelector("time");
-    const h = document.getElementById("masthead").getBoundingClientRect();
     return {
         mark: document.querySelector("#live .live-text").textContent,
         hidden: b.hidden,
-        text: b.querySelector(".rb-text").textContent.replace(/\\s+/g, " ").trim(),
+        text: b.querySelector("p").textContent.replace(/\\s+/g, " ").trim(),
         datetime: t.getAttribute("datetime"), title: t.getAttribute("title"),
         role: b.getAttribute("role"), live: b.getAttribute("aria-live"),
-        pad: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop), headerBottom: h.bottom,
-        headerHeight: h.height,
     };
+}"""
+
+# Where the element with this id stands, or the one with the focus: below what covers the top of the page,
+# which is the banner while it shows, and in the viewport.
+PLACE = """(id) => {
+    const e = id ? document.getElementById(id) : document.activeElement, r = e.getBoundingClientRect();
+    const b = document.getElementById("region-banner"), over = b.hidden ? 0 : b.getBoundingClientRect().bottom;
+    return {id: e.id, top: r.top, over, clear: r.top >= over - 0.5 && r.bottom <= innerHeight + 0.5};
 }"""
 
 WATCH = """() => {
@@ -161,7 +165,7 @@ class Run:
         self.page.clock.install(time=self.start)
         self.page.clock.pause_at(self.start + timedelta(seconds=1))
         self.page.goto(self.base + path)
-        self.page.wait_for_selector("#platform-status")
+        self.page.wait_for_selector("#wrong[data-follow]")
         self.until(lambda: self.page.evaluate(STATE)["mark"] == "Live", "the mark to read Live")
         self.page.clock.run_for(100)
         self.page.evaluate(WATCH)
@@ -261,9 +265,6 @@ def steps(r: Run) -> bool:
     s = page.evaluate(STATE)
     if not r.check(s["mark"] == "Live" and r.state()[1] == 2, f"the fetch answered: the mark reads {s['mark']!r}, the banner is hidden, two fetches in all"):
         return False
-    pad_ok = abs(s["pad"] - (s["headerHeight"] + 8)) < 1
-    if not r.check(pad_ok, f"without the banner scroll-padding-top is {s['pad']:.1f}, the header {s['headerHeight']:.1f} + 8"):
-        return False
 
     # 3. A fetch that fails is tried again on the next heartbeat.
     page = r.new_page()
@@ -328,16 +329,14 @@ def steps(r: Run) -> bool:
                    f"a heartbeat after the 401 makes no new fetch ({r.state()[1] - fetches0} in all)"):
         return False
 
-    # 6 and 7. The header, the scrolled reader and the focus.
+    # 6. The scrolled reader and the focus.
     for with_banner in (False, True):
         page = r.new_page()
         page.evaluate(SPACER)
         if with_banner and not r.lose(refuse=True):
             return False
-        s = page.evaluate(STATE)
         label = "with the banner" if with_banner else "without the banner"
-        if not r.check(abs(s["pad"] - (s["headerHeight"] + 8)) < 1 and (s["hidden"] != with_banner),
-                       f"{label}: scroll-padding-top {s['pad']:.1f} = header {s['headerHeight']:.1f} + 8"):
+        if not r.check(page.evaluate(STATE)["hidden"] != with_banner, f"{label}: it is as the stream is"):
             return False
         # Shift+Tab to a link above the viewport.
         page.evaluate("() => { document.getElementById('probe-b').focus(); window.scrollTo(0, 3000); }")
@@ -345,7 +344,7 @@ def steps(r: Run) -> bool:
         if with_banner:
             box = page.evaluate("""() => {
                 const b = document.getElementById('region-banner').getBoundingClientRect();
-                const a = document.querySelector('#region-banner .rb-reload').getBoundingClientRect();
+                const a = document.querySelector('#region-banner a').getBoundingClientRect();
                 return {top: b.top, bottom: b.bottom, linkTop: a.top, linkBottom: a.bottom, vh: innerHeight, y: scrollY};
             }""")
             if not r.check(box["y"] >= 2900 and box["top"] >= 0 and box["bottom"] <= box["vh"] and box["linkTop"] >= 0 and box["linkBottom"] <= box["vh"],
@@ -353,17 +352,17 @@ def steps(r: Run) -> bool:
                 return False
         page.keyboard.press("Shift+Tab")
         page.wait_for_timeout(200)
-        pos = page.evaluate("() => ({id: document.activeElement.id, top: document.activeElement.getBoundingClientRect().top, hb: document.getElementById('masthead').getBoundingClientRect().bottom})")
-        if not r.check(pos["id"] != "probe-b" and pos["top"] >= pos["hb"] - 0.5,
-                       f"{label}: Shift+Tab to {pos['id']!r} puts it at {pos['top']:.1f}, below the header bottom {pos['hb']:.1f}"):
+        pos = page.evaluate(PLACE, None)
+        if not r.check(pos["id"] == "probe-a" and pos["clear"],
+                       f"{label}: Shift+Tab to {pos['id']!r} puts it at {pos['top']:.1f}, below the banner ({pos['over']:.1f}) and in the viewport"):
             return False
         # A fragment link.
         page.evaluate("() => window.scrollTo(0, 3000)")
         page.locator("#probe-a").evaluate("el => el.scrollIntoView({block: 'center'})")
         page.evaluate("() => { document.getElementById('probe-a').click(); }")
         page.wait_for_timeout(200)
-        pos = page.evaluate("() => ({top: document.getElementById('probe-h').getBoundingClientRect().top, hb: document.getElementById('masthead').getBoundingClientRect().bottom})")
-        if not r.check(pos["top"] >= pos["hb"] - 0.5, f"{label}: a fragment link puts its heading at {pos['top']:.1f}, below the header bottom {pos['hb']:.1f}"):
+        pos = page.evaluate(PLACE, "probe-h")
+        if not r.check(pos["clear"], f"{label}: a fragment link puts its heading at {pos['top']:.1f}, below the banner ({pos['over']:.1f}) and in the viewport"):
             return False
     return True
 

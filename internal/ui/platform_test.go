@@ -3,288 +3,25 @@ package ui
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"golang.org/x/net/html"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
-// TestPlatformStatusLinksItsReasons: the status card names Ready's and
-// ContractsFulfilled's own reasons, each linking to its condition row, and
-// the page draws no graph and no Platform health (portal:D17). The F1
-// Platform was captured on the released controller v1.0.0-beta.9, so its
-// version reads v1.0.0-beta.9; TestPlatformNamesTheControllerVersion sets
-// the version itself.
-func TestPlatformStatusLinksItsReasons(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/").body)
-	for _, want := range []string{
-		`<section class="state-block hue-applied" id="platform-status" aria-label="Platform status"`,
-		`<span class="sb-eyebrow">Platform · the controller</span><span class="sb-when">since `,
-		`<span class="sb-word">Applied</span>`,
-		`<a href="/?tab=providers&amp;pstatus=refused#parts" class="hue-degraded"><strong>1</strong> <span class="mono">CatalogUnresolved</span></a>`,
-		`<a href="/?tab=catalogs#contracts" class="hue-unknown"><span class="mono">UnfulfilledContracts</span></a>`,
-		`id="cond-Ready"`, `id="cond-ContractsFulfilled"`, `<dt>Controller</dt><dd class="mono">v1.0.0-beta.9</dd>`,
-	} {
-		if !strings.Contains(main, want) {
-			t.Errorf("the Platform page lacks %s", want)
-		}
-	}
-	for _, never := range []string{"<svg viewBox", "graph-frame", "Platform health"} {
-		if strings.Contains(main, never) {
-			t.Errorf("the Platform page carries %s", never)
-		}
-	}
-}
+// This file holds what Home tells about the Platform: its facts, its
+// conditions and its events.
 
-// TestPlatformCountsHandOff: each count is a link to Installed filtered by
-// it, and a list the caller may not read is locked, not zero.
-func TestPlatformCountsHandOff(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/").body)
-	for _, want := range []string{`href="/installed?health=Healthy" title="Show the 6 installed with health Healthy"><span class="count-badge">Healthy</span><span class="count-n">6</span>`,
-		`href="/installed?applied=Failed" title="Show the 1 installed with applied state Failed"><span class="count-badge">Failed</span><span class="count-n">1</span>`,
-		"7 installed: 6 instances, 1 package · 1 of them is a provider"} {
-		if !strings.Contains(main, want) {
-			t.Errorf("the Installed card lacks %s", want)
-		}
-	}
-	locked := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/").body)
-	card := between(locked, `id="installed-card"`, "</section>")
-	if !strings.Contains(card, "instances locked") || !strings.Contains(card, "locked-panel") || strings.Contains(card, "0 instances") {
-		t.Errorf("forbidden instances do not count as locked:\n%s", card)
-	}
-}
-
-func TestPlatformTabsAndFilters(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for path, want := range map[string][]string{
-		"/?pstatus=refused":            {"default.<wbr>refused-claim-fixture"},
-		"/?pstatus=active":             {"default.<wbr>backup-provider"},
-		"/?pq=backup&tab=providers":    {"default.<wbr>backup-provider"},
-		"/?tab=catalogs&csource=claim": {"refused-claim-fixture-absent@v0"},
-		"/?tab=catalogs&claimed=no":    {"opm@v4"},
-	} {
-		main := mainOf(s.get(t, path).body)
-		rows := between(main, "<tbody>", "</tbody>")
-		if strings.Count(rows, "<tr") != len(want) {
-			t.Errorf("%s: %d rows; want %d:\n%s", path, strings.Count(rows, "<tr"), len(want), rows)
-		}
-		for _, w := range want {
-			if !strings.Contains(rows, w) {
-				t.Errorf("%s: no row for %s", path, w)
-			}
-		}
-	}
-	// A tab link keeps every filter.
-	if main := mainOf(s.get(t, "/?pstatus=refused&cq=opm").body); !strings.Contains(main, `href="/?cq=opm&amp;pstatus=refused&amp;tab=catalogs"`) {
-		t.Error("the Catalogs tab link drops a filter")
-	}
-}
-
-func TestPlatformEventsMergeAndFilter(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	all := between(mainOf(s.get(t, "/").body), `<div id="events"`, "</section>")
-	if !strings.Contains(all, "CatalogUnresolved") || !strings.Contains(all, "Generated") {
-		t.Errorf("the merged feed lacks the Platform's or the registration's events:\n%s", all)
-	}
-	if strings.Index(all, "CatalogUnresolved") > strings.Index(all, ">Generated<") {
-		t.Error("the merged feed is not newest first")
-	}
-	only := between(mainOf(s.get(t, "/?eresource=platform").body), `<div id="events"`, "</section>")
-	if strings.Contains(only, "CatalogUnresolved") || !strings.Contains(only, "Generated") {
-		t.Errorf("eresource=platform keeps another resource's events:\n%s", only)
-	}
-	bogus := mainOf(s.get(t, "/?eresource=registration:nope").body)
-	if !strings.Contains(bogus, "Ignored filter <span class=\"mono\">eresource=registration:nope</span>") {
-		t.Error("an unknown resource is not ignored with a note")
-	}
-}
-
-// TestPlatformForbidden: a caller who may not read the Platform gets a page
-// that says so and still shows what it may read.
-func TestPlatformForbidden(t *testing.T) {
-	res := newSite(t, apitest.F1(t), apitest.DenyResources("platforms")).get(t, "/")
-	main := mainOf(res.body)
-	if res.status != http.StatusOK || !strings.Contains(main, "locked-panel") || !strings.Contains(main, "6 installed") {
-		t.Errorf("forbidden Platform: %d\n%s", res.status, main)
-	}
-}
-
-// TestPlatformRegionsEscapeClusterText: the provider rows, the conditions
-// and the merged feed show hostile cluster text as text.
-func TestPlatformRegionsEscapeClusterText(t *testing.T) {
-	s := newSite(t, hostileF1(t), apitest.AllowAll)
-	for path, regions := range map[string][]string{
-		"/":              {`<div id="providers"`, `id="platform-status"`, `id="conditions"`, `<div id="events"`},
-		"/?tab=catalogs": {`<div id="catalogs"`},
-	} {
-		main := mainOf(s.get(t, path).body)
-		for _, from := range regions {
-			region := between(main, from, "</section>")
-			if !strings.Contains(region, "&lt;script&gt;alert(1)&lt;/script&gt;") || strings.Contains(region, "<script>alert") {
-				t.Errorf("%s %s does not show the hostile text escaped", path, from)
-			}
-		}
-	}
-}
-
-// TestPlatformReasonLinksAndEventCellsEscapeClusterText (4.9, SR11): over a
-// capture whose reasons and notes are hostile, the status block's reason
-// links and the events table's reason and message cells show the text
-// escaped, the reason links' addresses carry none of it, and no attribute
-// anywhere on the page holds an unescaped angle bracket or quote.
-func TestPlatformReasonLinksAndEventCellsEscapeClusterText(t *testing.T) {
-	const escaped = "&lt;script&gt;alert(1)&lt;/script&gt;"
-	main := mainOf(newSite(t, hostileF1(t), apitest.AllowAll).get(t, "/").body)
-
-	reasons := between(main, `<div class="sb-reasons">`, "</div>")
-	links := regexp.MustCompile(`(?s)<a href="([^"]*)"[^>]*>(.*?)</a>`).FindAllStringSubmatch(reasons, -1)
-	if len(links) == 0 {
-		t.Fatalf("the status block has no reason link:\n%s", main)
-	}
-	for _, l := range links {
-		if strings.Contains(l[1], "script") || strings.Contains(l[1], "%3C") {
-			t.Errorf("a reason link's address carries cluster text: %s", l[1])
-		}
-		if !strings.Contains(l[2], escaped) || strings.Contains(l[2], "<script") {
-			t.Errorf("a reason link does not show its hostile reason escaped: %s", l[2])
-		}
-	}
-
-	events := between(main, `<table class="table rows events-table">`, "</table>")
-	for _, cell := range []string{`class="mono ev-reason">`, `<span class="ev-note">`} {
-		part := between(events, cell, "</")
-		if !strings.Contains(part, escaped) || strings.Contains(part, "<script") {
-			t.Errorf("an events cell (%s) does not show the hostile text escaped: %q", cell, part)
-		}
-	}
-
-	if bad := regexp.MustCompile(`="[^"]*[<>][^"]*"`).FindAllString(main, -1); len(bad) != 0 {
-		t.Errorf("attributes hold an unescaped angle bracket: %q", bad)
-	}
-}
-
-// TestLockedRegistrationsLockTheirClaims (portal:D7:R2/R3): when the
-// caller may not list registrations, which catalog is claimed is locked,
-// not "no provider", the claimed filter is set aside, and no count of
-// providers is shown.
-func TestLockedRegistrationsLockTheirClaims(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations"))
-	cats := between(mainOf(s.get(t, "/?tab=catalogs&claimed=no").body), `<div id="catalogs"`, "</section>")
-	if strings.Contains(cats, ">no provider<") || !strings.Contains(cats, `class="locked-inline"`) {
-		t.Errorf("claims are not locked:\n%s", cats)
-	}
-	if strings.Count(between(cats, "<tbody>", "</tbody>"), "<tr") != 2 {
-		t.Error("the claimed filter was applied to locked claims")
-	}
-	form := between(mainOf(s.get(t, "/?tab=catalogs&claimed=no").body), `aria-label="Filter catalogs"`, "</form>")
-	if !strings.Contains(form, "Ignored filter <span class=\"mono\">claimed=no</span>") {
-		t.Errorf("the set-aside filter is not named:\n%s", form)
-	}
-	if prov := between(mainOf(s.get(t, "/").body), `<div id="providers"`, "</div>"); strings.Contains(prov, "Showing") {
-		t.Errorf("a count of providers shows while they are locked:\n%s", prov)
-	}
-	events := between(mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("platforms")).get(t, "/").body), `<div id="events"`, "</section>")
-	if strings.Contains(events, "Showing") {
-		t.Errorf("a count of events shows while the feed is locked:\n%s", events)
-	}
-}
-
-// TestPlatformEventsFilterShowsItsChip: the events form names the filter
-// it applies, like every other filter form.
-func TestPlatformEventsFilterShowsItsChip(t *testing.T) {
-	form := between(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/?eresource=platform").body), `aria-label="Filter recent events"`, "</form>")
-	if !strings.Contains(form, `aria-label="Remove Resource filter"><span class="fchip-label">Resource:</span> the Platform`) {
-		t.Errorf("no chip for the events filter:\n%s", form)
-	}
-}
-
-// tabsOf returns the first tab strip of a page's main region.
-func tabsOf(main string) string { return between(main, `<nav class="tabs`, "</nav>") }
-
-// TestPlatformTabsCarryTheirCounts (portal:D19:R3, portal:D7): Providers and
-// Catalogs show the registrations and catalog rows the page holds, the whole
-// list whatever a filter says. When the registrations are locked or the
-// Platform is not readable, each keeps an empty count span for a live refresh
-// to empty.
-func TestPlatformTabsCarryTheirCounts(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/?tab=catalogs", "/?pstatus=refused", "/?tab=catalogs&csource=claim"} {
-		tabs := tabsOf(mainOf(s.get(t, path).body))
-		for _, want := range []string{
-			`Providers <span class="tab-n" id="tab-n-providers" data-follow="platform">2</span>`,
-			`Catalogs <span class="tab-n" id="tab-n-catalogs" data-follow="platform">3</span>`,
-		} {
-			if !strings.Contains(tabs, want) {
-				t.Errorf("%s: the tabs lack %s:\n%s", path, want, tabs)
-			}
-		}
-		if !strings.Contains(mainOf(s.get(t, path).body), `class="tabs tabs-lg"`) {
-			t.Errorf("%s: the Platform strip is not the large one", path)
-		}
-	}
-	for name, rule := range map[string]apitest.Rule{
-		"registrations locked": apitest.DenyResources("transformerregistrations"),
-		"Platform forbidden":   apitest.DenyResources("platforms"),
-	} {
-		tabs := tabsOf(mainOf(newSite(t, apitest.F1(t), rule).get(t, "/").body))
-		for _, want := range []string{
-			`Providers<span class="tab-n" id="tab-n-providers" data-follow="platform"></span></a>`,
-			`Catalogs<span class="tab-n" id="tab-n-catalogs" data-follow="platform"></span></a>`,
-		} {
-			if !strings.Contains(tabs, want) {
-				t.Errorf("%s: a count shows over a list the caller may not read in full, or its empty span is gone (want %s):\n%s", name, want, tabs)
-			}
-		}
-	}
-}
-
-// platformWith is a Platform with the registrations and conditions a status
-// block test needs, whose registrations are readable unless said.
-func platformWith(access string, regs []v1.Registration, conds ...v1.Condition) *v1.Platform {
-	return &v1.Platform{Name: "cluster", Reconcile: v1.Reconcile{State: "Applied"}, Registrations: regs,
-		RegistrationsAccess: access, Conditions: conds}
-}
-
-// TestPlatformStatusBlockCountsItsReasons (platform-04, platform-05): a count per
-// refusal reason linking to the Providers tab filtered to refused, one per
-// removal-blocked reason, the Ready reason when Ready is not True and the
-// ContractsFulfilled reason when it is False, both without a count.
-func TestPlatformStatusBlockCountsItsReasons(t *testing.T) {
-	regs := []v1.Registration{
-		{Name: "a", Verdict: verdictRefused, Reason: "CatalogUnresolved"},
-		{Name: "b", Verdict: verdictRefused, Reason: "CatalogUnresolved"},
-		{Name: "c", Verdict: verdictRemovalBlocked, Reason: "DependentsRemain", Accepted: true, Active: true},
-		{Name: "d", Accepted: true, Active: true, Verdict: "Accepted"},
-	}
-	b := platformStatusBlock(platformWith(v1.AccessOK, regs,
-		v1.Condition{Type: conditionReady, Status: "False", Reason: "BuildFailed"},
-		v1.Condition{Type: conditionContracts, Status: "False", Reason: "UnfulfilledContracts"}))
-	got := make([]string, 0, len(b.Reasons))
-	for _, r := range b.Reasons {
-		got = append(got, fmt.Sprintf("%d %s %s %s", r.N, r.Text, r.Class, r.Href))
-	}
-	want := []string{
-		"2 CatalogUnresolved hue-degraded /?tab=providers&pstatus=refused#parts",
-		"1 DependentsRemain hue-unknown /?tab=providers&pstatus=blocked#parts",
-		"0 BuildFailed hue-degraded #cond-Ready",
-		"0 UnfulfilledContracts hue-unknown /?tab=catalogs#contracts",
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("reasons:\n got %q\nwant %q", got, want)
-	}
-	if !strings.Contains(b.Summary, "3 claims active") && !strings.Contains(b.Summary, "2 claims active") {
-		t.Errorf("the summary does not count active claims: %q", b.Summary)
-	}
-	quiet := platformStatusBlock(platformWith(v1.AccessOK, regs[3:]))
-	if len(quiet.Reasons) != 0 || quiet.None != "Nothing refused or unfulfilled" {
-		t.Errorf("a clean Platform shows reasons %v", quiet.Reasons)
-	}
-}
+// --- what the tests build and read ---
 
 // f1PlatformReady is F1 with the Platform's Ready condition set to status,
 // reason and message, as the controller would write it.
@@ -316,128 +53,360 @@ func f1PlatformReady(t *testing.T, status, reason, message string) []*unstructur
 	return objs
 }
 
-// TestPlatformExplainsACoreMajorMismatch: a Platform the controller
-// refuses for a core major mismatch shows the reason in its status block,
-// linking to the Ready condition, and that condition carries the meaning
-// and the next step the portal gives for the reason.
-func TestPlatformExplainsACoreMajorMismatch(t *testing.T) {
-	// Scenario: A Platform refused for a core major mismatch
-	// Fails when: the status block does not show CoreMajorMismatch as a link to #cond-Ready, or the Ready condition it links to lacks the meaning or the next step of CoreMajorMismatch.
-	objs := f1PlatformReady(t, "False", "CoreMajorMismatch",
-		"catalog opmodel.dev/catalogs/opm@v4 is built on opmodel.dev/core@v1, the controller on opmodel.dev/core@v2")
-	main := mainOf(newSite(t, objs, apitest.AllowAll).get(t, "/").body)
-
-	status := between(main, `id="platform-status"`, "</section>")
-	if link := `<a href="#cond-Ready" class="hue-degraded"><span class="mono">CoreMajorMismatch</span></a>`; !strings.Contains(status, link) {
-		t.Errorf("the status block lacks %s:\n%s", link, status)
+// fact is one fact of the Platform on Home.
+func (h home) fact(t *testing.T, name string) *html.Node {
+	t.Helper()
+	n := firstNode(h.platform, func(n *html.Node) bool { return n.Data == "dd" && attr(n, "data-fact") == name })
+	if n == nil {
+		t.Fatalf("the Platform has no fact %q: %s", name, wordsOf(h.platform))
 	}
+	return n
+}
 
-	ready := between(main, `id="cond-Ready"`, "</li>")
-	for _, want := range []string{
-		`<span class="cond-reason">CoreMajorMismatch</span>`,
-		`<p class="cond-meaning">A catalog or the platform module is built on another opmodel.dev/core major than the controller, so the controller refuses the platform.</p>`,
-		`<p class="cond-next"><span class="label">Next step</span> Pin a version of the module the message names that is built on the controller&#39;s core major, in spec.registry.</p>`,
+// fold is one of the two parts of Home that are folded.
+func (h home) fold(t *testing.T, id string) *html.Node {
+	t.Helper()
+	n := findByID(h.main, id)
+	if n == nil || n.Data != "details" || firstNode(n, isTag("summary")) == nil {
+		t.Fatalf("Home has no details#%s with a summary", id)
+	}
+	return n
+}
+
+// --- its facts ---
+
+// TestThePlatformOnF1: its state, its type, both versions, and how many
+// catalogs and claims there are, each with the way to their page.
+func TestThePlatformOnF1(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	h := homeAt(t, s, "/")
+	if circle, word := stateIn(h.fact(t, "state")); circle != "done" || word != "Applied" {
+		t.Errorf("the Platform reads %q with the circle %q", word, circle)
+	}
+	for name, want := range map[string]string{"type": "kubernetes", "controller": "v1.0.0-beta.9", "kubernetes": "v1.36.1", "providers": "1 accepted, 1 refused"} {
+		if got := wordsOf(h.fact(t, name)); !strings.EqualFold(got, want) {
+			t.Errorf("the fact %s reads %q, want %q", name, got, want)
+		}
+	}
+	if got := wordsOf(h.fact(t, "catalogs")); !regexp.MustCompile(`^2\b`).MatchString(got) {
+		t.Errorf("the catalogs read %q, want 2 in use", got)
+	}
+	for name, page := range map[string]string{"catalogs": "/catalogs", "providers": "/providers"} {
+		if got := attr(firstNode(h.fact(t, name), isTag("a")), "href"); got != page {
+			t.Errorf("the fact %s leads to %q, want %q", name, got, page)
+		}
+	}
+	// The numbers are the ones of the pages that they lead to.
+	inUse := 0
+	for _, r := range appRows(t, s.get(t, "/catalogs").body) {
+		if _, word := stateIn(r.node); word == "In use" {
+			inUse++
+		}
+	}
+	accepted, refused := len(listed(t, s, "/providers?pstatus=accepted")), len(listed(t, s, "/providers?pstatus=refused"))
+	if inUse != 2 || accepted != 1 || refused != 1 {
+		t.Errorf("the pages list %d catalogs in use and %d and %d claims", inUse, accepted, refused)
+	}
+	if !follows(h.platform, platformTopic) {
+		t.Error("the part does not follow the Platform")
+	}
+	if lockOn(h.platform) != nil {
+		t.Errorf("a lock stands at the Platform: %s", wordsOf(h.platform))
+	}
+}
+
+// TestThePlatformHasTheStateOfTheController, in the words of every page.
+func TestThePlatformHasTheStateOfTheController(t *testing.T) {
+	for state, want := range map[string][2]string{
+		"Applied": {"done", "Applied"}, "Failed": {"error", "Failed"}, "Stalled": {"error", "Stuck"},
+		"Reconciling": {"work", "Applying"}, "Suspended": {"stopped", "Suspended"}, "Sleeping": {"unknown", notKnown},
 	} {
-		if !strings.Contains(ready, want) {
-			t.Errorf("the Ready condition lacks %s:\n%s", want, ready)
+		s := having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) { p.Reconcile.State = state })
+		if circle, word := stateIn(homeAt(t, s, "/").fact(t, "state")); circle != want[0] || word != want[1] {
+			t.Errorf("%s reads %q with the circle %q, want %q and %q", state, word, circle, want[1], want[0])
 		}
 	}
 }
 
-// TestPlatformStatusBlockLocksWhatItCannotCount (portal:D7:R2): with
-// registrations the caller may not list, the claims part reads "claims
-// locked", no refusal count shows, a locked note line says so, and a Ready
-// reason still shows beside it.
-func TestPlatformStatusBlockLocksWhatItCannotCount(t *testing.T) {
-	regs := []v1.Registration{{Name: "a", Verdict: verdictRefused, Reason: "CatalogUnresolved"}}
-	for name, conds := range map[string][]v1.Condition{
-		"ready":         nil,
-		"ready False":   {{Type: conditionReady, Status: "False", Reason: "BuildFailed"}},
-		"contracts off": {{Type: conditionContracts, Status: "False", Reason: "UnfulfilledContracts"}},
-	} {
-		b := platformStatusBlock(platformWith(v1.AccessForbidden, regs, conds...))
-		if !strings.Contains(b.Summary, "claims locked") || strings.Contains(b.Summary, "0 claim") {
-			t.Errorf("%s: the summary is %q", name, b.Summary)
-		}
-		if len(b.Notes) != 1 || b.Notes[0].Class != "locked" || !strings.Contains(b.Notes[0].Text, "Refusals not shown") {
-			t.Errorf("%s: no locked note: %+v", name, b.Notes)
-		}
-		for _, r := range b.Reasons {
-			if r.Text == "CatalogUnresolved" {
-				t.Errorf("%s: a refusal count shows for registrations the caller may not list", name)
+// TestTheClaimsInNumbers: each verdict with its number, and none that no claim
+// has.
+func TestTheClaimsInNumbers(t *testing.T) {
+	verdicts := func(vs ...string) *site {
+		return having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) {
+			p.Registrations = []v1.Registration{}
+			for i, v := range vs {
+				ok := v == verdictAccepted || v == verdictRemovalBlocked
+				p.Registrations = append(p.Registrations, v1.Registration{Name: fmt.Sprintf("claim-%d", i), Catalog: "c@v0", Verdict: v, Accepted: ok, Active: ok})
+			}
+		})
+	}
+	h := homeAt(t, verdicts(verdictAccepted, verdictAccepted, verdictRefused, verdictPending, verdictPending, verdictPending, verdictRemovalBlocked), "/")
+	if got, want := strings.ToLower(wordsOf(h.fact(t, "providers"))), "2 accepted, 1 refused, 3 waiting, 1 blocked"; got != want {
+		t.Errorf("the providers read %q, want %q", got, want)
+	}
+	h = homeAt(t, verdicts(verdictAccepted), "/")
+	if got := strings.ToLower(wordsOf(h.fact(t, "providers"))); got != "1 accepted" {
+		t.Errorf("one claim reads %q", got)
+	}
+	none := homeAt(t, verdicts(), "/").fact(t, "providers")
+	if got := wordsOf(none); got == "" || strings.Contains(got, "accepted") || lockOn(none) != nil {
+		t.Errorf("no claim at all reads %q", got)
+	}
+}
+
+// TestHomeNamesTheControllerVersion: the one that the status of the Platform
+// has. It differs from the one of the capture, so the test proves which field
+// is read.
+func TestHomeNamesTheControllerVersion(t *testing.T) {
+	const want = "v1.0.0-beta.99"
+	objs := apitest.F1(t)
+	for _, o := range objs {
+		if o.GetKind() == kindPlatform {
+			if err := unstructured.SetNestedField(o.Object, want, "status", "controllerVersion"); err != nil {
+				t.Fatal(err)
 			}
 		}
 	}
-	b := platformStatusBlock(platformWith(v1.AccessForbidden, regs, v1.Condition{Type: conditionReady, Status: "False", Reason: "BuildFailed"}))
-	out := renderMain(t, "platform", platformView{Block: b, Platform: v1.Platform{RegistrationsAccess: v1.AccessForbidden}})
-	status := between(out, `id="platform-status"`, "</section>")
-	if !strings.Contains(status, `class="sb-note locked">Refusals not shown: you may not list TransformerRegistrations`) || !strings.Contains(status, "BuildFailed") {
-		t.Errorf("the locked note and the Ready reason do not show together:\n%s", status)
+	if got := wordsOf(homeAt(t, newSite(t, objs, apitest.AllowAll), "/").fact(t, "controller")); got != want {
+		t.Errorf("the version of the controller reads %q, want %q", got, want)
+	}
+	// What no document carries is not known.
+	s := withCluster(t, http.StatusOK, strings.Replace(clusterDoc(t, "dev", ""), `"kubernetesVersion":"v1.36.1",`, "", 1))
+	if got := wordsOf(homeAt(t, s, "/").fact(t, "kubernetes")); got != notKnown {
+		t.Errorf("a version that nobody knows reads %q", got)
 	}
 }
 
-// TestPlatformFormsCountOverTheDocument (platform-11, platform-43): Provides is
-// a select of the registrations' contracts and every option carries its
-// count; locked registrations leave Status and Provides without counts and
-// the Claimed select out.
-func TestPlatformFormsCountOverTheDocument(t *testing.T) {
+// --- what may not be read ---
+
+// TestAPlatformThatMayNotBeRead: its part is locked, and the apps are told.
+func TestAPlatformThatMayNotBeRead(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.DenyResources("platforms"))
+	h := homeAt(t, s, "/")
+	says(t, "the part", lockOn(h.platform), "Platform")
+	saysNot(t, "the part", h.platform, "0 in use", "0 accepted", "there is no platform")
+	checkWrong(t, "the apps", h, packageKey)
+	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 6})
+	// One that does not answer is not there either, and is not locked.
+	h = homeAt(t, mount(t, failing(apitest.New(t, apitest.F1(t), apitest.AllowAll), "/platform")), "/")
+	says(t, "a Platform that does not answer", h.platform, "did not answer")
+	if lockOn(h.platform) != nil {
+		t.Errorf("a Platform that does not answer is locked: %s", wordsOf(h.platform))
+	}
+	checkWrong(t, "a Platform that does not answer", h, packageKey)
+}
+
+// TestClaimsThatMayNotBeRead: the line of the providers is locked, no number of
+// refused claims stands anywhere, and the rest of the Platform is told.
+func TestClaimsThatMayNotBeRead(t *testing.T) {
+	h := homeAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")), "/")
+	providers := h.fact(t, "providers")
+	if lockOn(h.platform) == nil || lockOn(providers) == nil && !hasClass(providers, "locked") {
+		t.Errorf("the providers are not locked: %s", wordsOf(h.platform))
+	}
+	if got := wordsOf(h.main); regexp.MustCompile(`(?i)\b\d+ (refused|accepted|waiting|blocked)`).MatchString(got) {
+		t.Errorf("Home counts claims that the reader may not read: %s", got)
+	}
+	if got := wordsOf(h.fact(t, "catalogs")); !strings.HasPrefix(got, "2") {
+		t.Errorf("the catalogs read %q", got)
+	}
+	checkWrong(t, "the apps", h, packageKey)
+}
+
+// TestAClusterWithoutAPlatform says so in words, and it is no error.
+func TestAClusterWithoutAPlatform(t *testing.T) {
+	s := newSite(t, lacking(t, apitest.F1(t), kindPlatform, "cluster"), apitest.AllowAll)
+	h := homeAt(t, s, "/")
+	says(t, "the part", h.platform, "no Platform")
+	saysNot(t, "the part", h.platform, "did not answer", "locked", "may not", "not_found", "error")
+	if lockOn(h.platform) != nil || firstNode(h.platform, func(n *html.Node) bool { return attr(n, "data-by") == "error" }) != nil {
+		t.Errorf("a cluster without a Platform shows a lock or an error: %s", wordsOf(h.platform))
+	}
+	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 6})
+}
+
+// --- its conditions ---
+
+// TestTheConditionsOfThePlatform: folded, each as the controller wrote it, and
+// open at the address that asks for them.
+func TestTheConditionsOfThePlatform(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	form := between(mainOf(s.get(t, "/").body), `aria-label="Filter providers"`, "</form>")
-	for _, want := range []string{`<select id="f-provides"`, `Active (1)`, `Refused (1)`, `Inactive (0)`} {
-		if !strings.Contains(form, want) {
-			t.Errorf("the Providers form lacks %s:\n%s", want, form)
+	want := apiDoc[v1.Platform](t, s, "/platform").Conditions
+	if len(want) != 2 {
+		t.Fatalf("the Platform has %d conditions, want two", len(want))
+	}
+	for address, open := range map[string]bool{"/": false, "/?open=conditions": true, "/?open=nothing": false} {
+		n := homeAt(t, s, address).fold(t, "platform-conditions")
+		if hasAttr(n, "open") != open {
+			t.Errorf("%s: the conditions are open: %v, want %v", address, !open, open)
 		}
-	}
-	cats := between(mainOf(s.get(t, "/?tab=catalogs").body), `aria-label="Filter catalogs"`, "</form>")
-	for _, want := range []string{`Subscription (`, `Claimed only (1)`, `Unclaimed (`} {
-		if !strings.Contains(cats, want) {
-			t.Errorf("the Catalogs form lacks %s:\n%s", want, cats)
+		says(t, address, firstNode(n, isTag("summary")), "Conditions")
+		lines := map[string]*html.Node{}
+		for _, tr := range descendants(n, func(e *html.Node) bool { return e.Data == "tr" && hasAttr(e, "data-condition") }) {
+			lines[attr(tr, "data-condition")] = tr
 		}
-	}
-	locked := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations"))
-	form = between(mainOf(locked.get(t, "/").body), `aria-label="Filter providers"`, "</form>")
-	if strings.Contains(form, " (") && strings.Contains(between(form, `<select id="f-pstatus"`, "</select>"), " (") {
-		t.Errorf("a Status option carries a count over locked registrations:\n%s", form)
-	}
-	cats = between(mainOf(locked.get(t, "/?tab=catalogs").body), `aria-label="Filter catalogs"`, "</form>")
-	if strings.Contains(cats, `id="f-claimed"`) || strings.Contains(cats, "Claimed only (") {
-		t.Errorf("the Claimed select or a claimed-only count shows over locked registrations:\n%s", cats)
-	}
-	// A Platform the caller may not read leaves no count on the Source
-	// options either: "(0)" would stand for a document that is not read.
-	forbidden := newSite(t, apitest.F1(t), apitest.DenyResources("platforms"))
-	cats = between(mainOf(forbidden.get(t, "/?tab=catalogs").body), `aria-label="Filter catalogs"`, "</form>")
-	if src := between(cats, `<select id="f-csource"`, "</select>"); strings.Contains(src, " (") {
-		t.Errorf("a Source option carries a count over a Platform the caller may not read:\n%s", src)
+		checkConditions(t, address, lines, want)
 	}
 }
 
-// TestPlatformEventsTableLinksItsResources (platform-23 to platform-26): the
-// heading row holds the Resource select with counts and the count in its own
-// followed region; a resource cell filters the feed and keeps the other
-// parameters.
-func TestPlatformEventsTableLinksItsResources(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/?tab=catalogs").body)
-	panel := between(main, `id="events-panel"`, "</section>")
-	for _, want := range []string{
-		`<optgroup label="Everything"><option value="" selected>All resources (`,
-		`<optgroup label="Providers (TransformerRegistration)">`,
-		`<p class="shown" id="events-shown" data-follow="`,
-		`<table class="table rows events-table">`,
-		`href="/?eresource=platform&amp;tab=catalogs" title="Show only this resource's events"`,
-	} {
-		if !strings.Contains(panel, want) {
-			t.Errorf("the events panel lacks %s", want)
+// --- its events ---
+
+// claimFeeds are the feeds of events that Home reads.
+var claimFeeds = []string{"/platform/events", "/platform/registrations/" + backupClaim + "/events", "/platform/registrations/" + refusedClaim + "/events"}
+
+// laterEvents is objs with two more events of the Platform and two of the claim
+// that is in use, each at a time of its own.
+func laterEvents(t *testing.T, objs []*unstructured.Unstructured) []*unstructured.Unstructured {
+	t.Helper()
+	var like *unstructured.Unstructured
+	for _, o := range objs {
+		if kind, _, _ := unstructured.NestedString(o.Object, "regarding", "kind"); o.GetKind() == "Event" && kind == kindPlatform {
+			like = o
 		}
 	}
-	region := regexp.MustCompile(`id="events-shown" data-follow="([^"]*)"`).FindStringSubmatch(panel)
-	feed := regexp.MustCompile(`<div id="events" class="region" data-follow="([^"]*)"`).FindStringSubmatch(panel)
-	if region == nil || feed == nil || region[1] != feed[1] {
-		t.Errorf("the count region follows %v, the feed %v", region, feed)
+	if like == nil {
+		t.Fatal("F1 holds no event of the Platform to copy")
 	}
-	only := between(mainOf(s.get(t, "/?eresource=platform").body), `id="events-panel"`, "</section>")
-	if !strings.Contains(only, `<option value="platform" selected>`) || strings.Contains(only, "CatalogUnresolved") {
-		t.Errorf("eresource=platform does not filter the table:\n%s", only)
+	out := slices.Clone(objs)
+	for i, about := range [][2]string{{kindPlatform, "cluster"}, {kindRegistration, backupClaim}, {kindPlatform, "cluster"}, {kindRegistration, backupClaim}} {
+		o := like.DeepCopy()
+		o.SetName(fmt.Sprintf("later-%d", i))
+		o.SetUID(types.UID(fmt.Sprintf("00000000-0000-0000-0000-00000000e3e%d", i)))
+		at := ago(time.Duration(4-i) * time.Minute).Format(time.RFC3339)
+		delete(o.Object, "series")
+		delete(o.Object, "eventTime")
+		o.Object["deprecatedFirstTimestamp"], o.Object["deprecatedLastTimestamp"], o.Object["deprecatedCount"] = at, at, int64(1)
+		o.Object["reason"] = fmt.Sprintf("Later%d", i)
+		ref, _, _ := unstructured.NestedMap(o.Object, "regarding")
+		ref["kind"], ref["name"] = about[0], about[1]
+		delete(ref, "uid")
+		o.Object["regarding"] = ref
+		out = append(out, o)
+	}
+	return out
+}
+
+// TestTheEventsOnHome: folded, the ones of the Platform and of each claim in
+// one table, the newest first, as the tab Events of an app has them.
+func TestTheEventsOnHome(t *testing.T) {
+	s := newSite(t, laterEvents(t, apitest.F1(t)), apitest.AllowAll)
+	want := make([]v1.Event, 0, 6)
+	for _, feed := range claimFeeds {
+		want = append(want, apiDoc[v1.EventList](t, s, feed).Items...)
+	}
+	slices.SortStableFunc(want, func(a, b v1.Event) int { return b.LastSeen.Compare(*a.LastSeen) })
+	if len(want) < 6 {
+		t.Fatalf("the capture has %d events, so this checks little", len(want))
+	}
+	n := homeAt(t, s, "/").fold(t, "platform-events")
+	if hasAttr(n, "open") {
+		t.Error("the events are open when nobody asked for them")
+	}
+	says(t, "the fold", firstNode(n, isTag("summary")), "Events")
+	rows := eventLines(n)
+	if len(rows) != len(want) {
+		t.Fatalf("the table has %d lines, want %d", len(rows), len(want))
+	}
+	for i, row := range rows {
+		e, words := want[i], wordsOf(row)
+		if attr(row, "data-type") != e.Type || !strings.Contains(words, e.Reason) || !strings.Contains(words, strings.Join(strings.Fields(e.Note), " ")) {
+			t.Errorf("line %d reads %q, want %s %s with its message", i+1, words, e.Type, e.Reason)
+		}
+		checkTimes(t, "events", row, e.LastSeen.Format(time.RFC3339))
+		// The object of a line leads to its events alone.
+		to := firstNode(row, func(a *html.Node) bool { return a.Data == "a" && query(t, a).Has("eresource") })
+		if got := query(t, to).Get("eresource"); got != eresourceOf(e) {
+			t.Errorf("line %d leads to the events of %q, want %q", i+1, got, eresourceOf(e))
+		}
+	}
+	for _, topic := range []string{"events:platform", "events:registration:" + backupClaim, "events:registration:" + refusedClaim} {
+		if !follows(n, topic) {
+			t.Errorf("the events do not follow %s", topic)
+		}
+	}
+}
+
+// eresourceOf is the object of an event in the field Resource, as old links
+// have it.
+func eresourceOf(e v1.Event) string {
+	if e.Regarding.Kind == kindPlatform {
+		return "platform"
+	}
+	return "registration:" + e.Regarding.Name
+}
+
+// pickedIn is the value of the option that is selected by name, or "".
+func pickedIn(f *filterField) string {
+	for _, o := range f.options {
+		if o.selected != "" {
+			return o.value
+		}
+	}
+	return ""
+}
+
+// TestTheFieldOfTheEventsOnHome: an address that has the parameter opens the
+// events and leaves the ones of that object, and a value that there is not is
+// named and not applied.
+func TestTheFieldOfTheEventsOnHome(t *testing.T) {
+	s := newSite(t, laterEvents(t, apitest.F1(t)), apitest.AllowAll)
+	all := len(eventLines(homeAt(t, s, "/").fold(t, "platform-events")))
+	for value, feed := range map[string]string{"platform": claimFeeds[0], "registration:" + backupClaim: claimFeeds[1], "registration:" + refusedClaim: claimFeeds[2]} {
+		n := homeAt(t, s, "/?eresource="+url.QueryEscape(value)).fold(t, "platform-events")
+		if !hasAttr(n, "open") {
+			t.Errorf("%s: the events are not open", value)
+		}
+		if got, want := len(eventLines(n)), len(apiDoc[v1.EventList](t, s, feed).Items); got != want || got == 0 {
+			t.Errorf("%s: the table has %d lines, want %d", value, got, want)
+		}
+		f := fieldLabelled(n, "Resource")
+		if f == nil || f.name != "eresource" {
+			t.Errorf("%s: there is no field Resource with the name eresource", value)
+			continue
+		}
+		if picked := pickedIn(f); picked != value {
+			t.Errorf("%s: the field shows %q", value, f.chosen())
+		}
+		if len(f.options) != 4 || f.options[0].value != "" || f.options[0].text == "" {
+			t.Errorf("%s: the field offers %+v, want an empty choice in words, the Platform and two claims", value, f.options)
+		}
+	}
+	n := homeAt(t, s, "/?eresource=registration:nope").fold(t, "platform-events")
+	if got := len(eventLines(n)); got != all || !hasAttr(n, "open") {
+		t.Errorf("an object that there is not leaves %d lines of %d, open %v", got, all, hasAttr(n, "open"))
+	}
+	says(t, "an object that there is not", n, "ignored", "registration:nope")
+	// A press on the field keeps what the address has besides.
+	form := firstNode(homeAt(t, s, "/?open=conditions&eresource=platform").fold(t, "platform-events"), isTag("form"))
+	if attr(form, "action") != "/" && !strings.HasPrefix(attr(form, "action"), "/#") {
+		t.Errorf("the field sends to %q, want Home", attr(form, "action"))
+	}
+}
+
+// TestTheEventsOnHomeThatCouldNotBeRead: the feed is named, and the others are
+// told.
+func TestTheEventsOnHomeThatCouldNotBeRead(t *testing.T) {
+	api := apitest.New(t, apitest.F1(t), apitest.AllowAll)
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for i, name := range map[int]string{0: "Platform", 2: refusedClaim} {
+		n := homeAt(t, mount(t, failing(api, claimFeeds[i])), "/").fold(t, "platform-events")
+		want := 0
+		for j, feed := range claimFeeds {
+			if j != i {
+				want += len(apiDoc[v1.EventList](t, s, feed).Items)
+			}
+		}
+		if got := len(eventLines(n)); got != want {
+			t.Errorf("without the events of %s the table has %d lines, want the %d others", name, got, want)
+		}
+		says(t, "the events without "+name, n, name, "could not be read")
+	}
+	// Nobody may read an event, or the claims: nothing says that none happened.
+	for name, rule := range map[string]apitest.Rule{"events": apitest.DenyResources("events"), "the Platform": apitest.DenyResources("platforms", "transformerregistrations")} {
+		n := homeAt(t, newSite(t, apitest.F1(t), rule), "/").fold(t, "platform-events")
+		if got := len(eventLines(n)); got != 0 {
+			t.Errorf("a reader without %s sees %d events", name, got)
+		}
+		saysNot(t, "a reader without "+name, n, "nothing in the last hour")
 	}
 }

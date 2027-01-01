@@ -9,7 +9,7 @@ first failure:
    field: the address becomes /installed?q=backup, the history entry is replaced (its length does
    not grow), the list holds the two backup instances, and the focused element is the search field
    with its caret at the end.
-2. Back after typing returns to the page before the filters were touched (the Platform page).
+2. Back after typing returns to the page before the filters were touched (Home).
 3. Enter submits once: typing and pressing Enter at once makes one request.
 4. Characters typed while a request is in flight are kept and applied: with the first request held
    (`ba`) and `ck` typed meanwhile, the page ends on /installed?q=back with `back` in the field,
@@ -18,18 +18,17 @@ first failure:
    search (the replaced entry is remembered as a pushed one is).
 6. The Apply button is not visible until it takes keyboard focus (Tab reaches it, and it shows),
    and the same page opened with scripts off shows it (the opm-js class is what hides it).
-7. A text field that is not a search applies when the user leaves it, on a form of any page: the
-   Providers form of the Platform page, with such a field added by the test. Tab out of the field lands
-   on the Apply button, and after the swap focus is on the new Apply button, not on the page.
+7. A text field that is not a search applies when the user leaves it: the form of Installed, with such
+   a field added by the test. Tab out of the field lands on the Apply button, and after the swap focus
+   is on the new Apply button, not on the page.
 8. The announced count: the page's one status region holds the new count ("2 of 7") after typing,
    after a select change and after "Clear"; a followed refresh leaves it as it was; a change of the
-   stream's state rewrites the stream's text only; a move to the Platform page empties it; the
+   stream's state rewrites the stream's text only; a move to Home empties it; the
    region is not atomic and is the only element with role status.
 
-10. Recent events on the Platform page (platform-23 to platform-26, PIC-L1): the Platform resource
-   link in the table filters it to that resource and sets the Resource select, and the select's
-   change to a registration filters the table and announces "Showing 1 of 2, newest first, repeats
-   folded".
+10. The events on Home: the link of the Platform in the table filters it to that resource and sets the
+   select Resource, and the select's change to a claim filters the table and announces the count that the
+   page shows, "1 of 2".
 
 11. The contents of a catalog: typing in the search applies with no reload and keeps the focus, the
    select Kind applies at once and keeps the search, and each announces once the count that the page shows.
@@ -37,9 +36,8 @@ first failure:
 12. The link of an app on Installed paints its focus ring (WCAG 2.2 2.4.7): Tab to it, and it or
    its row has a solid outline of at least 2 px in a colour that is not transparent.
 
-13. The announced count is the one of the form that made the request: on the Platform page a
-   Providers search whose response leaves that form without a count announces nothing, not the
-   Recent events count.
+13. The announced count is the one of the form that made the request: on Home a pick of the events whose
+   response has no count for them announces nothing, and no other number of the page.
 
 The browser script also counts what the test needs: htmx requests, and the requests it holds. With
 OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
@@ -92,10 +90,10 @@ APPLY = """() => {
 
 
 def strip_count(route):
-    """Answers a Providers search without the count of its form, as a caller who may not list the
-    registrations gets it."""
+    """Answers a pick of the events on Home without the count of its form, as for a list that could not be
+    read."""
     resp = route.fetch()
-    body = re.sub(r'<p class="shown" id="shown"[^>]*>.*?</p>', "", resp.text(), count=1, flags=re.S)
+    body = re.sub(r'<(\w+) class="shown" id="events-shown"[^>]*>.*?</\1>', "", resp.text(), count=1, flags=re.S)
     route.fulfill(response=resp, body=body)
 
 
@@ -144,7 +142,7 @@ def run(p, engine, base, context):
         page.wait_for_function("([w]) => document.querySelector('#live .live-note').textContent === w", arg=[want], timeout=timeout)
 
     try:
-        # 1, 2, 5 (remembered), 6 (Apply), 8 (announced count): from the Platform page to Installed.
+        # 1, 2, 5 (remembered), 6 (Apply), 8 (announced count): from Home to Installed.
         page = fresh()
         page.goto(base + "/", wait_until="load")
         page.click('nav a[href="/installed"]')
@@ -240,10 +238,10 @@ def run(p, engine, base, context):
             return False
 
         # 8: a move to another page empties the note.
-        page.click('nav a[href="/"]')
+        page.click("#nav-home")
         wait_path(page, "/")
         wait_note(page, "")
-        check(page, True, "a move to the Platform page leaves the note empty")
+        check(page, True, "a move to Home leaves the note empty")
         page.context.close()
 
         # 2: Back after typing.
@@ -256,8 +254,8 @@ def run(p, engine, base, context):
         wait_path(page, "/installed?q=backup")
         page.go_back()
         wait_path(page, "/")
-        page.wait_for_function("() => document.title.startsWith('Platform')", timeout=8000)
-        check(page, page.title().startswith("Platform"), "Back after typing returns to the page before the filters were touched")
+        page.wait_for_function("() => document.title.startsWith('Home')", timeout=8000)
+        check(page, page.title().startswith("Home"), "Back after typing returns to the page before the filters were touched")
         page.context.close()
 
         # 3: Enter submits once.
@@ -290,51 +288,53 @@ def run(p, engine, base, context):
 
         # 7: a text field that is not a search applies when the user leaves it.
         page = fresh()
-        page.goto(base + "/", wait_until="load")
+        page.goto(base + PATH, wait_until="load")
         # No form of the portal has a text field that is no search, so the test adds one. The handlers are the page's own:
         # they act on any text input of a form[data-filters], and the Apply button and its id are the page's.
         page.evaluate("""() => {
-          const form = document.querySelector("form[data-filters='providers']");
+          const form = document.querySelector("form[data-filters=installed]");
           const wrap = document.createElement("div");
-          wrap.className = "field";
           wrap.innerHTML = '<label for="f-reason">Reason</label><input id="f-reason" name="reason" value="" autocomplete="off">';
-          form.querySelector(".filter-fields").insertBefore(wrap, form.querySelector(".field-submit"));
+          form.insertBefore(wrap, form.querySelector("button[type=submit]"));
         }""")
         field = page.query_selector("#f-reason")
         field.click()
         page.keyboard.type("BackOff", delay=20)
         page.keyboard.press("Tab")
         on_apply = page.evaluate("() => document.activeElement && document.activeElement.id")
-        if not check(page, on_apply == "apply-providers", f"Tab out of the field lands on the Apply button ({on_apply!r})"):
+        if not check(page, on_apply == "apply-installed", f"Tab out of the field lands on the Apply button ({on_apply!r})"):
             return False
         page.wait_for_function("() => location.search.includes('reason=BackOff')", timeout=8000)
         wait_settled(page)
         after = page.evaluate("() => document.activeElement && document.activeElement.id")
-        if not check(page, after == "apply-providers",
+        if not check(page, after == "apply-installed",
                      f"a text field applies when the user leaves it, and focus is on the new Apply button after the swap ({after!r})"):
             return False
         page.context.close()
 
-        # 10: Recent events on the Platform page: a resource link filters the table and sets eresource, and
-        # the Resource select's change updates the announced count.
+        # 10: the events on Home: a resource link filters the table and sets eresource, and the select's change
+        # updates the announced count.
         page = fresh()
         page.goto(base + "/", wait_until="load")
-        total = page.evaluate("document.querySelectorAll('#events tbody tr').length")
-        page.locator('#events a.ev-resource[href*="eresource=platform"]').first.click()
+        LINES = "document.querySelectorAll('#platform-events tbody tr').length"
+        PICKED = "(document.querySelector('#platform-events [name=eresource]') || {}).value"
+        total = page.evaluate(LINES)
+        if not check(page, total == 2, f"Home holds the events of the Platform and of the claims ({total})"):
+            return False
+        page.click("#platform-events > summary")
+        page.locator('#platform-events tbody a[href*="eresource=platform"]').first.click()
         wait_path(page, "/?eresource=platform")
         wait_settled(page)
-        kinds = page.evaluate("[...document.querySelectorAll('#events tbody tr .ev-kind')].map(e => e.textContent)")
-        selected = page.evaluate("document.querySelector('#f-eresource').value")
-        if not check(page, total == 2 and kinds == ["Platform"] and selected == "platform",
-                     f"a resource link filters the events ({total} rows, then {kinds}) and sets the select to {selected!r}"):
+        left, picked = page.evaluate(LINES), page.evaluate(PICKED)
+        if not check(page, left == 1 and picked == "platform", f"a resource link filters the events (to {left} of {total}) and sets the select to {picked!r}"):
             return False
-        page.select_option("#f-eresource", "registration:default.refused-claim-fixture")
+        page.select_option("#platform-events [name=eresource]", "registration:default.refused-claim-fixture")
         wait_path(page, "/?eresource=registration%3Adefault.refused-claim-fixture")
-        wait_note(page, "Showing 1 of 2, newest first, repeats folded")
-        kinds = page.evaluate("[...document.querySelectorAll('#events tbody tr .ev-kind')].map(e => e.textContent)")
-        note = page.inner_text("#live .live-note")
-        if not check(page, kinds == ["TransformerRegistration"] and note == "Showing 1 of 2, newest first, repeats folded",
-                     f"the Resource select's change filters the events ({kinds}) and announces {note!r}"):
+        wait_count(page, "1 of 2")
+        rows = page.evaluate("[...document.querySelectorAll('#platform-events tbody tr')].map(e => e.textContent)")
+        shown, note = page.inner_text("#events-shown").strip(), page.evaluate(STATE)["note"]
+        if not check(page, len(rows) == 1 and "default.refused-claim-fixture" in rows[0] and note == shown,
+                     f"the change of the select filters the events ({len(rows)}) and announces {note!r}, as the page shows it"):
             return False
         page.context.close()
 
@@ -383,21 +383,18 @@ def run(p, engine, base, context):
             return False
         page.context.close()
 
-        # 13: a form whose response holds no count announces nothing, not another form's count.
+        # 13: a form whose response holds no count announces nothing, not another number of the page.
         page = fresh()
-        page.route(re.compile(r"/\?pq=backup"), strip_count)
+        page.route(re.compile(r"/\?eresource=platform"), strip_count)
         page.goto(base + "/", wait_until="load")
         wait_settled(page)
-        other = page.inner_text("#events-shown").strip()
-        page.click("#f-pq")
-        page.keyboard.type("backup", delay=30)
-        wait_path(page, "/?pq=backup")
+        page.click("#platform-events > summary")
+        page.select_option("#platform-events [name=eresource]", "platform")
+        wait_path(page, "/?eresource=platform")
         wait_settled(page)
         page.wait_for_timeout(300)
-        note = page.inner_text("#live .live-note")
-        none = page.locator("form[data-filters=providers] .shown").count()
-        if not check(page, none == 0 and note == "" and other != "",
-                     f"a Providers search with no count in its form announces nothing (note {note!r}; the events count {other!r} stays unannounced; forms count {none})"):
+        note, counted = page.evaluate(STATE)["note"], page.locator("#events-shown").count()
+        if not check(page, counted == 0 and note == "", f"a pick whose answer has no count announces nothing (note {note!r}, counts {counted})"):
             return False
         page.context.close()
     finally:

@@ -83,6 +83,7 @@ func TestClusterTextIsEscapedEverywhere(t *testing.T) {
 	// A hostile query is the viewer's own text: it is shown escaped too.
 	q := url.Values{"q": {hostile}, "health": {hostile}, "uses": {hostile}, "pq": {hostile}, "eresource": {hostile}, "reason": {hostile}}.Encode()
 	for _, path := range []string{"/installed?" + q, "/?" + q, "/?tab=catalogs&cq=" + url.QueryEscape(hostile),
+		"/?eresource=" + url.QueryEscape(hostile) + "&open=" + url.QueryEscape(hostile),
 		"/instances/default/podinfo?" + q, "/providers?" + q, "/catalogs?cq=" + url.QueryEscape(hostile) + "&" + q,
 		"/instances/default/podinfo?tab=events&resource=" + url.QueryEscape(hostile) + "&" + q,
 		catalogEventsPath + "&type=" + url.QueryEscape(hostileType) + "&reason=" + url.QueryEscape(hostileReason)} {

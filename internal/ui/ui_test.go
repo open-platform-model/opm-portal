@@ -131,9 +131,9 @@ var f1Pages = []goldenPage{
 	{"instance-podinfo-overview", "/instances/default/podinfo"},
 	{"instance-podinfo-overview-details", "/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo"},
 	{"package-podinfo-overview", "/packages/pkg/podinfo"},
-	{"platform", "/"},
-	{"platform-catalogs", "/?tab=catalogs"},
-	{"platform-providers-refused", "/?pstatus=refused&eresource=registration:default.refused-claim-fixture"},
+	{"home", "/"},
+	{"home-conditions", "/?open=conditions"},
+	{"home-events", "/?eresource=registration:default.refused-claim-fixture"},
 	{"installed", "/installed"},
 	{"installed-default", "/installed?namespace=default"},
 	{"installed-packages", "/installed?kind=package"},
@@ -410,23 +410,29 @@ func text(n *html.Node) string {
 }
 
 // TestPagesDeclareTheirTopics: each page names the stream topics its
-// regions follow.
+// regions follow. Every page follows the apps and the Platform, for the number
+// beside Home.
 func TestPagesDeclareTheirTopics(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for path, want := range map[string]string{
 		"/":                                    "platform instances events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture",
-		"/installed":                           "instances",
-		"/installed?namespace=web":             "instances", // the lists are read for every namespace (installed-23)
-		"/installed?namespace=Not_A_Label":     "instances",
-		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo platform",
-		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo platform",
-		"/instances/default/podinfo?tab=graph": "instance:default/podinfo events:instance:default/podinfo",
-		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo events:package:pkg/podinfo",
+		"/installed":                           "instances platform",
+		"/installed?namespace=web":             "instances platform", // the lists are read for every namespace (installed-23)
+		"/installed?namespace=Not_A_Label":     "instances platform",
+		"/providers":                           "instances platform",
+		"/catalogs":                            "instances platform",
+		"/nope":                                "instances platform",
+		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo platform instances",
+		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo platform instances",
+		"/instances/default/podinfo?tab=graph": "instance:default/podinfo events:instance:default/podinfo platform instances",
+		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo events:package:pkg/podinfo platform instances",
 	} {
 		body := s.get(t, path).body
-		main := between(body, "<main ", ">")
-		if got := between(main, `data-topics="`, `" `); got != `data-topics="`+want {
-			t.Errorf("%s: %s, want topics %q", path, got, want)
+		got, all := strings.Fields(attr(findByID(parsed(t, body), "main"), "data-topics")), strings.Fields(want)
+		slices.Sort(got)
+		slices.Sort(all)
+		if !slices.Equal(got, all) {
+			t.Errorf("%s follows %q, want %q", path, got, all)
 		}
 		if !strings.Contains(body, `sse-connect="/api/v1alpha1/clusters/default/stream?topics=`) {
 			t.Errorf("%s: no stream on the body", path)
@@ -443,13 +449,12 @@ func TestPagesDeclareTheirTopics(t *testing.T) {
 func TestAPageFollowsOnlyWhatItsStreamHas(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for _, page := range framed {
-		main := findByID(parsed(t, s.get(t, page).body), "main")
-		topics := strings.Fields(attr(main, "data-topics"))
-		// A page that only tells something has nothing to follow.
-		if len(topics) == 0 && page != "/nope" {
+		doc := parsed(t, s.get(t, page).body)
+		topics := strings.Fields(attr(findByID(doc, "main"), "data-topics"))
+		if len(topics) == 0 {
 			t.Errorf("%s has no topics", page)
 		}
-		for _, n := range descendants(main, func(n *html.Node) bool { return hasAttr(n, "data-follow") }) {
+		for _, n := range descendants(doc, func(n *html.Node) bool { return hasAttr(n, "data-follow") }) {
 			for _, topic := range strings.Fields(attr(n, "data-follow")) {
 				if !slices.Contains(topics, topic) {
 					t.Errorf("%s: #%s follows %s, which the page does not, only %q", page, attr(n, "id"), topic, topics)
@@ -501,20 +506,6 @@ func TestYAMLHidesWhatIsNeverServed(t *testing.T) {
 	}
 }
 
-// TestUnknownValuesReadUnknown (portal:D2:R3).
-func TestUnknownValuesReadUnknown(t *testing.T) {
-	cases := []badge{
-		appliedBadge(v1Reconcile("Exploded")),
-		stateBadge("Glowing"),
-		verdictBadge("Maybe"),
-	}
-	for _, b := range cases {
-		if b.Text != "unknown" || !strings.HasSuffix(b.Class, "-unknown") || b.Title == "" {
-			t.Errorf("badge %+v, want unknown with the raw value as its title", b)
-		}
-	}
-}
-
 // TestStaticAssetsAreServed: the page's assets come from the binary.
 func TestStaticAssetsAreServed(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
@@ -531,8 +522,6 @@ func TestStaticAssetsAreServed(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-func v1Reconcile(state string) v1.Reconcile { return v1.Reconcile{State: state} }
 
 // onlyInDefault is a caller who may use the named resources in the namespace
 // default only (a RoleBinding there) and everything else everywhere.
@@ -699,7 +688,7 @@ func TestInstalledTotalCoversEveryNamespace(t *testing.T) {
 	// The namespace-only reader reads each kind in the namespace asked and
 	// follows its stream; the others follow every namespace.
 	ns := newSite(t, apitest.F1(t), onlyInDefault("moduleinstances", "modulepackages"))
-	if body := ns.get(t, "/installed?namespace=default").body; !strings.Contains(body, `data-topics="instances:default"`) {
+	if body := ns.get(t, "/installed?namespace=default").body; !slices.Contains(strings.Fields(attr(findByID(parsed(t, body), "main"), "data-topics")), "instances:default") {
 		t.Error("the scoped fallback does not follow instances:default")
 	}
 	// Both lists locked for every namespace and no namespace named: both
@@ -807,8 +796,8 @@ func TestInstalledRowOfAPackageWithARevision(t *testing.T) {
 }
 
 // TestPlatformNamesTheControllerVersion: the version the Platform's
-// status.controllerVersion records reaches the API document, the platform
-// graph's platform node and the page. The value differs
+// status.controllerVersion records reaches the API document and the platform
+// graph's platform node. The value differs
 // from the one the F1 capture holds, so the test proves which field is read.
 func TestPlatformNamesTheControllerVersion(t *testing.T) {
 	const want = "v1.0.0-beta.99"
@@ -842,9 +831,6 @@ func TestPlatformNamesTheControllerVersion(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("platform graph platform controllerVersion = %q, want one node with %s", got, want)
-	}
-	if main := mainOf(s.get(t, "/").body); !strings.Contains(main, `<dt>Controller</dt><dd class="mono">`+want+`</dd>`) {
-		t.Errorf("the platform page does not name the controller version:\n%s", main)
 	}
 }
 

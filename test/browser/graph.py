@@ -91,7 +91,7 @@ PALE = "() => {" + TOOLS + """
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
         const e = walk.currentNode.parentElement;
-        if (!walk.currentNode.data.trim() || e.closest("select, script, style, title, [hidden], .skip, .vh")) continue;
+        if (!walk.currentNode.data.trim() || e.closest("select, script, style, title, [hidden], .skip, .vh, .said")) continue;
         const s = getComputedStyle(e), range = document.createRange(); range.selectNodeContents(walk.currentNode);
         const box = range.getBoundingClientRect(), svg = !!e.closest("svg");
         if (s.visibility === "hidden" || s.display === "none" || box.width < 1 || box.height < 1) continue;

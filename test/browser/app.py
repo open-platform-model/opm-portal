@@ -27,7 +27,7 @@ kept        The focus stays on the tab YAML of the details over a change. A requ
 group       A group opens in place and closes again, the address holds it, and the Graph shows the same
             group open.
 frames      From Installed to an app and from each of its tabs to the next the page is swapped, also with
-            Back. The Platform is loaded whole, in its own frame.
+            Back, and so does the way to Home.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a part that fails saves a screenshot there.
 """
@@ -70,7 +70,7 @@ PALE = """() => {
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
         const e = walk.currentNode.parentElement;
-        if (!walk.currentNode.data.trim() || e.closest("select, script, style, svg, [hidden], .skip, .vh")) continue;
+        if (!walk.currentNode.data.trim() || e.closest("select, script, style, svg, [hidden], .skip, .vh, .said")) continue;
         const s = getComputedStyle(e), range = document.createRange(); range.selectNodeContents(walk.currentNode);
         const box = range.getBoundingClientRect();
         if (s.visibility === "hidden" || s.display === "none" || box.width < 1 || box.height < 1) continue;
@@ -430,10 +430,9 @@ class Run:
         page.locator("#owner-head a.back").click()
         self.until(lambda: urlsplit(page.url).path == "/installed" and page.locator("#list").count() == 1, "Installed")
         self.check(page.evaluate("window.__same") == 1, "and the head leads back to Installed")
-        page.locator("#nav a[href='/']", has_text="Platform").click()
-        self.until(lambda: urlsplit(page.url).path == "/" and page.locator(".shell").count() == 0, "the Platform")
-        page.wait_for_load_state("load")
-        self.check(page.evaluate(SHEETS) == ["/static/old.css"], "the Platform is loaded whole, in its own frame")
+        page.locator("#nav-home").click()
+        self.until(lambda: urlsplit(page.url).path == "/" and page.locator("main h1").inner_text() == "Home", "Home")
+        self.check(page.evaluate("window.__same") == 1, "and so does the way to Home")
         page.go_back()
         self.until(lambda: page.locator(".shell #list").count() == 1, "Installed after Back")
 

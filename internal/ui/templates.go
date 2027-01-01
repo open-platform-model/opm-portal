@@ -11,7 +11,7 @@ import (
 var baseTemplates = []string{"layout.html", "layout-old.html", "parts.html", "partials.html"}
 
 // pageTemplates name each page by its file.
-var pageTemplates = []string{"platform", "installed", "app", "providers", "catalogs", "catalog", "message"}
+var pageTemplates = []string{"platform", "home", "installed", "app", "providers", "catalogs", "catalog", "message"}
 
 // layoutOf is the layout that the page name stands in. Only the Platform page
 // still has the old one, with the old stylesheet.

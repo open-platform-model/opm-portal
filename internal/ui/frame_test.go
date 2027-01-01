@@ -13,17 +13,14 @@ import (
 )
 
 // This file holds the frame with the side: its parts, the two menus, and how
-// it stands beside the old frame while the pages move to it.
+// the browser moves between its pages.
 
 // framed are the pages that stand in the frame with the side.
 var framed = append([]string{
-	"/installed", "/installed?state=wrong",
+	"/", "/?eresource=platform", "/installed", "/installed?state=wrong",
 	"/instances/default/podinfo", "/instances/default/podinfo?tab=overview", "/packages/pkg/podinfo",
 	"/instances/default/podinfo?tab=graph", "/packages/pkg/podinfo?tab=graph", "/packages/pkg/podinfo?tab=conditions", "/nope",
 }, tabPages...)
-
-// inOldFrame are pages that nobody rebuilt yet.
-var inOldFrame = []string{"/", "/?tab=catalogs"}
 
 const failedCluster = `{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`
 
@@ -136,8 +133,9 @@ func insideOf(n *html.Node, name string) bool {
 // belongs to Catalogs, and an app to Installed.
 func TestTheSideMarksTheOpenPage(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	pages := [][2]string{{"Platform", "/"}, {"Installed", "/installed"}, {"Providers", "/providers"}, {"Catalogs", "/catalogs"}}
+	pages := [][2]string{{"Home", "/"}, {"Installed", "/installed"}, {"Providers", "/providers"}, {"Catalogs", "/catalogs"}}
 	for page, open := range map[string]string{
+		"/": "Home", "/?eresource=platform": "Home",
 		"/installed": "Installed", podinfoPage: "Installed", providerPage + "?tab=provider": "Installed",
 		"/providers": "Providers", "/providers?pstatus=refused": "Providers",
 		"/catalogs": "Catalogs", catalogPage(opmCatalog): "Catalogs", catalogPage(opmCatalog) + "&tab=users": "Catalogs",
@@ -147,11 +145,13 @@ func TestTheSideMarksTheOpenPage(t *testing.T) {
 			var got [][2]string
 			marked := ""
 			for _, a := range descendants(nav, func(n *html.Node) bool { return n.Data == "a" && !insideOf(n, ".menu") }) {
-				if p := [2]string{wordsOf(a), attr(a, "href")}; slices.Contains(pages, p) {
+				// A number can stand behind the name.
+				label := strings.TrimSpace(strings.TrimSuffix(wordsOf(a), wordsOf(firstNode(a, withClass("count")))))
+				if p := [2]string{label, attr(a, "href")}; slices.Contains(pages, p) {
 					got = append(got, p)
 				}
 				if attr(a, "aria-current") == "page" {
-					marked += wordsOf(a)
+					marked += label
 				}
 			}
 			if !slices.Equal(got, pages) {
@@ -165,6 +165,9 @@ func TestTheSideMarksTheOpenPage(t *testing.T) {
 	_, side := sideOf(t, s)
 	if !strings.Contains(wordsOf(side)+namesOf(side), "OPM Portal") {
 		t.Error("the side does not say the name of the portal")
+	}
+	if got := namesOf(partOf(side, ".logo")); strings.Contains(got, "Platform") {
+		t.Errorf("the name of the portal leads to %q, want Home", got)
 	}
 }
 
@@ -207,7 +210,7 @@ func TestTheMenuOfTheCluster(t *testing.T) {
 		},
 		"no context": {
 			func(t *testing.T) *site {
-				return withCluster(t, http.StatusOK, clusterDoc(t, "kubeconfig", "", "prod-east"))
+				return withCluster(t, http.StatusOK, clusterDoc(t, "", "prod-east"))
 			},
 			"Not known",
 			[]string{"Context Not known", "Cluster prod-east", version},
@@ -221,7 +224,7 @@ func TestTheMenuOfTheCluster(t *testing.T) {
 		},
 		"no version": {
 			func(t *testing.T) *site {
-				return withCluster(t, http.StatusOK, strings.Replace(clusterDoc(t, "kubeconfig", "dev", ""), `"kubernetesVersion":"v1.36.1",`, "", 1))
+				return withCluster(t, http.StatusOK, strings.Replace(clusterDoc(t, "dev", ""), `"kubernetesVersion":"v1.36.1",`, "", 1))
 			},
 			"dev",
 			[]string{"Context dev", "Kubernetes Not known", "Controller v1.0.0-beta.9"},
@@ -282,6 +285,25 @@ func TestTheFrameWithoutTheClusterDocument(t *testing.T) {
 	}
 }
 
+// TestTheContextThatTheBrowserKeysItsFiltersBy: the one of the kubeconfig, one
+// word for a portal in a cluster, and none where no context is known.
+func TestTheContextThatTheBrowserKeysItsFiltersBy(t *testing.T) {
+	for name, tc := range map[string]struct {
+		s    *site
+		want string
+	}{
+		"another cluster entry": {mount(t, apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, apitest.Context, "prod-east")), apitest.Context},
+		"in a Pod":              {newInClusterSite(t, apitest.F1(t), apitest.AllowAll), "in-cluster"},
+		"no context":            {withCluster(t, http.StatusOK, clusterDoc(t, "", "prod-east")), ""},
+	} {
+		for _, page := range []string{"/", "/installed"} {
+			if got := attr(firstNode(parsed(t, tc.s.get(t, page).body), isTag("html")), "data-context"); got != tc.want {
+				t.Errorf("%s: %s has the context %q, want %q", name, page, got, tc.want)
+			}
+		}
+	}
+}
+
 // TestTheMenuOfTheReader: what the portal may do, the way to the read API,
 // and the three choices of the mode, one of them pressed.
 func TestTheMenuOfTheReader(t *testing.T) {
@@ -320,7 +342,7 @@ func TestTheMenuOfTheReader(t *testing.T) {
 // TestTheFrameEscapesNames: a name of a kubeconfig or of the cluster is text.
 func TestTheFrameEscapesNames(t *testing.T) {
 	const hostile = `<img src=x onerror=alert(1)>`
-	doc := strings.Replace(clusterDoc(t, "kubeconfig", hostile, `"><script>x</script>`), `"alice"`, `"\u003cb\u003eeve"`, 1)
+	doc := strings.Replace(clusterDoc(t, hostile, `"><script>x</script>`), `"alice"`, `"\u003cb\u003eeve"`, 1)
 	s := withCluster(t, http.StatusOK, doc)
 	page, side := sideOf(t, s)
 	if firstNode(page, func(n *html.Node) bool { return attr(n, "src") == "x" || hasAttr(n, "onerror") }) != nil ||
@@ -335,8 +357,7 @@ func TestTheFrameEscapesNames(t *testing.T) {
 }
 
 // TestTheLineOfALostStream: hidden when the page comes, no live region and
-// no role, with a link that loads the page whole. The one status region of
-// the frame is the live mark.
+// no role, with a link that loads the page whole.
 func TestTheLineOfALostStream(t *testing.T) {
 	doc, _ := sideOf(t, newSite(t, apitest.F1(t), apitest.AllowAll))
 	banner := findByID(doc, "region-banner")
@@ -351,12 +372,26 @@ func TestTheLineOfALostStream(t *testing.T) {
 	if a := firstNode(banner, isTag("a")); a == nil || wordsOf(a) != "Reload" || attr(a, "hx-boost") != "false" {
 		t.Error("the line has no Reload link that loads the whole page")
 	}
+}
+
+// TestTheLiveMarkIsTheOneStatusRegion: outside the page, with a note of its
+// own, and the page hears the heartbeat that it tells the time of.
+func TestTheLiveMarkIsTheOneStatusRegion(t *testing.T) {
+	doc, _ := sideOf(t, newSite(t, apitest.F1(t), apitest.AllowAll))
 	status := descendants(doc, func(n *html.Node) bool { return attr(n, "role") == "status" })
 	if len(status) != 1 || !strings.HasPrefix(wordsOf(status[0]), "Not live") {
-		t.Errorf("the frame has %d status regions, want the one of the live mark, which starts with \"Not live\"", len(status))
+		t.Fatalf("the frame has %d status regions, want the one of the live mark, which starts with \"Not live\"", len(status))
 	}
 	if main := findByID(doc, "main"); main != nil && firstNode(main, func(n *html.Node) bool { return attr(n, "role") == "status" }) != nil {
 		t.Error("the live mark is inside the page, where a refresh would write it")
+	}
+	// A count that changed is read on its own, not with the words of the stream.
+	if attr(status[0], "aria-live") != "polite" || attr(status[0], "aria-atomic") != "false" || firstNode(status[0], withClass("live-note")) == nil {
+		t.Error("the live mark has no note of its own, or is read whole")
+	}
+	// The page notes the time of each heartbeat.
+	if hook := findByID(doc, "stream-events"); !strings.Contains(attr(hook, "hx-trigger"), "sse:heartbeat") {
+		t.Error("the page does not hear the heartbeat of the stream")
 	}
 }
 
@@ -371,10 +406,9 @@ func stylesheets(t *testing.T, body string) []string {
 	return out
 }
 
-// TestEachFrameHasItsOwnStylesheets: a rebuilt page loads Loom's and then the
-// portal's, after the script that sets the mode, and any other the old one.
-// The files are served.
-func TestEachFrameHasItsOwnStylesheets(t *testing.T) {
+// TestEveryPageHasTheStylesheets: Loom's and then the portal's, after the
+// script that sets the mode, and no page has another. The files are served.
+func TestEveryPageHasTheStylesheets(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	loom := []string{"/static/vendor/loom/loom.css", "/static/portal.css"}
 	for _, path := range framed {
@@ -384,12 +418,6 @@ func TestEachFrameHasItsOwnStylesheets(t *testing.T) {
 		}
 		if prefs, css := strings.Index(body, `src="/static/prefs.js"`), strings.Index(body, `rel="stylesheet"`); prefs < 0 || prefs > css {
 			t.Errorf("%s: the mode is not set before the stylesheets", path)
-		}
-	}
-	for _, path := range inOldFrame {
-		body := s.get(t, path).body
-		if got := stylesheets(t, body); !slices.Equal(got, []string{"/static/old.css"}) || !strings.Contains(body, `class="masthead"`) {
-			t.Errorf("%s is not rebuilt and loads %q", path, got)
 		}
 	}
 	for _, path := range loom {
@@ -417,87 +445,55 @@ func boostedFrom(t *testing.T, s *site, path string) func(*http.Request) {
 	}
 }
 
-// TestAMoveBetweenTheFramesLoadsThePageWhole: a boosted link swaps only the
-// main part, so between the two frames the browser has to load the page.
-// Within one frame it stays a swap, and so does a refresh.
-func TestAMoveBetweenTheFramesLoadsThePageWhole(t *testing.T) {
+// TestAMoveStaysAMove: all pages stand in one frame, so a boosted link swaps
+// the main part and the browser loads no page whole. That holds from Home and
+// to it, and from the page for who is signed out.
+func TestAMoveStaysAMove(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, tc := range []struct {
-		from, to string
-		whole    bool
-	}{
-		{"/", "/installed", true},
-		{"/", "/?tab=catalogs", false},
-		{"/installed", "/", true},
-		{"/", "/instances/default/podinfo?tab=graph", true},
-		{"/", "/providers", true},
-		{"/", catalogPage(opmCatalog), true},
-		{"/catalogs", "/", true},
-		{"/installed", "/catalogs", false},
-		{"/catalogs", catalogPage(opmCatalog), false},
-		{catalogPage(opmCatalog), catalogPage(opmCatalog) + "&tab=users", false},
-		{catalogPage(opmCatalog) + "&tab=users", "/instances/default/backup-consumer", false},
-		{"/providers", "/instances/default/backup-provider?tab=provider", false},
-		{"/installed", "/instances/default/podinfo", false},
-		{"/instances/default/podinfo", "/installed?state=wrong", false},
-		{"/instances/default/podinfo", "/instances/default/podinfo?node=" + url.QueryEscape(nodePod), false},
-		{"/instances/default/podinfo", "/", true},
-		{"/instances/default/podinfo", "/instances/default/podinfo?tab=graph", false},
-		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", false},
-		{"/instances/default/podinfo?tab=events", "/instances/default/podinfo?tab=logs", false},
-		{"/instances/default/podinfo?tab=logs", "/instances/default/podinfo", false},
-		{"/installed", "/installed?namespace=default", false},
-	} {
-		res := s.get(t, tc.to, boostedFrom(t, s, tc.from))
-		want := ""
-		if tc.whole {
-			want = tc.to
-		}
-		if got := res.header.Get("HX-Redirect"); got != want {
-			t.Errorf("from %s to %s: HX-Redirect is %q, want %q", tc.from, tc.to, got, want)
+	pages := []string{"/", "/installed", "/providers", "/catalogs", catalogPage(opmCatalog) + "&tab=users", podinfoPage, podinfoPage + "?tab=graph", podinfoPage + "?node=" + url.QueryEscape(nodePod), "/nope"}
+	for _, from := range pages {
+		press := boostedFrom(t, s, from)
+		for _, to := range pages {
+			res := s.get(t, to, press)
+			if got := res.header.Get("HX-Redirect"); got != "" || findByID(parsed(t, res.body), "main") == nil {
+				t.Errorf("from %s to %s: HX-Redirect is %q, want the page", from, to, got)
+			}
 		}
 	}
-	for name, opt := range map[string]func(*http.Request){
-		"a refresh": func(r *http.Request) {
-			r.Header.Set("HX-Request", "true")
-			r.Header.Set("HX-Current-URL", "http://"+r.Host+"/installed")
-		},
-		"a page load": func(*http.Request) {},
-	} {
-		if got := s.get(t, "/installed", opt).header.Get("HX-Redirect"); got != "" {
-			t.Errorf("%s is sent to %q", name, got)
-		}
-	}
-}
-
-// TestTheSignInPageIsNeverPutIntoAnotherFrame: the page for who is signed out
-// stands in the frame with the side, also at the address of an old page, and
-// the first page after the sign-in loads whole where the frame changes.
-func TestTheSignInPageIsNeverPutIntoAnotherFrame(t *testing.T) {
-	in := newSite(t, apitest.F1(t), apitest.AllowAll)
 	out := mount(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/problem+json")
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"type":"about:blank","title":"Unauthorized","status":401,"code":"unauthenticated"}`))
 	}))
-	if got := out.get(t, "/", boostedFrom(t, in, "/")).header.Get("HX-Redirect"); got != "/" {
-		t.Errorf("signed out on an old page: HX-Redirect is %q", got)
-	}
-	if res := out.get(t, "/installed"); res.status != http.StatusUnauthorized || !strings.Contains(res.body, "You are not signed in") {
-		t.Errorf("signed out: GET /installed = %d", res.status)
-	}
-	if got := in.get(t, "/?tab=catalogs", boostedFrom(t, out, "/")).header.Get("HX-Redirect"); got != "/?tab=catalogs" {
-		t.Errorf("signed in again: HX-Redirect is %q", got)
+	for _, page := range []string{"/", "/installed"} {
+		res := out.get(t, page, boostedFrom(t, s, page))
+		if res.status != http.StatusUnauthorized || !strings.Contains(res.body, "You are not signed in") || res.header.Get("HX-Redirect") != "" {
+			t.Errorf("signed out: GET %s = %d, HX-Redirect %q", page, res.status, res.header.Get("HX-Redirect"))
+		}
+		if got := s.get(t, page, boostedFrom(t, out, page)).header.Get("HX-Redirect"); got != "" {
+			t.Errorf("signed in again: %s has HX-Redirect %q", page, got)
+		}
 	}
 }
 
-// TestTheNewFrameIsAccessible: the same small checks as for every page.
-func TestTheNewFrameIsAccessible(t *testing.T) {
+// TestNoPageSendsToThePlatform: there is no page with this name any more.
+func TestNoPageSendsToThePlatform(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for page, body := range map[string]string{"/nope": s.get(t, "/nope").body, "the page for who is signed out": s.get(t, "/installed", anonymous).body} {
+		a := firstNode(findByID(parsed(t, body), "main"), func(n *html.Node) bool { return n.Data == "a" && attr(n, "href") == "/" })
+		if got := wordsOf(a); !strings.Contains(got, "Home") || strings.Contains(got, "Platform") {
+			t.Errorf("%s: the way on reads %q, want one to Home", page, got)
+		}
+	}
+}
+
+// TestTheFrameIsAccessible: the same small checks as for every page.
+func TestTheFrameIsAccessible(t *testing.T) {
 	s := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
 	for _, path := range framed {
 		body := s.get(t, path).body
 		if firstNode(parsed(t, body), withClass("shell")) == nil {
-			t.Errorf("%s has not the new frame", path)
+			t.Errorf("%s has no frame with a side", path)
 		}
 		checkAccessible(t, path, body)
 		checkNoInlineCode(t, path, body)

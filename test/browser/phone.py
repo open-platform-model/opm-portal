@@ -7,7 +7,7 @@ scheme (the themes change colours, not layout). For each path the script loads t
 300 ms for the layout to settle, and measures the larger of documentElement.scrollWidth and
 body.scrollWidth. The body has overflow-x hidden, so a scrollbar would not show content that the
 page clips; scrollWidth still counts it. Boxes that scroll inside themselves (the graph, the YAML
-view, the log, the masthead nav) do not count: an element past the edge inside such a box is
+view, the log) do not count: an element past the edge inside such a box is
 the intended way to show wide content.
 
 Checks, each printing one line per page, then exiting 1 if any failed:
@@ -18,7 +18,7 @@ Checks, each printing one line per page, then exiting 1 if any failed:
    past 360 and that have no scrolling ancestor.
 3. The details of an object hold 360 px: podinfo's page with its Deployment open, on the tabs About and YAML.
 
-4. Every table of the tabs Events and Conditions, of Installed, of "Used by", and of the pages Providers and
+4. Every table of the tabs Events and Conditions, of the two folds of Home, of Installed, of "Used by", and of the pages Providers and
    Catalogs is a list of cards: the row of its headings is not seen, no row is wider than the window, no cell
    is cut off, and two cells of a row stand below each other. An event and a condition show every cell.
 
@@ -48,6 +48,8 @@ DETAILS_PAGES = [
 # The pages with a table, and the part that holds it.
 OPM = "opmodel.dev%2Fcatalogs%2Fopm%40v4"
 TABLES = [
+    ("/?open=conditions", "#platform-conditions"),
+    ("/?eresource=registration:default.refused-claim-fixture", "#platform-events"),
     ("/installed", "#list"),
     ("/instances/default/podinfo?tab=events", "#events"),
     ("/packages/pkg/podinfo?tab=events", "#events"),
@@ -65,7 +67,7 @@ TABLES = [
 # providers or catalogs may leave a cell out, as Installed does; the events and the conditions show every one.
 CARDS = """
 ([part, width]) => {
-  const all = part === '#events' || part === '#conditions';
+  const all = part.endsWith('events') || part.endsWith('conditions');
   const tables = [...document.querySelectorAll(part + ' table')];
   const box = (e) => e.getBoundingClientRect();
   const rows = tables.flatMap(t => [...t.querySelectorAll('tbody tr')]).filter(r => box(r).height > 0);

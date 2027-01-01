@@ -118,12 +118,14 @@ func (s m1Session) platformClaims(t *testing.T) {
 	if !contributed {
 		t.Errorf("no catalog %s contributed by %s in %+v", backupCatalog, acceptedClaim, pf.Catalogs)
 	}
-	// The landing page shows both claims with their verdicts.
+	// Home counts both claims, and has a row for the one that was refused, which
+	// no app holds.
 	page := get(s.ctx, t, s.browser, s.base+"/", nil)
-	for _, want := range []string{acceptedClaim, refusedClaim, "Refused", "CatalogUnresolved"} {
-		if !strings.Contains(page.body, want) {
-			t.Errorf("the Platform page does not show %q", want)
-		}
+	if !strings.Contains(page.body, "1 accepted, 1 refused") {
+		t.Error("Home does not count one claim that is accepted and one that was refused")
+	}
+	if row := between(page.body, `data-key="claim/`+refusedClaim+`"`, "</a>"); !strings.Contains(row, "no app holds") {
+		t.Errorf("Home does not say that no app holds %s: %q", refusedClaim, row)
 	}
 }
 
