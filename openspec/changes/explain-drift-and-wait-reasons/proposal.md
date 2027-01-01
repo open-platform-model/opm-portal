@@ -17,7 +17,8 @@ Part of https://github.com/open-platform-model/.github/issues/57
 - `DependencyNotHealthy` has two meanings. At `Reconciling` and `Ready` it says that the package waits.
   At `Drifted` it says that nothing is compared until the new version is applied.
 - The next step of `DriftDetected` says that `spec.rollout.driftCorrection` decides whether a change
-  goes back, and that the message names what changed.
+  goes back, and that the message names what changed. Nothing goes back while the app is suspended.
+- `Suspended` says so too, and gets a next step: a namespace can suspend its apps since controller 1.8.0.
 - `Drifted=False` with `WatchForbidden` has the tone `informational` and is one of the notes of the
   applied state. Every other `Drifted=False` stays `normal`.
 - `Drifted=Unknown` with `DriftCheckForbidden`, the other missing right, has the same tone and is a note

@@ -15,10 +15,8 @@ import (
 
 // controllerConditionReasons is a copy of the reasons opm-controller writes into
 // conditions, from internal/status (constants ending in Reason) at
-// opm-controller d8f68dba, and NotTakenOver, which the controller gets after that
-// commit: until then TestControllerReasonsMatchSource names it. The controller
-// keeps them in an internal package, so they cannot be imported. Update this
-// list with the table.
+// opm-controller b3fbce38. The controller keeps them in an internal package, so
+// they cannot be imported. Update this list with the table.
 var controllerConditionReasons = []string{
 	"Suspended", "ResolutionFailed", "RenderFailed", "SkewRefused", "DuplicateIdentities",
 	"ApplyFailed", "PruneFailed", "ImpersonationFailed", "DeletionSAMissing",
@@ -248,6 +246,14 @@ func TestExplain_TextHoldsInEveryCase(t *testing.T) {
 			[]string{"opmodel.dev/reconcile-requested-at"}, nil},
 		{"most often there is nothing to do", "Drifted", "InSync",
 			[]string{"Nothing to do, unless"}, nil},
+		{"a suspended app gets no change back", "Drifted", "DriftDetected",
+			[]string{"While the app is suspended, nothing goes back"}, nil},
+		{"a suspended app gets no other change back either", "Drifted", "DriftUndoGivenUp",
+			[]string{"unless the app is suspended"}, nil},
+		{"what a suspension stops, and how it ends", "Ready", "Suspended",
+			[]string{"applies nothing", "puts no change made by hand back", "looks for none", "spec.suspend", "opmodel.dev/suspend"}, nil},
+		{"a suspended package holds the one that waits", "Reconciling", "DependencyNotHealthy",
+			[]string{"neither of them is suspended"}, nil},
 		{"the package waited for can be missing", "Reconciling", "DependencyNotHealthy",
 			[]string{"not found", "spec.dependsOn"}, []string{"What is already installed"}},
 	} {

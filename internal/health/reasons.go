@@ -44,17 +44,18 @@ var reasonExplanations = map[string]Explanation{
 		Meaning: "The module version was found in the registry.",
 	},
 	"Suspended": {
-		Meaning: "Reconciliation is suspended; the controller applies nothing until it is resumed.",
+		Meaning:  "Reconciliation is suspended. Until it is resumed the controller applies nothing, puts no change made by hand back and looks for none.",
+		NextStep: "To resume, remove what the message names: set spec.suspend to false, or remove the annotation opmodel.dev/suspend from the namespace.",
 	},
 	"ManagedExternally": {
 		Meaning: "The CLI applied this instance; the controller only records it.",
 	},
 	"DriftDetected": {
 		Meaning:  "Some applied objects differ from what the controller applied last.",
-		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. With newer controllers, spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. With Report, or without the setting, it stays at least until the next apply. When the message also says that the rights list and watch are missing, give them: until then a change is found only at the regular check.",
+		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. With newer controllers, spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. While the app is suspended, nothing goes back. With Report, or without the setting, it stays at least until the next apply. When the message also says that the rights list and watch are missing, give them: until then a change is found only at the regular check.",
 	},
 	"DriftUndoGivenUp": {
-		Meaning:  "The controller tried several times to put an object back, without success: the object was changed again after each undo, or the API server refused the undo or the comparison before it. The controller still puts the others back.",
+		Meaning:  "The controller tried several times to put an object back, without success: the object was changed again after each undo, or the API server refused the undo or the comparison before it. The controller still puts the others back, unless the app is suspended.",
 		NextStep: "Read the message. When it names a field, decide who sets it: stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. When it says not compared or not put back, remove what refused it: with Forbidden, give the account that applies the objects the right to change them, and with Invalid, look at the object and at the admission policies. When it says deleted, stop what deletes the object. If the report stays after that, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
 	},
 	"InSync": {
@@ -213,7 +214,7 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"DependencyNotHealthy": {
 		Meaning:  "This package, or its new version, waits until a package in spec.dependsOn is healthy. Anything installed already keeps running.",
-		NextStep: "Look at the package that the message names. When it was not found, correct its name in spec.dependsOn or install it. This one goes on by itself when that one is healthy.",
+		NextStep: "Look at the package that the message names. When it was not found, correct its name in spec.dependsOn or install it. This one goes on by itself when that one is healthy and neither of them is suspended.",
 	},
 
 	// Platform.

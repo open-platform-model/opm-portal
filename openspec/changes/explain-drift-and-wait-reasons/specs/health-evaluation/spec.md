@@ -45,6 +45,13 @@ raw, with no explanation and no error. Explanations SHALL NOT cite enhancement d
 - **WHEN** the explanation for `DriftDetected` is requested
 - **THEN** its next step names `spec.rollout.driftCorrection` as what decides whether a change goes
   back, and the message as the place that names what changed
+- **AND** it says that nothing goes back while the app is suspended
+
+#### Scenario: Suspended
+
+- **WHEN** the explanation for `Suspended` is requested
+- **THEN** its meaning says that nothing is applied and no change made by hand goes back or is looked for,
+  and its next step names `spec.suspend` and the annotation `opmodel.dev/suspend` of the namespace
 
 ### Requirement: Ready=True is Applied and never Healthy
 `Ready=True` SHALL be Applied and never Healthy, and the applied state SHALL NOT be derived from

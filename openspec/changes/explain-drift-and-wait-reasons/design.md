@@ -1,6 +1,7 @@
 ## Context
 
-Evidence for what the controller writes: opm-controller PR 544 at `d8f68dba`,
+Evidence for what the controller writes: opm-controller PR 544 at `d8f68dba`, and at
+`b3fbce38` for `NotTakenOver` and for suspended namespaces,
 `internal/status/conditions.go` and `internal/status/ownership.go` (the reasons),
 `internal/reconcile/undo.go` (`reportLeft`), `internal/reconcile/dependencies.go` (`judgeOnly`, `mark`)
 and `internal/reconcile/health.go`.
