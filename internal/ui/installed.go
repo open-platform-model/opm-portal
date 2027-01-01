@@ -395,12 +395,12 @@ func installedInput(rows []installedRow, rd installedReadable) formInput {
 			}
 		}
 	}
-	// With neither list read, every count stands for rows nobody may read:
-	// "Something is wrong (0)" would say that all is well, when the portal does
-	// not know (portal:D14:R7).
-	var noCount map[string]bool
-	if !rd.instances && !rd.packages {
-		noCount = map[string]bool{"state": true, "owner": true}
+	// With a list unread, a count leaves out rows that the portal knows nothing
+	// of: "Something is wrong (0)" would say that all is well, when it does not
+	// know (portal:D14:R7).
+	noCount := map[string]bool{
+		"state": !rd.instances || !rd.packages,
+		"owner": !rd.instances && !rd.packages,
 	}
 	keys := func(param string) []string {
 		out := make([]string, 0, len(counts[param]))

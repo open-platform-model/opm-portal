@@ -84,7 +84,8 @@ func healthSummary(h health.Summary) v1.Health {
 }
 
 func objectHealth(h health.ObjectHealth) v1.ObjectHealth {
-	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: health.ObjectTitle(h.Reason), Message: h.Message}
+	title, next := health.ObjectWords(h.Reason)
+	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: title, Message: h.Message, NextStep: next}
 }
 
 func digests(d readmodel.Digests) v1.Digests {

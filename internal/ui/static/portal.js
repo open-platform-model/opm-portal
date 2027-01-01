@@ -292,6 +292,10 @@
   // topic change never are.
   document.addEventListener("htmx:configRequest", function (evt) {
     var d = evt.detail;
+    if (d && d.headers) {
+      // The server sends a page of the other frame to the browser whole.
+      d.headers["OPM-Portal-Frame"] = document.body.getAttribute("data-frame") || "";
+    }
     if (d && d.verb === "get" && d.elt && d.elt.matches && d.elt.matches("form[data-filters]")) {
       dropEmpty(d);
       return;
@@ -859,6 +863,7 @@
         shown.classList.add("refreshed");
         window.setTimeout(function () { shown.classList.remove("refreshed"); }, 900);
       });
+      recount(doc);
       syncDetailFollow();
       restoreGraphs();
       restoreViews(views);
@@ -931,6 +936,30 @@
       var twin = to.querySelector("#" + CSS.escape(d.id));
       if (twin) {
         twin.open = d.open;
+      }
+    });
+  }
+
+  // recount brings the numbers in the options of a filter form up to date. The
+  // form itself stays, with what is typed into it. A select in use keeps its
+  // options, because changing them closes its list.
+  function recount(doc) {
+    document.querySelectorAll("form[data-filters] select").forEach(function (sel) {
+      var next = sel.id && doc.getElementById(sel.id);
+      if (!next || !next.options) {
+        return;
+      }
+      var values = function (s) { return Array.from(s.options, function (o) { return o.value; }).join("\n"); };
+      if (values(sel) === values(next)) {
+        Array.from(next.options).forEach(function (o, i) {
+          if (sel.options[i].text !== o.text) {
+            sel.options[i].text = o.text;
+          }
+        });
+      } else if (document.activeElement !== sel) {
+        var value = sel.value;
+        sel.replaceChildren.apply(sel, Array.from(next.options, function (o) { return document.importNode(o, true); }));
+        sel.value = value;
       }
     });
   }

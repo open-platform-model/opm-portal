@@ -2,13 +2,15 @@
 
 ### Requirement: A known reason has a short title
 For a reason that the portal explains as a failure, the read API SHALL serve a short `title` beside `meaning` on a condition, and a
-`title` on the health of an object. A reason without an entry SHALL have none. The field SHALL be
-optional, so that a client of before reads the document as before.
+`title` on the health of an object. Where a person can act on the reason, the health of an object
+SHALL also have `nextStep`, as a condition has. A reason without an entry SHALL have neither. The
+fields SHALL be optional, so that a client of before reads the document as before.
 
 #### Scenario: A container that cannot pull its image
 
 - **WHEN** the health of a Pod has the reason `ImagePullBackOff`
-- **THEN** the document carries the title "A container image cannot be pulled" beside it
+- **THEN** the document carries the title "A container image cannot be pulled" beside it, and a
+  `nextStep` that tells what to check
 
 ### Requirement: The graph reads take the options of a graph by level
 The graph of an instance and of a package SHALL take `components` (`fold`, `folded` or `open`), `expand`, `close` and

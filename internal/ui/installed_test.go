@@ -551,6 +551,39 @@ func TestAHealthThatIsNotWholeSaysSo(t *testing.T) {
 	}
 }
 
+// TestAHealthWithoutAnObjectIsNotKnown: what was read is healthy, and the
+// circle does not promise more than that.
+func TestAHealthWithoutAnObjectIsNotKnown(t *testing.T) {
+	for _, tc := range []struct {
+		state, circle string
+		counts        v1.HealthCounts
+	}{
+		{"Healthy", "unknown", v1.HealthCounts{Healthy: 2, Forbidden: 1}},
+		{"Healthy", "unknown", v1.HealthCounts{Healthy: 2, NotReadable: 1}},
+		{"Healthy", "done", v1.HealthCounts{Healthy: 2}},
+		{"Progressing", "work", v1.HealthCounts{Progressing: 2, Forbidden: 1}},
+		{"Degraded", "error", v1.HealthCounts{Degraded: 2, Forbidden: 1}},
+	} {
+		got := shownState(onlyRow(t, installedOf(t, apitest.AllowAll, app("a", "x", "Applied", tc.state, leavingOut(tc.counts)))).node, "health")
+		if got.circle != tc.circle || !strings.Contains(got.words, tc.state) {
+			t.Errorf("%s with %+v: the circle is %q and the word %q, want %q", tc.state, tc.counts, got.circle, got.words, tc.circle)
+		}
+	}
+}
+
+// TestNoCountOverAListThatIsLocked: with one of the two lists unread the
+// groups carry no number, because a zero would say that nothing is wrong.
+func TestNoCountOverAListThatIsLocked(t *testing.T) {
+	for _, denied := range []string{"modulepackages", "moduleinstances"} {
+		body := newSite(t, apitest.F1(t), apitest.DenyResources(denied)).get(t, "/installed").body
+		for _, o := range fieldLabelled(installedFormOf(t, body), "State").optionTexts() {
+			if strings.Contains(o, "(") {
+				t.Errorf("without the right to read %s, State offers %q", denied, o)
+			}
+		}
+	}
+}
+
 // TestEveryCircleIsNamed: a circle has its word beside it, or a name that a
 // screen reader reads.
 func TestEveryCircleIsNamed(t *testing.T) {
@@ -626,6 +659,11 @@ func TestARowNamesItsClaim(t *testing.T) {
 
 // --- the groups ---
 
+// leavingOut gives an app a health that does not count all of its objects.
+func leavingOut(counts v1.HealthCounts) func(*v1.InstanceSummary) {
+	return func(it *v1.InstanceSummary) { it.Health.Partial, it.Health.Counts = true, counts }
+}
+
 // groupCases are apps with the group that each belongs to.
 var groupCases = []struct {
 	item  item
@@ -648,12 +686,18 @@ var groupCases = []struct {
 	{app("a", "locked-claim", "Applied", "Healthy", claims(lockedClaim)), "unknown"},
 	{app("a", "applying-and-unknown", "Reconciling", "Unknown"), "unknown"},
 	{app("a", "suspended-and-unknown", "Suspended", "Unknown"), "unknown"},
+	{app("a", "object-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2, Forbidden: 1})), "unknown"},
+	{app("a", "object-not-read", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2, NotReadable: 1})), "unknown"},
+	{app("a", "object-locked-and-broken", "Applied", "Degraded", leavingOut(v1.HealthCounts{Degraded: 1, Forbidden: 1})), "wrong"},
 	{app("a", "applying", "Reconciling", "Healthy"), "working"},
 	{app("a", "progressing", "Applied", "Progressing"), "working"},
 	{app("a", "waits", "Applied", "Healthy", claims(claim(verdictPending, false))), "working"},
 	{app("a", "suspended-and-progressing", "Suspended", "Progressing"), "working"},
 	{app("a", "suspended", "Suspended", "Healthy"), "suspended"},
 	{app("a", "well", "Applied", "Healthy"), "fine"},
+	// Its Pods were not read, and its Deployment says itself that it runs.
+	{app("a", "pods-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2})), "fine"},
+	{app("a", "with-a-secret", "Applied", "Healthy", func(it *v1.InstanceSummary) { it.Health.Counts.Withheld = 1 }), "fine"},
 	{app("a", "cli-well", "ManagedExternally", "Healthy", byCLI), "fine"},
 	{pkg("a", "package-well", "Applied", "Healthy"), "fine"},
 }

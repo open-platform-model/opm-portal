@@ -644,6 +644,9 @@ components:
         message:
           description: "Why the object has its state. For an opmodel.dev object it is the controller's Ready message, absent in-cluster."
           type: string
+        nextStep:
+          description: "What a person can do about the reason; absent where the portal knows nothing to do."
+          type: string
     Digests:
       type: object
       properties:

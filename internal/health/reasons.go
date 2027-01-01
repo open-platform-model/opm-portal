@@ -19,13 +19,15 @@ func Explain(reason string) (Explanation, bool) {
 // reasonNotFound is the health reason of an object that is not there.
 const reasonNotFound = "NotFound"
 
-// ObjectTitle is the reason of an object's health in a few words, empty for a
-// reason the portal does not know; callers show that one raw.
-func ObjectTitle(reason string) string {
+// ObjectWords is the reason of an object's health in a few words, and what a
+// person can do about it. Both are empty for a reason the portal does not
+// know; callers show that one raw.
+func ObjectWords(reason string) (title, nextStep string) {
 	if reason == reasonNotFound {
-		return "An object is missing from the cluster"
+		return "An object is missing from the cluster", ""
 	}
-	return reasonExplanations[reason].Title
+	e := reasonExplanations[reason]
+	return e.Title, e.NextStep
 }
 
 // reasonExplanations holds one row per reason the controller writes into a

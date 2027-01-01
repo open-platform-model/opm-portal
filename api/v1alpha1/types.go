@@ -125,6 +125,9 @@ type ObjectHealth struct {
 	// know.
 	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
+	// NextStep is what a person can do about the reason, absent where the
+	// portal knows nothing to do.
+	NextStep string `json:"nextStep,omitempty"`
 }
 
 // Digests are the digests of one apply.
