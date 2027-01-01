@@ -52,7 +52,7 @@ func groupOf(r v1.Reconcile, h v1.Health, claims []v1.ProviderClaim) group {
 	for _, c := range claims {
 		signs = append(signs, claimState(c).Circle)
 	}
-	if leftOut(h) {
+	if leftOut(h.Counts) {
 		signs = append(signs, circleUnknown)
 	}
 	switch {
@@ -72,7 +72,7 @@ func groupOf(r v1.Reconcile, h v1.Health, claims []v1.ProviderClaim) group {
 // the reader may not read it, or the read failed, and it can be the broken one.
 // Pods that could not be read are no such object, because the workload above
 // them was judged by what it says itself.
-func leftOut(h v1.Health) bool { return h.Counts.Forbidden+h.Counts.NotReadable > 0 }
+func leftOut(c v1.HealthCounts) bool { return c.Forbidden+c.NotReadable > 0 }
 
 // claimState is the standing of a registration that an app holds, as the
 // controller wrote it and never as the portal computed it
