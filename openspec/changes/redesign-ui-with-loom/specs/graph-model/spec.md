@@ -55,7 +55,7 @@ the other whatever the size is.
 
 ### Requirement: A broken component is open and stands first
 A component SHALL count as broken when its health is Degraded or Missing, or when it holds a claim that was
-refused. In a graph by level the components SHALL be ordered by their state (broken, not known, on its way, well),
+refused. In a graph by level the components SHALL be ordered by their state (broken, not known or not all readable, on its way, well),
 then by name. In an open component the workloads SHALL come first, then the other objects by kind and name.
 
 #### Scenario: One broken component

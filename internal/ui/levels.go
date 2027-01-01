@@ -482,6 +482,9 @@ func (d *levelDrawing) sums(n *v1.GraphNode) (boxes []graphBox, wires []wire) {
 		}
 		c := d.g.Layout.Columns[column]
 		s := objectStanding(state)
+		if sum != groupPods && n.Health != nil && n.Health.Counts != nil {
+			s = s.of(*n.Health.Counts)
+		}
 		boxes = append(boxes, graphBox{
 			Href: d.ln.toggle(n.ID, false), Then: nodeKey(n.ID), Sum: sum, SumOf: n.ID,
 			X: c.X, Y: n.Y, W: c.Width, H: n.Height, State: s.Circle, Bad: s.Circle == circleError,

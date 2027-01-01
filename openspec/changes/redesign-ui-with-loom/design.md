@@ -122,10 +122,17 @@ fold: open; a component that is broken: open; else folded.
 What is open by itself, because it is broken, would fold when it gets well, and a small app would fold when it grows. So the
 page carries in `data-keep` the query of what it shows: `expand` and `close`, `first` with every component in its order, and
 `folds` (`1` or `0`, which become `folded` and `open`). A live refresh, and a press on a link in the page, send these beside
-the address. The address never holds `first` or `folds`, so a page that is loaded again begins with its own order. Links
-inside the page name everything that is open now in `expand`, and what a person folded in `close`.
+the address, and the answer to a press names the address without them (`HX-Push-Url`). The address never holds `first` or `folds`, so a page that is loaded again begins with its own order. Links
+inside the page name everything that is open now in `expand`, also the Pods in sight, and what a person folded in `close`.
+Without the Pods, a rollout that makes one more for a moment would fold them while somebody looks.
 
-The view is kept by the box: the topmost box of the column Component that is in sight stays at its place on the screen.
+The view is kept by the box: the topmost box in sight that OPM applied stays at its place on the screen. What the cluster
+made does not count, because a rollout replaces it.
+
+### The details stand beside the graph, or over it
+
+From 1200 px on the graph gets narrower while details are open, and its view moves sideways only as far as the box needs.
+On a smaller screen the details cover it, so there "Show in the graph" leaves `node` out of its address and they close.
 
 ### Names in the markup of the graph
 

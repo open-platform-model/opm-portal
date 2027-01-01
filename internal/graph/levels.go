@@ -147,7 +147,7 @@ func (l *leveler) read(components []readmodel.Component) {
 			return cmp.Or(cmp.Compare(workloadRank(x.o.Ref), workloadRank(y.o.Ref)), strings.Compare(x.o.Ref.Kind, y.o.Ref.Kind), strings.Compare(x.id, y.id))
 		})
 		p.fold = l.foldingOf(&p)
-		p.rank = rankOf(c.Health.State, p.fold.Claim)
+		p.rank = rankOf(c.Health, p.fold.Claim)
 		l.parts[i] = p
 	}
 	l.total = len(seen)
@@ -222,11 +222,14 @@ func worseClaim(a, b health.Verdict) health.Verdict {
 	return a
 }
 
-// rankOf orders by health. Only a refused claim counts beside it.
-func rankOf(s health.State, claim health.Verdict) int {
-	switch {
+// rankOf orders by health, which is not known where an object could not be
+// read. Only a refused claim counts beside it.
+func rankOf(h health.Summary, claim health.Verdict) int {
+	switch s := h.State; {
 	case s == health.Degraded, s == health.Missing, claim == health.VerdictRefused:
 		return rankBroken
+	case h.Counts.Forbidden+h.Counts.NotReadable > 0:
+		return rankUnknown
 	case s == health.Progressing:
 		return rankWorking
 	case s == health.Healthy:

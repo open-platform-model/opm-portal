@@ -1216,3 +1216,21 @@ func TestTheGraphInsideTheCluster(t *testing.T) {
 		t.Error("the local read API serves no text of the controller, so the test checks nothing")
 	}
 }
+
+// TestAComponentThatIsNotReadWhole: with an object that is locked, neither its
+// box nor the one that sums up its objects promises that it is well, and it
+// stands before those that are.
+func TestAComponentThatIsNotReadWhole(t *testing.T) {
+	g := levelAt(t, newSite(t, apitest.F1WithCommerce(t, false), apitest.DenyResources("statefulsets")), graphTab(shopPage))
+	locked := shopComp("orders-db")
+	if got := g.box(t, locked).state(); got != "unknown" {
+		t.Errorf("the component has the circle %q, want the dashed one", got)
+	}
+	sum := firstNode(g.sheet, func(n *html.Node) bool { return attr(n, "data-sum") == "objects" && attr(n, "data-sum-of") == locked })
+	if got := attr(sum, "data-state"); got != "unknown" {
+		t.Errorf("the box of its objects has the circle %q, want the dashed one", got)
+	}
+	if order := g.components(); slices.Index(order, locked) > slices.Index(order, shopComp("accounts")) {
+		t.Errorf("the lines are %q, want %s before what is well", order, locked)
+	}
+}
