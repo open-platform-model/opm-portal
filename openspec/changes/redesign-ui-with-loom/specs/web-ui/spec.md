@@ -1208,10 +1208,8 @@ be added. Source: portal:D14:R1, WCAG 2.2 success criterion 4.1.3.
 
 #### Scenario: A form with no count announces nothing
 
-- **WHEN** a browser with script searches the Platform's Providers tab and the response leaves the
-  Providers form without a count
-- **THEN** the status region holds no text: the count announced is the one inside the
-  form that made the request, and the Recent events count is not announced in its place
+- **WHEN** a browser with script changes a filter of a form that shows no count, as the events on Home
+- **THEN** the status region holds no text, and no other number of the page is announced in its place
 
 #### Scenario: Removing a chip announces the count
 
@@ -1239,8 +1237,8 @@ be added. Source: portal:D14:R1, WCAG 2.2 success criterion 4.1.3.
 
 #### Scenario: A move to another page forgets the count
 
-- **WHEN** the count "2 of 7" has been announced on Installed and the user opens the
-  Platform page from the main navigation
+- **WHEN** the count "2 of 7" has been announced on Installed and the user opens Home from the
+  side
 - **THEN** the hidden count is empty, and a later change of the stream's state does not present it
 
 ### Requirement: Installed counts every namespace the caller may list
