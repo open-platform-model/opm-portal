@@ -16,8 +16,8 @@ import (
 var inClusterPages = []goldenPage{
 	{"in-cluster/platform", "/", false},
 	{"in-cluster/catalog-refused-claim-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events", false},
-	{"in-cluster/instance-podinfo", "/instances/default/podinfo", false},
-	{"in-cluster/package-podinfo", "/packages/pkg/podinfo", false},
+	{"in-cluster/instance-podinfo", "/instances/default/podinfo?tab=graph", false},
+	{"in-cluster/package-podinfo", "/packages/pkg/podinfo?tab=graph", false},
 	{"in-cluster/fragment-events-pod", "/instances/default/podinfo/events?kind=Pod&namespace=default&name=podinfo-podinfo-d9585d794-67j74", true},
 }
 
@@ -33,7 +33,7 @@ func TestGoldenPackageHolderInCluster(t *testing.T) {
 
 func TestGoldenBrokenRolloutInCluster(t *testing.T) {
 	s := newInClusterSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"in-cluster/instance-podinfo-broken", "/instances/default/podinfo", false}})
+	checkGoldens(t, s, []goldenPage{{"in-cluster/instance-podinfo-broken", "/instances/default/podinfo?tab=graph", false}})
 }
 
 // withControllerEventsOnTheRegistration adds two events about the
@@ -90,9 +90,12 @@ func TestNoControllerTextOnAnInClusterPage(t *testing.T) {
 		"/instances/default/backup-provider?tab=provider":                                                  {apiBase + "/platform", apiBase + "/instances/default/backup-provider"},
 		"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events": {apiBase + "/platform",
 			apiBase + "/platform/events", apiBase + "/platform/registrations/default.refused-claim-fixture/events"},
-		"/instances/default/podinfo":         {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
-		"/instances/default/backup-provider": {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
-		"/packages/pkg/podinfo":              {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
+		"/instances/default/podinfo":                   {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
+		"/instances/default/backup-provider":           {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
+		"/packages/pkg/podinfo":                        {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
+		"/instances/default/podinfo?tab=graph":         {apiBase + "/instances/default/podinfo", apiBase + "/instances/default/podinfo/events?scope=all"},
+		"/instances/default/backup-provider?tab=graph": {apiBase + "/instances/default/backup-provider", apiBase + "/instances/default/backup-provider/events?scope=all"},
+		"/packages/pkg/podinfo?tab=graph":              {apiBase + "/packages/pkg/podinfo", apiBase + "/packages/pkg/podinfo/events?scope=all"},
 	}
 	for name, objs := range map[string]func(testing.TB) []*unstructured.Unstructured{
 		"F1": withControllerEventsOnTheRegistration(apitest.F1), "broken": withControllerEventsOnTheRegistration(apitest.F1Broken)} {
@@ -176,7 +179,7 @@ func controllerEvent(ev map[string]any) bool {
 // meaning, and no controller text.
 func TestInClusterCardsShowReasonsAndMeaningsOnly(t *testing.T) {
 	s := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
-	applied := between(mainOf(s.get(t, "/packages/pkg/podinfo").body), `id="applied-card"`, "</section>")
+	applied := between(mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body), `id="applied-card"`, "</section>")
 	for _, want := range []string{`<span class="sb-word">Failed, retrying</span>`, "Failed on the last 2 attempts, retrying every 1 min",
 		"The package&#39;s source is not ready or does not exist.", "Reconciling: Progressing", "last 2 attempts"} {
 		if !strings.Contains(applied, want) {
@@ -189,7 +192,7 @@ func TestInClusterCardsShowReasonsAndMeaningsOnly(t *testing.T) {
 		}
 	}
 	held := newInClusterSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-	provider := between(mainOf(held.get(t, "/packages/pkg/provider").body), `id="provider-card"`, "</section>")
+	provider := between(mainOf(held.get(t, "/packages/pkg/provider?tab=graph").body), `id="provider-card"`, "</section>")
 	if !strings.Contains(provider, `<span class="sb-word">Refused</span>`) || !strings.Contains(provider, "ProviderMismatch") ||
 		strings.Contains(provider, "which does not exist") {
 		t.Errorf("in-cluster Provider block:\n%s", provider)

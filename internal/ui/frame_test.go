@@ -2,6 +2,7 @@ package ui
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -15,10 +16,17 @@ import (
 // it stands beside the old frame while the pages move to it.
 
 // framed are the pages that stand in the frame with the side.
-var framed = []string{"/installed", "/installed?state=wrong"}
+var framed = []string{
+	"/installed", "/installed?state=wrong",
+	"/instances/default/podinfo", "/instances/default/podinfo?tab=overview", "/packages/pkg/podinfo",
+}
 
 // inOldFrame are pages that nobody rebuilt yet.
-var inOldFrame = []string{"/", "/instances/default/podinfo"}
+var inOldFrame = []string{
+	"/", "/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=resources", "/instances/default/podinfo?tab=events",
+	"/instances/default/podinfo?tab=logs", "/instances/default/podinfo?tab=yaml", "/instances/default/backup-provider?tab=provider",
+	"/packages/pkg/podinfo?tab=graph",
+}
 
 const failedCluster = `{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`
 
@@ -405,10 +413,21 @@ func TestAMoveBetweenTheFramesLoadsThePageWhole(t *testing.T) {
 		whole    bool
 	}{
 		{"/", "/installed", true},
-		{"/instances/default/podinfo", "/installed?state=wrong", true},
+		{"/instances/default/podinfo?tab=graph", "/installed?state=wrong", true},
 		{"/installed", "/", true},
 		{"/installed?namespace=default", "/instances/default/podinfo?tab=resources", true},
-		{"/", "/instances/default/podinfo", false},
+		{"/", "/instances/default/podinfo?tab=graph", false},
+		// The page of an app has a tab in the new frame and others in the old one,
+		// below one path.
+		{"/installed", "/instances/default/podinfo", false},
+		{"/instances/default/podinfo", "/installed?state=wrong", false},
+		{"/instances/default/podinfo", "/instances/default/podinfo?node=" + url.QueryEscape(nodePod), false},
+		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo?tab=events", false},
+		{"/", "/instances/default/podinfo", true},
+		{"/instances/default/podinfo", "/", true},
+		{"/instances/default/podinfo", "/instances/default/podinfo?tab=graph", true},
+		{"/instances/default/podinfo?tab=graph", "/instances/default/podinfo", true},
+		{"/packages/pkg/podinfo?node=x&view=yaml", "/packages/pkg/podinfo?tab=yaml", true},
 		{"/installed", "/installed?namespace=default", false},
 	} {
 		res := s.get(t, tc.to, boostedFrom(tc.from))

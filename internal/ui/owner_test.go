@@ -19,7 +19,7 @@ import (
 // names the cadence of a source failure, keeps the Reconciling mark as a note
 // and draws three failed dots and no other (portal:D9:R1).
 func TestPackageCardsOnF1(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/packages/pkg/podinfo").body)
+	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/packages/pkg/podinfo?tab=graph").body)
 	head := between(main, `id="owner-head"`, "</section>")
 	for _, want := range []string{`<p class="subtitle mono">from OCIRepository pkg/<wbr>podinfo-release</p>`,
 		`<dt>Interval</dt><dd>every 1 min</dd>`, `<dt>Prune</dt><dd>on</dd>`, `<dt>Revision</dt><dd><span class="muted">not recorded</span></dd>`,
@@ -57,7 +57,7 @@ func TestPackageCardsOnF1(t *testing.T) {
 // card counts the Pod's waiting reason, and its link lists that Pod.
 func TestBrokenRolloutHandsOffToResources(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	health := between(mainOf(s.get(t, "/instances/default/podinfo").body), `id="health-card"`, "</section>")
+	health := between(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body), `id="health-card"`, "</section>")
 	if !strings.Contains(health, `<strong>1</strong> <span class="mono">ImagePullBackOff</span>`) {
 		t.Errorf("the waiting reason is not counted once, at the Pod:\n%s", health)
 	}
@@ -76,7 +76,7 @@ func TestBrokenRolloutHandsOffToResources(t *testing.T) {
 // reads Active, its pill shows, and a caller who may not list
 // registrations sees a locked standing.
 func TestProviderCardOnF1(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/backup-provider").body)
+	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/backup-provider?tab=graph").body)
 	card := between(main, `id="provider-card"`, "</section>")
 	if !strings.Contains(main, `class="state-block hue-healthy" id="provider-card"`) {
 		t.Error("the Provider block is not healthy")
@@ -95,11 +95,11 @@ func TestProviderCardOnF1(t *testing.T) {
 			t.Errorf("the Provider pill lacks %q:\n%s", want, kicker)
 		}
 	}
-	locked := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, "/instances/default/backup-provider").body)
+	locked := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, "/instances/default/backup-provider?tab=graph").body)
 	if card := between(locked, `id="provider-card"`, "</section>"); !strings.Contains(locked, `class="state-block hue-locked" id="provider-card"`) || !strings.Contains(card, "locked-panel") {
 		t.Errorf("forbidden registrations: Provider card:\n%s", card)
 	}
-	if strings.Contains(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo").body), `id="provider-card"`) {
+	if strings.Contains(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=graph").body), `id="provider-card"`) {
 		t.Error("an instance that holds no registration shows a Provider card")
 	}
 }
@@ -184,7 +184,7 @@ func TestOwnerCardsEscapeClusterText(t *testing.T) {
 			t.Errorf("tab %s renders cluster text as markup", tab)
 		}
 	}
-	pkg := mainOf(s.get(t, "/packages/pkg/podinfo").body)
+	pkg := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body)
 	dots := between(pkg, `<span class="adots">`, "</div>")
 	if !strings.Contains(dots, "&lt;script&gt;alert(1)&lt;/script&gt;") {
 		t.Errorf("the dots' titles do not carry the hostile message escaped:\n%s", dots)
@@ -266,7 +266,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	}
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	// The Service and the Deployment, the ReplicaSet and its two Pods.
-	tabs := tabsOf(mainOf(s.get(t, "/instances/default/podinfo").body))
+	tabs := tabsOf(mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body))
 	for _, want := range []string{"Resources " + count("resources", 5), "Events " + count("events", 18), ">Graph</a>", ">Logs</a>", ">YAML</a>"} {
 		if !strings.Contains(tabs, want) {
 			t.Errorf("the instance tabs lack %s:\n%s", want, tabs)
@@ -283,7 +283,7 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 	}
 	// A filter narrows the list, not the tab: the unfiltered counts stay.
 	broken := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	unfiltered := tabsOf(mainOf(broken.get(t, "/instances/default/podinfo").body))
+	unfiltered := tabsOf(mainOf(broken.get(t, "/instances/default/podinfo?tab=graph").body))
 	for _, path := range []string{"/instances/default/podinfo?tab=events&type=Warning", "/instances/default/podinfo?tab=resources&reason=ImagePullBackOff"} {
 		got := tabsOf(mainOf(broken.get(t, path).body))
 		for _, name := range []string{"tab-n-resources", "tab-n-events"} {
@@ -296,14 +296,14 @@ func TestOwnerTabsCarryTheirCounts(t *testing.T) {
 		t.Errorf("the broken rollout lists seven rows:\n%s", unfiltered)
 	}
 	// The owner document itself is a problem: the page draws no strip at all.
-	denied := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo").body
+	denied := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")).get(t, "/instances/default/podinfo?tab=graph").body
 	if strings.Contains(denied, "tab-n") {
 		t.Error("a tab count shows while the owner document is a problem")
 	}
 	// The events read is a problem on an otherwise readable instance: the strip still
 	// draws, with the Resources count and an Events span that is empty but present and
 	// followed, so a refresh replaces the number the page showed before.
-	noEvents := tabsOf(mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("events")).get(t, "/instances/default/podinfo").body))
+	noEvents := tabsOf(mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("events")).get(t, "/instances/default/podinfo?tab=graph").body))
 	if !strings.Contains(noEvents, "Resources "+count("resources", 5)) {
 		t.Errorf("an unreadable feed takes the Resources count with it:\n%s", noEvents)
 	}

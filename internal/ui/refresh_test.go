@@ -33,7 +33,7 @@ var (
 // so one refresh brings the Pod's row and its log pane together.
 func TestALatePodGetsALogPane(t *testing.T) {
 	const late = "podinfo-podinfo-794bd8c7fb-cc5ql"
-	before := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo").body)
+	before := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo?tab=graph").body)
 	if strings.Contains(before, late) {
 		t.Fatalf("%s is already on the page before the rollout", late)
 	}

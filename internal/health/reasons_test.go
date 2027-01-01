@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,10 +62,85 @@ func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 			t.Errorf("reason %q has an empty meaning", r)
 		}
 	}
+	// The reasons of a Pod that cannot run are the kubelet's.
+	for r := range brokenWaitingReasons {
+		want[r] = true
+	}
 	for r := range reasonExplanations {
 		if !want[r] {
-			t.Errorf("explanation for %q names no controller condition reason", r)
+			t.Errorf("explanation for %q names no reason that the controller or a Pod writes", r)
 		}
+	}
+}
+
+// failures are reasons of a condition or of a Pod that always tell of a
+// failure.
+var failures = []string{
+	// Of an instance or a package.
+	"ResolutionFailed", "RenderFailed", "SkewRefused", "DuplicateIdentities", "ApplyFailed", "PruneFailed",
+	"ImpersonationFailed", "DeletionSAMissing", "SelfManagementRefused", "ClaimConflict", "ReconcilePanic", "RenderTimedOut",
+	"SourceNotReady", "FetchFailed", "PathNotFound", "InstanceFileNotFound", "UnsupportedKind",
+	"ProgressDeadlineExceeded",
+	// Of the Platform.
+	"GenerateFailed", "BuildFailed", "CoreMajorMismatch",
+	// Of a claim.
+	"CatalogUnresolved", "CatalogWrongKind", "ProvidesMismatch", "ProviderMismatch", "BuildIncompatible", "DuplicateClaim",
+	// Of a container that waits.
+	"ErrImagePull", "ImagePullBackOff", "CrashLoopBackOff", "CreateContainerConfigError", "InvalidImageName",
+}
+
+// TestExplain_AFailureHasATitle: a page that says what is wrong begins with
+// one short sentence, so each failure has one: a single line that ends
+// without a full stop, and does not repeat the reason.
+func TestExplain_AFailureHasATitle(t *testing.T) {
+	for _, r := range failures {
+		e, ok := Explain(r)
+		switch {
+		case !ok:
+			t.Errorf("the failure %q has no explanation", r)
+		case e.Title == "":
+			t.Errorf("the failure %q has no title", r)
+		case len(e.Title) > 80 || strings.ContainsAny(e.Title, "\n\r") || strings.HasSuffix(e.Title, "."):
+			t.Errorf("the title of %q is no short line without a full stop: %q", r, e.Title)
+		case strings.Contains(e.Title, r):
+			t.Errorf("the title of %q repeats the reason: %q", r, e.Title)
+		}
+	}
+	for r := range brokenWaitingReasons {
+		if !slices.Contains(failures, r) {
+			t.Errorf("the reason %q of a broken Pod is not among the failures of this test", r)
+		}
+	}
+}
+
+// TestExplain_TheTitlesThatWereChosen: the sentences that the design wrote.
+func TestExplain_TheTitlesThatWereChosen(t *testing.T) {
+	for r, want := range map[string]string{
+		"ImagePullBackOff": "A container image cannot be pulled",
+		"ErrImagePull":     "A container image cannot be pulled",
+		"CrashLoopBackOff": "A container starts and crashes again",
+		"SourceNotReady":   "The source of the package is not ready",
+	} {
+		if e, _ := Explain(r); e.Title != want {
+			t.Errorf("the title of %q is %q, want %q", r, e.Title, want)
+		}
+	}
+}
+
+// TestExplain_WhatIsNoFailureHasNoTitle: a title says that something is
+// wrong, so what is fine or on its way has none, and a reason that nobody
+// knows gets none invented.
+func TestExplain_WhatIsNoFailureHasNoTitle(t *testing.T) {
+	for _, r := range []string{
+		"Progressing", "ReconciliationSucceeded", "ModuleResolved", "Suspended", "ManagedExternally", "RolledOut",
+		"Generated", "ContractsFulfilled", "Accepted", "ProviderReady", "SomethingNew", "imagepullbackoff", "",
+	} {
+		if e, _ := Explain(r); e.Title != "" {
+			t.Errorf("%q is no known failure and has the title %q", r, e.Title)
+		}
+	}
+	if _, ok := Explain("SomethingNew"); ok {
+		t.Error("a reason that nobody knows is explained")
 	}
 }
 
@@ -86,7 +162,7 @@ func TestExplain_CoreMajorMismatch(t *testing.T) {
 func TestExplain_TextCitesNoEnhancement(t *testing.T) {
 	citation := regexp.MustCompile(`\b\d{4}:D\d+|\bD\d+\b|enhancement`)
 	for r, e := range reasonExplanations {
-		if citation.MatchString(e.Meaning) || citation.MatchString(e.NextStep) {
+		if citation.MatchString(e.Title) || citation.MatchString(e.Meaning) || citation.MatchString(e.NextStep) {
 			t.Errorf("explanation for %q cites an enhancement", r)
 		}
 	}

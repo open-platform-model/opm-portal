@@ -282,6 +282,8 @@ var phonePages = []string{
 	"/packages/pkg/podinfo",
 	"/packages/pkg/podinfo?tab=resources",
 	"/packages/pkg/provider?tab=provider",
+	"/packages/pkg/provider",
+	"/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo&view=yaml",
 	"/nope",
 }
 
@@ -315,7 +317,7 @@ func TestBrowserPhone(t *testing.T) {
 			longContext, longEntry := strings.Repeat("c", 90), strings.Repeat("e", 90)
 			srv := apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, longContext, longEntry)
 			url := serveHandlerWith(t, srv, nil, nil, nil)
-			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo"); err != nil {
+			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo?tab=graph"); err != nil {
 				t.Fatalf("the header with a banner and two long names does not hold 360 px: %v", err)
 			}
 		})
@@ -466,6 +468,25 @@ func TestBrowserInstalled(t *testing.T) {
 			long := serveHandlerWith(t, apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, strings.Repeat("c", 90), strings.Repeat("e", 90)), nil, nil, nil)
 			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t), long, string(loom)); err != nil {
 				t.Fatalf("the frame or Installed did not hold: %v", err)
+			}
+		})
+	}
+}
+
+// TestBrowserApp opens the Overview of an app in real browsers (task
+// test:browser): the measured contrast in light and dark, the widths of a
+// phone, the details at the right that open, close and cover the window, the
+// same without script, a live change that closes and moves nothing, a group
+// that opens in place, and the moves between the two frames. Run it after any
+// change to the page of an app or to portal.css.
+func TestBrowserApp(t *testing.T) {
+	script := browserScript(t, "app.py")
+	for _, browser := range []string{"chromium", "firefox", "webkit"} {
+		t.Run(browser, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+			defer cancel()
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t)); err != nil {
+				t.Fatalf("the page of an app did not hold: %v", err)
 			}
 		})
 	}

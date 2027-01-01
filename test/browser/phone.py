@@ -16,7 +16,7 @@ Checks, each printing one line per page, then exiting 1 if any failed:
    measure to rise above 360, so a layout change that blinds the measure fails the test.
 2. Each page's measure is at most 360. A failing page lists up to six elements whose right edge is
    past 360 and that have no scrolling ancestor.
-3. The details panel filled by script (portal:D19): on /instances/default/podinfo the podinfo-podinfo
+3. The details panel filled by script (portal:D19): on /instances/default/podinfo?tab=graph the podinfo-podinfo
    node is activated from the keyboard, the script waits until #detail .frag-h reads
    podinfo-podinfo, and the measure with the panel filled is at most 360. The panel holds the
    widest content a selection adds (kinds, long names, two badges with labels).
@@ -61,16 +61,16 @@ HEIGHT = 640
 GRAPH_PAGE = "/instances/cert-manager/cert-manager?tab=graph"
 
 # The page and node of the details-panel step.
-PANEL_PAGE = "/instances/default/podinfo"
+PANEL_PAGE = "/instances/default/podinfo?tab=graph"
 DEPLOY = "obj:apps/Deployment/default/podinfo-podinfo"
 
 # The owner pages whose identity card the facts check reads (OP-A5): an instance, a large instance, a
 # provider instance and a package.
 OWNER_PAGES = [
-    "/instances/default/podinfo",
-    "/instances/cert-manager/cert-manager",
-    "/instances/default/backup-provider",
-    "/packages/pkg/podinfo",
+    "/instances/default/podinfo?tab=graph",
+    "/instances/cert-manager/cert-manager?tab=graph",
+    "/instances/default/backup-provider?tab=graph",
+    "/packages/pkg/podinfo?tab=graph",
 ]
 
 # The pages whose Graph and Resources tabs step 5 opens, with the details panel at rest.

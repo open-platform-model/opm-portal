@@ -25,7 +25,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-PATH = "/instances/default/podinfo"
+PATH = "/instances/default/podinfo?tab=graph"
 SEND = """([name, data]) => document.getElementById("stream-events")
     .dispatchEvent(new CustomEvent(name, { detail: { data: JSON.stringify(data) } }))"""
 EVENTS = re.compile(r'(<span class="tab-n" id="tab-n-events"[^>]*>)[^<]*(</span>)')

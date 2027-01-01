@@ -97,7 +97,7 @@ func TestNodeStatusLines(t *testing.T) {
 // the applied one. The rail is gone.
 func TestGraphNodeFillAndOutlineCarryHealth(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/podinfo").body)
+	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	node := regexp.MustCompile(`<a class="node kind-instance ([^"]*)"[^>]*>(?s:.*?)</a>`).FindStringSubmatch(main)
 	if node == nil {
 		t.Fatal("no instance node")
@@ -151,14 +151,14 @@ func TestRegistrationNodeIsTonedByStanding(t *testing.T) {
 		}
 		return mainOf(s.get(t, page).body)
 	}
-	ok := reg("/instances/default/backup-provider", false)
+	ok := reg("/instances/default/backup-provider?tab=graph", false)
 	if m := regexp.MustCompile(`<a class="node kind-object (standing-[a-z]+)[ "]`).FindStringSubmatch(ok); len(m) < 2 || m[1] != "standing-active" {
 		t.Errorf("backup-provider's registration node classes %v, want standing-active", m)
 	}
 	if !strings.Contains(ok, ">Accepted · active</text>") {
 		t.Error("backup-provider's registration node does not say Accepted · active")
 	}
-	refused := reg("/packages/pkg/provider", true)
+	refused := reg("/packages/pkg/provider?tab=graph", true)
 	m := regexp.MustCompile(`<a class="node kind-object (standing-[a-z]+)[ "][^>]*>(?s:.*?)</a>`).FindStringSubmatch(refused)
 	if len(m) < 2 || m[1] != "standing-refused" || !strings.Contains(m[0], ">ProviderMismatch</text>") {
 		t.Errorf("the refused holder's registration node: %v", m)
@@ -205,7 +205,7 @@ func TestEdgeIsAnElbowWithoutAMarker(t *testing.T) {
 		t.Error("an edge without four route points was drawn")
 	}
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/podinfo").body)
+	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	if strings.Contains(main, "marker") {
 		t.Error("the graph still draws an arrow marker")
 	}
@@ -224,7 +224,7 @@ func TestEdgeIsAnElbowWithoutAMarker(t *testing.T) {
 // design.md "Group nodes"; an unknown family reads "Configuration".
 func TestGroupNodeAtRest(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager").body)
+	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph").body)
 	for _, want := range []string{
 		">Group · 13 components</text>", ">RBAC</text>", ">Group · 1 component</text>", ">CRDs</text>",
 		`<rect class="node-stack"`, `fill="url(#instance-graph-ghatch)"`, `id="instance-graph-ghatch"`,
@@ -261,7 +261,7 @@ func collapseHref(page, label string) string {
 func TestFrameOfAnExpandedGroup(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	const rbac = "grp:configuration/" + certManagerID + "/rbac"
-	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager?expand="+rbac).body)
+	main := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&expand="+rbac).body)
 	if n := strings.Count(main, `class="group-frame"`); n != 1 {
 		t.Fatalf("%d frames, want 1", n)
 	}
@@ -289,7 +289,7 @@ func TestCollapseKeepsTheOtherGroupsOpen(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	const rbac = "grp:configuration/" + certManagerID + "/rbac"
 	const crds = "grp:configuration/" + certManagerID + "/crds"
-	two := mainOf(s.get(t, "/instances/cert-manager/cert-manager?expand="+rbac+"&expand="+crds).body)
+	two := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&expand="+rbac+"&expand="+crds).body)
 	if n := strings.Count(two, `class="group-frame"`); n != 2 {
 		t.Errorf("%d frames with two groups open, want 2", n)
 	}
@@ -302,7 +302,7 @@ func TestCollapseKeepsTheOtherGroupsOpen(t *testing.T) {
 // TestNoFrameUnderGroupOff: the ungrouped view draws no frame.
 func TestNoFrameUnderGroupOff(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	off := mainOf(s.get(t, "/instances/cert-manager/cert-manager?group=off&expand=grp:configuration/"+certManagerID+"/rbac").body)
+	off := mainOf(s.get(t, "/instances/cert-manager/cert-manager?tab=graph&group=off&expand=grp:configuration/"+certManagerID+"/rbac").body)
 	if strings.Contains(off, "group-frame") {
 		t.Error("a frame is drawn under group=off")
 	}
@@ -353,7 +353,7 @@ func TestBuildGraphDropsTheModuleNode(t *testing.T) {
 // node and no Module column.
 func TestInstancePageStartsAtTheInstance(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	podinfo := mainOf(s.get(t, "/instances/default/podinfo").body)
+	podinfo := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	if strings.Contains(podinfo, "kind-module") || strings.Contains(podinfo, ">Module</text>") {
 		t.Error("podinfo's graph draws a module node or its column")
 	}
@@ -368,8 +368,8 @@ func TestInstancePageStartsAtTheInstance(t *testing.T) {
 // graph has neither. The toolbar hint is the canvas's.
 func TestLegendNamesTheThirdOriginOnlyOnAPackageGraph(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	pkg := mainOf(s.get(t, "/packages/pkg/podinfo").body)
-	inst := mainOf(s.get(t, "/instances/default/podinfo").body)
+	pkg := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body)
+	inst := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	const third = "Read by the controller, owned by Flux. Components and dependency packages are drawn the same way"
 	if !strings.Contains(between(pkg, `class="graph-legend"`, "</ul>"), third) {
 		t.Error("the package graph's legend lacks the third origin and its sentence")
@@ -435,10 +435,10 @@ func TestGhostBoxOfAPackage(t *testing.T) {
 // with an inventory does not.
 func TestGhostOnThePages(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if page := mainOf(s.get(t, "/packages/pkg/podinfo").body); !strings.Contains(page, `class="ghost-box"`) || !strings.Contains(page, "never fetched") {
+	if page := mainOf(s.get(t, "/packages/pkg/podinfo?tab=graph").body); !strings.Contains(page, `class="ghost-box"`) || !strings.Contains(page, "never fetched") {
 		t.Error("the F1 package page does not draw its ghost")
 	}
-	if page := mainOf(s.get(t, "/instances/default/podinfo").body); strings.Contains(page, "ghost") {
+	if page := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body); strings.Contains(page, "ghost") {
 		t.Error("an instance with an inventory draws a ghost")
 	}
 }

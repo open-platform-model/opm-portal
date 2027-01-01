@@ -67,6 +67,7 @@ A Go client ignores SameSite, so only this tier catches a launch whose cookie a 
 | Loading state | A slow request shows a loading state; relative times keep counting | The loading or time code |
 | Lost stream | The banner of a lost stream shows, and the page resyncs | Stream or banner code |
 | Frame and Installed | Measured contrast in light and dark, phone widths, the two menus, the mode, the circles beside Loom's own, a live list that keeps its order, moves between the frames | `portal.css`, the layout, Installed, or the copy of Loom |
+| Page of an app | Measured contrast in light and dark, phone widths, the details at the right that open, close and cover the phone, the same without script, a live change that closes and moves nothing, a group opened in place | `portal.css`, the Overview of an app, its tree or its details |
 
 The browser tests in `cmd/opm-portal/` and the scripts in `test/browser/` are the source of the exact steps; this table is a summary.
 

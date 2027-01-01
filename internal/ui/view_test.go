@@ -150,7 +150,7 @@ func TestBadgesAreOneShapeAndNameTheirAxis(t *testing.T) {
 // health badge stand together, visible text names each axis.
 func TestHoverCardAndPanelNameTheirAxes(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	page := s.get(t, "/instances/default/podinfo").body
+	page := s.get(t, "/instances/default/podinfo?tab=graph").body
 	card := between(page, `data-card-for="mi:default/podinfo"`, "</div>")
 	for _, want := range []string{`<span class="label">Health</span> <span class="health health-healthy">Healthy</span>`, `<span class="label">Applied</span> <span class="applied applied-applied">Applied</span>`} {
 		if !strings.Contains(card, want) {

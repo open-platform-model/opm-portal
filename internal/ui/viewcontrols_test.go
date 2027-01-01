@@ -50,7 +50,7 @@ func groupNodeHref(page, id string) string {
 // another kind. The legend says so, and this is what makes it true.
 func TestAccordionOpensOneConfigurationGroup(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, cmPage+"?expand="+url.QueryEscape(cmCRDs)+"&expand=grp:runtime/elsewhere").body)
+	main := mainOf(s.get(t, cmPage+"?tab=graph&expand="+url.QueryEscape(cmCRDs)+"&expand=grp:runtime/elsewhere").body)
 	if !strings.Contains(main, "Click to open; one opens at a time") {
 		t.Fatal("the legend lost its sentence about groups")
 	}

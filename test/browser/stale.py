@@ -160,7 +160,7 @@ class Run:
         sec = (browser_ms + (self.served_ms - self.load_ms)) // 1000
         return datetime.fromtimestamp(sec, tz=timezone.utc)
 
-    def new_page(self, path=PATH, width=1280, height=800):
+    def new_page(self, path=PATH + "?tab=graph", width=1280, height=800):
         if self.page is not None:
             self.page.context.close()
         ctx = self.browser.new_context(viewport={"width": width, "height": height})

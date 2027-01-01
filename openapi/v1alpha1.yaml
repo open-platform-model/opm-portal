@@ -559,6 +559,9 @@ components:
             informational. unknown for an Unknown status or a type the portal does not know.
           type: string
           x-extensible-enum: [normal, abnormal, progressing, informational, unknown]
+        title:
+          description: "The reason in one short sentence, in the portal's words; absent for a reason that is no failure or that the portal does not know."
+          type: string
         meaning:
           description: "What the reason means, in the portal's words; absent for a reason the portal does not know."
           type: string
@@ -634,6 +637,9 @@ components:
           x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
           type: string
         reason:
+          type: string
+        title:
+          description: "The reason in one short sentence, in the portal's words; absent for a reason that is no failure or that the portal does not know."
           type: string
         message:
           description: "Why the object has its state. For an opmodel.dev object it is the controller's Ready message, absent in-cluster."

@@ -25,7 +25,7 @@ from playwright.sync_api import expect, sync_playwright
 
 WIDTH = 360
 HEIGHT = 640
-PAGE = "/instances/default/podinfo"
+PAGE = "/instances/default/podinfo?tab=graph"
 SERVICE = "obj:_/Service/default/podinfo-podinfo"
 
 # The page policy forbids eval inside the page, not page.evaluate over the debugging protocol.

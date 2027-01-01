@@ -136,13 +136,13 @@ var f1Pages = []goldenPage{
 	{"installed-packages", "/installed?kind=package", false},
 	{"installed-uses", "/installed?uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1", false},
 	{"installed-ignored", "/installed?health=Bogus&q=pod", false},
-	{"instance-podinfo", "/instances/default/podinfo", false},
+	{"instance-podinfo", "/instances/default/podinfo?tab=graph", false},
 	{"instance-podinfo-focus", "/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo", false},
 	{"instance-podinfo-resources", "/instances/default/podinfo?tab=resources", false},
 	{"instance-podinfo-events", "/instances/default/podinfo?tab=events&type=Normal", false},
 	{"instance-podinfo-logs", "/instances/default/podinfo?tab=logs", false},
 	{"instance-podinfo-yaml", "/instances/default/podinfo?tab=yaml&object=apps/Deployment/default/podinfo-podinfo", false},
-	{"instance-backup-provider", "/instances/default/backup-provider", false},
+	{"instance-backup-provider", "/instances/default/backup-provider?tab=graph", false},
 	{"instance-backup-provider-provider", "/instances/default/backup-provider?tab=provider", false},
 	{"catalog-backup", "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0", false},
 	{"catalog-refused-claim", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0", false},
@@ -151,10 +151,10 @@ var f1Pages = []goldenPage{
 	{"catalog-backup-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0&tab=events", false},
 	{"catalog-refused-claim-events", "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events&reason=CatalogUnresolved", false},
 	{"instance-cert-manager-resources", "/instances/cert-manager/cert-manager?tab=resources", false},
-	{"instance-cert-manager", "/instances/cert-manager/cert-manager", false},
-	{"instance-cert-manager-expanded", "/instances/cert-manager/cert-manager?expand=grp:configuration/mi/cert-manager/cert-manager/rbac", false},
-	{"instance-web-cli-owned", "/instances/web/web", false},
-	{"package-podinfo", "/packages/pkg/podinfo", false},
+	{"instance-cert-manager", "/instances/cert-manager/cert-manager?tab=graph", false},
+	{"instance-cert-manager-expanded", "/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac", false},
+	{"instance-web-cli-owned", "/instances/web/web?tab=graph", false},
+	{"package-podinfo", "/packages/pkg/podinfo?tab=graph", false},
 	{"package-podinfo-resources", "/packages/pkg/podinfo?tab=resources", false},
 	{"fragment-object-deployment", "/instances/default/podinfo/object?group=apps&kind=Deployment&namespace=default&name=podinfo-podinfo", true},
 	{"fragment-node-deployment", "/instances/default/podinfo/node?id=obj:apps/Deployment/default/podinfo-podinfo", true},
@@ -191,8 +191,8 @@ func TestGoldenEndpoints(t *testing.T) {
 // Degraded side by side (portal:D3:R1/R2).
 func TestGoldenBrokenRollout(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	checkGoldens(t, s, []goldenPage{{"instance-podinfo-broken", "/instances/default/podinfo", false}})
-	body := s.get(t, "/instances/default/podinfo").body
+	checkGoldens(t, s, []goldenPage{{"instance-podinfo-broken", "/instances/default/podinfo?tab=graph", false}})
+	body := s.get(t, "/instances/default/podinfo?tab=graph").body
 	applied := between(body, `id="applied-card"`, "</section>")
 	health := between(body, `id="health-card"`, "</section>")
 	if !strings.Contains(body, `class="state-block hue-applied" id="applied-card"`) || !strings.Contains(body, `class="state-block hue-degraded" id="health-card"`) ||
@@ -221,7 +221,7 @@ func TestGoldenLocked(t *testing.T) {
 	if !strings.Contains(main, `row-locked`) || !strings.Contains(main, "default/<wbr>podinfo-podinfo") {
 		t.Error("the forbidden Service is not rendered locked")
 	}
-	if main := mainOf(s.get(t, "/instances/default/podinfo").body); !strings.Contains(main, `class="node kind-object locked"`) {
+	if main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body); !strings.Contains(main, `class="node kind-object locked"`) {
 		t.Error("the forbidden Service's graph node is not locked")
 	}
 
@@ -498,6 +498,8 @@ func TestPagesDeclareTheirTopics(t *testing.T) {
 		"/instances/default/backup-provider?tab=provider": "instance:default/backup-provider events:instance:default/backup-provider platform instances",
 		"/instances/default/podinfo":                      "instance:default/podinfo events:instance:default/podinfo",
 		"/packages/pkg/podinfo":                           "package:pkg/podinfo events:package:pkg/podinfo",
+		"/instances/default/podinfo?tab=graph":            "instance:default/podinfo events:instance:default/podinfo",
+		"/packages/pkg/podinfo?tab=graph":                 "package:pkg/podinfo events:package:pkg/podinfo",
 	} {
 		body := s.get(t, path).body
 		main := between(body, "<main ", ">")
@@ -530,7 +532,7 @@ func TestSignInWithoutASession(t *testing.T) {
 // a refused object a locked fragment.
 func TestProblemsRenderAsRegions(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if res := s.get(t, "/instances/default/nope"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
+	if res := s.get(t, "/instances/default/nope?tab=graph"); res.status != http.StatusNotFound || !strings.Contains(res.body, "Not found.") {
 		t.Errorf("missing instance = %d", res.status)
 	}
 	res := s.get(t, "/instances/default/podinfo/object?kind=Secret&namespace=default&name=podinfo", htmxRequest)
@@ -941,7 +943,7 @@ func TestUnknownOwnerIsShownAsWritten(t *testing.T) {
 			t.Errorf("an unknown owner is listed as managed by the %s", owner)
 		}
 	}
-	main := mainOf(s.get(t, "/instances/default/podinfo").body)
+	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	if !strings.Contains(main, `<dd>`+old+` (unknown)</dd>`) {
 		t.Errorf("the instance page does not mark the owner unknown:\n%s", main)
 	}

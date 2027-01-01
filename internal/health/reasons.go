@@ -3,6 +3,9 @@ package health
 // Explanation says what a controller condition reason means and, when a
 // person can act on it, what to do next. The text is shown to users as is.
 type Explanation struct {
+	// Title says a failure in one short sentence. It is empty for a reason
+	// that is no failure.
+	Title    string
 	Meaning  string
 	NextStep string
 }

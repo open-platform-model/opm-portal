@@ -172,7 +172,7 @@ def run(p, engine, base, context):
             chip_page = context_.new_page()
             chip_page.goto(base + "/")
             chip_page.evaluate(f"localStorage.setItem('opm-portal.theme', {mode!r})")
-            chip_page.goto(base + "/instances/default/podinfo")
+            chip_page.goto(base + "/instances/default/podinfo?tab=graph")
             fill, ink = chip_page.evaluate(
                 "(() => { const s = getComputedStyle(document.querySelector('main .kind-instance'));"
                 " return [s.backgroundColor, s.color]; })()")

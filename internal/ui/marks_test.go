@@ -13,7 +13,7 @@ import (
 // node draws an applied state through its outline class.
 func TestGraphKeepsTheAxesApart(t *testing.T) {
 	s := newSite(t, apitest.F1Broken(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/instances/default/podinfo").body)
+	main := mainOf(s.get(t, "/instances/default/podinfo?tab=graph").body)
 	node := regexp.MustCompile(`<a class="node kind-instance ([^"]*)"[^>]*>(?s:.*?)</a>`).FindStringSubmatch(main)
 	if node == nil {
 		t.Fatal("no instance node")

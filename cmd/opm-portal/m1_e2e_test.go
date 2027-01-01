@@ -6,8 +6,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,7 +33,7 @@ import (
 // stream, and checks what milestone 1 promises: the Platform shows the
 // accepted and the refused claim, the instance list keeps Applied and
 // Health apart, an image break turns Health Degraded within seconds while
-// Applied stays, a CLI-owned instance reads Managed externally, and a
+// Applied stays, a CLI-owned instance reads By the CLI, and a
 // namespace-scoped identity sees its namespace and locked items only.
 
 const (
@@ -266,8 +268,10 @@ func (s m1Session) cliOwned(t *testing.T) {
 		t.Errorf("web/web: health %q over %d components; want a computed Healthy", mi.Health.State, len(mi.Components))
 	}
 	page := get(s.ctx, t, s.browser, s.base+"/instances/web/web", nil)
-	if page.status != http.StatusOK || !strings.Contains(page.body, "Managed externally") {
-		t.Errorf("the web/web page: %d, does not read Managed externally", page.status)
+	for _, want := range []string{"By the CLI", "opm-cli"} {
+		if page.status != http.StatusOK || !strings.Contains(page.body, want) {
+			t.Errorf("the web/web page: %d, does not read %s", page.status, want)
+		}
 	}
 }
 
@@ -334,7 +338,7 @@ func (s m1Session) restForbidden(t *testing.T) {
 			t.Errorf("%s: %d %.200s; want 403 forbidden", path, res.status, res.body)
 		}
 	}
-	if page := get(s.ctx, t, s.browser, s.base+"/installed", nil); !strings.Contains(page.body, "You may not list ModuleInstances in every namespace") {
+	if page := get(s.ctx, t, s.browser, s.base+"/installed", nil); !strings.Contains(page.body, `data-locked="instances"`) {
 		t.Errorf("the cluster-wide Installed list does not lock its instances")
 	}
 }
@@ -357,6 +361,11 @@ func (s m1Session) lockedObjects(t *testing.T) {
 	if objects == 0 || !mi.Health.Partial {
 		t.Errorf("podinfo: %d objects, partial %t; want its objects listed and its health partial", objects, mi.Health.Partial)
 	}
+	// The tree of the Overview holds each object with a lock, and no state.
+	overview := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo", nil)
+	if locked := lockedLines(overview.body); overview.status != http.StatusOK || locked != objects {
+		t.Errorf("podinfo's Overview: %d with %d locked objects in its tree; want 200 with %d", overview.status, locked, objects)
+	}
 	// Object rows live on the Resources tab (a table row with the row-locked
 	// class) and nodes on the Graph tab;
 	// each renders what the reader may not read locked.
@@ -368,6 +377,18 @@ func (s m1Session) lockedObjects(t *testing.T) {
 	if nodes := strings.Count(graph.body, `class="node kind-object locked`); graph.status != http.StatusOK || nodes != objects {
 		t.Errorf("podinfo's Graph tab: %d with %d locked object nodes; want 200 with %d", graph.status, nodes, objects)
 	}
+}
+
+// lockedLines counts the objects in the tree of an Overview that are locked
+// and show no state.
+func lockedLines(body string) int {
+	n := 0
+	for _, after := range regexp.MustCompile(`<li[^>]* data-node="obj:`).Split(body, -1)[1:] {
+		if line, _, _ := strings.Cut(after, "</li>"); strings.Contains(line, "Locked") && !strings.Contains(line, "Healthy") {
+			n++
+		}
+	}
+	return n
 }
 
 // streamScoped: on the stream, default's list is followed and the
@@ -444,6 +465,7 @@ func (s m1Session) imageBreak(t *testing.T, cfg *rest.Config) {
 	// applied, and Degraded stays while the Pod cannot pull.
 	events.holdApplied(t, 5*time.Second)
 	s.podPullWarningsShow(t)
+	s.overviewSaysWhatIsWrong(t)
 	var list v1.InstanceList
 	getJSON(s.ctx, t, s.browser, s.api("/instances?namespace=default"), &list)
 	for i := range list.Items {
@@ -452,6 +474,40 @@ func (s m1Session) imageBreak(t *testing.T, cfg *rest.Config) {
 			t.Errorf("podinfo in the list: applied %q, health %q; want Applied and Degraded", it.Reconcile.State, it.Health.State)
 		}
 	}
+}
+
+// overviewSaysWhatIsWrong: while the image is broken, the page of podinfo
+// begins with the sentence, and "Show the Pod" opens the details of the Pod
+// that cannot pull it, with the message of the cluster.
+func (s m1Session) overviewSaysWhatIsWrong(t *testing.T) {
+	t.Helper()
+	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo", nil)
+	trouble := between(page.body, `data-by="health"`, "</article>")
+	for _, want := range []string{"A container image cannot be pulled", brokenTag} {
+		if page.status != http.StatusOK || !strings.Contains(trouble, want) {
+			t.Errorf("podinfo's Overview: %d, the part for the health lacks %q:\n%s", page.status, want, trouble)
+		}
+	}
+	m := regexp.MustCompile(`href="([^"]+)"[^>]*>\s*Show the Pod\s*<`).FindStringSubmatch(trouble)
+	if m == nil {
+		t.Error("podinfo's Overview has no link \"Show the Pod\"")
+		return
+	}
+	details := between(get(s.ctx, t, s.browser, s.base+html.UnescapeString(m[1]), nil).body, `id="details"`, "</aside>")
+	if !strings.Contains(details, "Pod") || !strings.Contains(details, brokenTag) {
+		t.Errorf("%s does not open the details of the Pod that cannot pull its image:\n%s", m[1], details)
+	}
+}
+
+// between is what stands in body from the first from to the next to after it,
+// or nothing.
+func between(body, from, to string) string {
+	_, after, found := strings.Cut(body, from)
+	if !found {
+		return ""
+	}
+	part, _, _ := strings.Cut(after, to)
+	return part
 }
 
 // podPullWarningsShow (align-owner-pages, 6.4): while the image is broken,
