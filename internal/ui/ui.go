@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -125,7 +124,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		return
 	}
 	layout := layoutOf(name)
-	if boosted(r) && layout != layoutAt(r.Header.Get("HX-Current-URL")) {
+	if boosted(r) && layout != r.Header.Get(frameHeader) {
 		// The page that is open has the other look, so its frame and its
 		// stylesheet cannot take this one: the browser loads it whole.
 		w.Header().Set("HX-Redirect", r.URL.RequestURI())
@@ -156,28 +155,10 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 // boosted says that a link or a form of an open page asked for the page.
 func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true" }
 
-// layoutAt is the layout of the page open at address.
-func layoutAt(address string) string {
-	u, err := url.Parse(address)
-	if err != nil {
-		return layoutOf("")
-	}
-	if u.Path == installedFilters.Path {
-		return layoutOf("installed")
-	}
-	// An app is /instances/<namespace>/<name> or /packages/..., and its
-	// Overview is the page of every address that names no other tab.
-	at := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(at) == 3 && (at[0] == instanceKind.Path || at[0] == packageKind.Path) {
-		for _, t := range ownerTabsFor(true) {
-			if t.Name != tabOverview && t.Name == u.Query().Get("tab") {
-				return layoutOf("owner")
-			}
-		}
-		return layoutOf("app")
-	}
-	return layoutOf("")
-}
+// frameHeader names the layout of the page that is open. The page says it
+// itself, because an address does not: a page that could not be shown stands
+// at the address of another one.
+const frameHeader = "OPM-Portal-Frame"
 
 // renderFragment writes one fragment template: alone for htmx, inside the
 // layout for a plain request, so every fragment link also works without

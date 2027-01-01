@@ -147,6 +147,10 @@ func controllerStanding(r v1.Reconcile) standing {
 // healthStanding is what the portal sees running.
 func healthStanding(h v1.Health) standing {
 	w, title := wordOf(healthWords, h.State)
+	// What was read is healthy, and what was not read can be anything.
+	if w.Circle == circleDone && leftOut(h) {
+		w.Circle, title = circleUnknown, "Some objects could not be read"
+	}
 	var notes []string
 	if h.Partial {
 		notes = append(notes, "partial")

@@ -32,7 +32,8 @@ holds the shapes in a test.
 
 A page that is rebuilt uses the template `layout`, `loom.css` and `portal.css`. Any other uses
 `layout-old` and `old.css`. A boosted link from one frame to the other gets `HX-Redirect`, so the
-browser loads the page whole. The last section removes the old frame.
+browser loads the page whole. The open page names its frame in the header `OPM-Portal-Frame`. Its
+address does not tell it, because the sign-in page can stand at any address. The last section removes the old frame.
 
 ### One group for each app
 

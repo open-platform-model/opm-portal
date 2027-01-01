@@ -145,8 +145,9 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
 ### Requirement: Every app is in one group
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or
 Stuck, Health is Degraded or Missing, or a claim is refused. Not known: one of the two states or a
-claim is not known, or the reader may not read the claim. On its way: Applying, Progressing, or a
-claim that waits. Suspended: the app is suspended. All is well: everything else.
+claim is not known, or an object that counts for Health or a claim could not be read. On its way:
+Applying, Progressing, or a claim that waits. Suspended: the app is suspended. All is well:
+everything else.
 
 #### Scenario: A suspended app that is healthy
 
@@ -162,6 +163,11 @@ claim that waits. Suspended: the app is suspended. All is well: everything else.
 
 - **WHEN** an instance is owned by the CLI and its health is Unknown
 - **THEN** it is in the group "Not known"
+
+#### Scenario: An object that the reader may not read
+
+- **WHEN** the objects of an app that the reader may read are Healthy, and it may not read another one
+- **THEN** the app is in the group "Not known", and the circle of its Health is dashed
 
 ### Requirement: Installed filters by one state
 Installed SHALL offer a search, Namespace, State and Kind, and behind "More" Uses, "Managed by" and

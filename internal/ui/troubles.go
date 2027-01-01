@@ -94,6 +94,8 @@ type cause struct {
 	ref       v1.ObjectRef
 	component string
 	health    v1.ObjectHealth
+	// podsUnread: the Pods below it could not be read.
+	podsUnread bool
 	// siblings are the other Pods below the same object.
 	siblings []v1.RuntimeChild
 	depth    int
@@ -143,7 +145,7 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 				continue
 			}
 			if o.Health != nil && badHealth(o.Health.State) {
-				causes = append(causes, cause{ref: o.Ref, component: comps[i].Name, health: *o.Health})
+				causes = append(causes, cause{ref: o.Ref, component: comps[i].Name, health: *o.Health, podsUnread: o.ChildrenUnread})
 			}
 			locked = locked || o.ChildrenUnread
 			for k := range o.InventoryObject.Children {
@@ -177,9 +179,12 @@ func healthTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 		return t
 	}
 	c := &causes[0]
-	t.Title, t.Reason, t.Message = c.health.Title, c.health.Reason, c.health.Message
+	t.Title, t.Reason, t.Next, t.Message = c.health.Title, c.health.Reason, c.health.NextStep, c.health.Message
 	if c.health.Reason == "" {
 		t.Notes = append(t.Notes, "The cluster gives no reason.")
+	}
+	if c.podsUnread {
+		t.Notes = append(t.Notes, "Its Pods could not be read, and one of them can be the cause.")
 	}
 	if isPod(c.ref) {
 		t.Notes = append(t.Notes, siblingNote(c)...)

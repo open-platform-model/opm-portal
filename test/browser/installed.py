@@ -25,7 +25,7 @@ circles     The color, the line and the gaps of each circle are the ones that Lo
             light and in dark.
 live        An app that breaks changes in place, without a reload, and keeps its place. After a reload
             it stands first. A new app comes in where the server puts it, one that is gone goes, and
-            the count follows.
+            the count and the numbers in the filter State follow.
 row         A press on any cell opens the app.
 frames      A press on a page in the side, and on the phone in the bar, opens it in its own frame, and
             both mark it. Back returns to Installed.
@@ -322,6 +322,9 @@ class Run:
             self.need("tbody[data-keep-order]", "list that keeps its order")
             self.live()
             page.evaluate("window.__same = 1")
+            state = "() => [...document.querySelector('form[data-filters] select[name=state]').options].map((o) => o.text)"
+            first = page.evaluate(state)
+            self.check("Something is wrong (1)" in first and "Health: Degraded (1)" not in first, f"one app is wrong before, and none is Degraded ({first})")
             before = self.rows()
             want = ["instance/default/backup-consumer", "instance/default/backup-provider", "instance/default/podinfo"]
             self.check([r["key"] for r in before] == want and before[-1]["health"] == {"word": "Healthy", "circle": "done"}, f"the last app is well before it breaks ({before[-1]})")
@@ -332,7 +335,10 @@ class Run:
             self.check([r["key"] for r in after] == want, f"the app that broke keeps its place ({[r['key'] for r in after]})")
             self.check(after[-1]["health"] == {"word": "Degraded", "circle": "error"} and after[-1]["controller"]["word"] == "Applied" and after[-1]["group"] == "wrong", f"its circle and its word change ({after[-1]})")
             self.check(page.evaluate("window.__same") == 1, "the page was not loaded again")
+            shown = page.evaluate(state)
+            self.check("Something is wrong (2)" in shown and "Health: Degraded (1)" in shown, f"the numbers in the filter State follow, and a new word comes in ({shown})")
             page.reload(wait_until="load")
+            self.check(shown == page.evaluate(state), "a reload shows the same options")
             self.check(self.keys()[0] == "instance/default/podinfo", f"after a reload it stands first ({self.keys()})")
 
             self.ctl("render", mode="ok")
@@ -425,6 +431,7 @@ class Run:
         page.locator("main form [name=state]").select_option("wrong")
         page.locator("main form [name=q]").fill("pod")
         page.locator("main form button[type=submit]").click()
+        self.until(lambda: "state=wrong" in page.url, "the address of the sent form")
         page.wait_for_load_state("load")
         self.check("state=wrong" in page.url and page.locator("#list tbody tr").count() == 1, f"the form sends without script ({page.url})")
 
