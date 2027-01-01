@@ -1,5 +1,21 @@
 ## ADDED Requirements
 
+### Requirement: A document waits once for a cluster that does not answer
+When an access review or a read of a document runs into its time limit, the portal SHALL ask nothing more for that document: each later
+question SHALL fail at once and count as one that could not be made, and a decision that is held SHALL still count. Nothing of this SHALL be
+remembered for the next document. Source: portal:D6:R4.
+
+#### Scenario: A list of many apps
+
+- **WHEN** the cluster stops answering, and a caller whose right to list the instances is held reads the list
+- **THEN** one review runs into its time limit, and no other is asked
+- **AND** the list has each app, with a health that says what could not be read
+
+#### Scenario: The cluster is back
+
+- **WHEN** the same caller reads the list after the cluster answers again
+- **THEN** the health of each app is whole
+
 ### Requirement: A known reason has a short title
 For a reason that the portal explains as a failure, the read API SHALL serve a short `title` beside `meaning` on a condition, and a
 `title` on the health of an object. Where a person can act on the reason, the health of an object

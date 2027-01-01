@@ -52,7 +52,7 @@ SemVer: MINOR. The read API only grows. On the 0.x line it ships as `feat(ui)`.
 ### Modified Capabilities
 
 - `web-ui`: the frame, Installed and its filters, the page of an app, and the pages for providers and catalogs.
-- `read-api`: a short title for a known reason, and the document of the app itself.
+- `read-api`: a short title for a known reason, and the document of the app itself, and one wait for a cluster that does not answer.
 
 ## Enhancement
 

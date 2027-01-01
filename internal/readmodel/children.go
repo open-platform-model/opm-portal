@@ -149,16 +149,17 @@ func (m *Model) listedChildren(ctx context.Context, namespace string) ([]*unstru
 	if ok && now.Before(cached.at.Add(m.cfg.ChildrenTTL)) {
 		return cached.objects, cached.access
 	}
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	limited, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	listing := childListing{at: now, access: health.AccessOK}
 	for _, r := range childResources {
-		if !m.readerMay(ctx, "list", r, namespace, "") {
+		if !m.readerMay(limited, "list", r, namespace, "") {
 			listing = childListing{at: now, access: health.AccessNotReadable}
 			break
 		}
-		list, err := m.cfg.Dynamic.Resource(r).Namespace(namespace).List(ctx, metav1.ListOptions{LabelSelector: instanceNameLabel})
+		list, err := m.cfg.Dynamic.Resource(r).Namespace(namespace).List(limited, metav1.ListOptions{LabelSelector: instanceNameLabel})
 		if err != nil {
+			authz.Waited(ctx, err)
 			listing = childListing{at: now, access: health.AccessNotReadable}
 			break
 		}
@@ -166,6 +167,10 @@ func (m *Model) listedChildren(ctx context.Context, namespace string) ([]*unstru
 			strip(&list.Items[i])
 			listing.objects = append(listing.objects, &list.Items[i])
 		}
+	}
+	if ctx.Err() != nil && listing.access != health.AccessOK {
+		// Nobody waited for the answer, so it says nothing about the namespace.
+		return nil, listing.access
 	}
 	m.mu.Lock()
 	m.childList[namespace] = listing

@@ -221,6 +221,16 @@ type Reviews struct {
 	rule  Rule
 	fail  bool // every review fails, as an unreachable API server would
 	asked []authorizationv1.ResourceAttributes
+	// silent names the reviews that run into their time limit.
+	silent func(authorizationv1.ResourceAttributes) bool
+}
+
+// SetSilent lets every later review that fn names run into its time limit, as
+// under a cluster that does not answer. Nil ends that.
+func (r *Reviews) SetSilent(fn func(authorizationv1.ResourceAttributes) bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.silent = fn
 }
 
 // SetFail makes every later review fail, or work again.
@@ -262,7 +272,11 @@ func NewChecker(t testing.TB, self authz.Identity, fn Rule, opts authz.Options) 
 		r.mu.Lock()
 		r.asked = append(r.asked, ra)
 		allowed, fail := r.rule(self.Username, ra), r.fail
+		silent := r.silent != nil && r.silent(ra)
 		r.mu.Unlock()
+		if silent {
+			return true, nil, fmt.Errorf("posting the review: %w", context.DeadlineExceeded)
+		}
 		if fail {
 			return true, nil, errors.New("connection refused")
 		}

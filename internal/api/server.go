@@ -274,7 +274,9 @@ func (s *Server) document(serve func(*Server, context.Context, Principal, *http.
 			writeProblem(w, r, s.log, &apiError{status: http.StatusUnauthorized, code: v1.CodeUnauthenticated, detail: detailUnauthenticated})
 			return
 		}
-		doc, err := serve(s, r.Context(), p, r)
+		ctx, stop := authz.OneWait(r.Context())
+		doc, err := serve(s, ctx, p, r)
+		stop()
 		if err == nil {
 			doc, err = s.forMode(doc)
 		}

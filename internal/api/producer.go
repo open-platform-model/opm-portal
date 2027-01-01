@@ -176,6 +176,8 @@ func (p *producer) item(t stream.Topic) (stream.Item, bool) {
 // render runs the topic's GET for who. An object that does not exist
 // renders as Removed.
 func (p *producer) render(ctx context.Context, who authz.Identity, t stream.Topic) (any, error) {
+	ctx, stop := authz.OneWait(ctx)
+	defer stop()
 	s := p.s
 	tg := targetOf(t)
 	var doc any

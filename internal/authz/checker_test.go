@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -408,4 +409,47 @@ func TestIdentityKeyIsCanonical(t *testing.T) {
 		}
 		seen[id.key()] = i
 	}
+}
+
+// TestOneWait: the first review of a document that runs into its time limit is
+// the last one that is waited for. What the cache holds still counts, and the
+// next document asks again.
+func TestOneWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const limit = 5 * time.Second
+		backend := &fakeDecider{allowed: true}
+		c := newChecker(backend, Options{Timeout: limit, TTL: time.Hour})
+		if _, err := c.Check(t.Context(), alice, getDeployment("held", "web")); err != nil {
+			t.Fatal(err)
+		}
+		backend.block = true
+		for range 2 {
+			ctx, stop := OneWait(t.Context())
+			asked, start := backend.calls.Load(), time.Now()
+			for _, ns := range []string{"a", "b", "c", "d"} {
+				g, err := c.Check(ctx, alice, getDeployment(ns, "web"))
+				requireDenial(t, g, err, CodeUnavailable)
+			}
+			if _, err := c.Check(ctx, alice, getDeployment("held", "web")); err != nil {
+				t.Errorf("a decision that is held: %v", err)
+			}
+			if took := time.Since(start); took != limit {
+				t.Errorf("five checks took %s, want %s", took, limit)
+			}
+			if n := backend.calls.Load() - asked; n != 1 {
+				t.Errorf("the backend was asked %d times, want once", n)
+			}
+			stop()
+		}
+		// Any other failure says nothing about the next review.
+		backend.block, backend.err = false, errors.New("connection refused")
+		ctx, stop := OneWait(t.Context())
+		defer stop()
+		g, err := c.Check(ctx, alice, getDeployment("a", "web"))
+		requireDenial(t, g, err, CodeUnavailable)
+		backend.err = nil
+		if _, err := c.Check(ctx, alice, getDeployment("b", "web")); err != nil {
+			t.Errorf("after another failure: %v", err)
+		}
+	})
 }
