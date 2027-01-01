@@ -135,8 +135,16 @@ func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
 			if !strings.Contains(li, `<p class="cond-meaning">`) || !strings.Contains(li, `<p class="cond-next">`) {
 				t.Errorf("no meaning or no next step:\n%s", li)
 			}
-			if applied := between(main, `id="applied-card"`, "</section>"); !strings.Contains(applied, `<span class="sb-word">Applied</span>`) {
+			applied := between(main, `id="applied-card"`, "</section>")
+			if !strings.Contains(applied, `<span class="sb-word">Applied</span>`) {
 				t.Errorf("the Applied card does not read Applied:\n%s", applied)
+			}
+			// Scenarios: The controller may not watch the objects; Nothing to note
+			// Fails when: the card has no line with the reason and its meaning, or has one for InSync.
+			meaning := strings.TrimPrefix(between(li, `<p class="cond-meaning">`, "</p>"), `<p class="cond-meaning">`)
+			line := `<p class="sb-note">Drifted: ` + reason + ". " + meaning + "</p>"
+			if want := reason == "WatchForbidden"; strings.Contains(applied, line) != want || strings.Contains(applied, "Drifted: ") != want {
+				t.Errorf("the Applied card notes %s = %v, want %v:\n%s", reason, !want, want, applied)
 			}
 		})
 	}

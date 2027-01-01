@@ -22,10 +22,16 @@ looked through all conditions and took the first with that reason, which could b
 Nothing differs, and changes are still found, only later. So the tone is `informational`, like
 `Drifted=True`, and the applied state does not change.
 
-### The next step of a failed Job names a changed Job
-A Job with `ttlSecondsAfterFinished` that is gone counts as finished, and the controller does not create
-it again while the render is the same. So "delete the Job" would not run it again. A render with another
-Job does.
+### The notes stand on the Applied card
+The read API serves them beside the applied state, and no page drew them. One line for each, under the
+sentence of the state, with the condition, its reason and its meaning. The next step stays in the list of
+conditions, as for the state itself. Opening the list by default was the other option: it makes every
+page long, also when nothing is to be said.
+
+### The next step of a failed Job tells two kinds of Jobs apart
+The controller creates a deleted Job again, for an instance and for a package. A Job with
+`ttlSecondsAfterFinished` that is gone counts as finished, and is created again only when the render
+changes it. Both were seen on a cluster. So "delete the Job" alone would be wrong for the second kind.
 
 ## Interface
 

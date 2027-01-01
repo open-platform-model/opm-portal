@@ -7,16 +7,31 @@ type Explanation struct {
 	NextStep string
 }
 
-// Explain returns the explanation for a reason at a condition of the given
-// type. A reason the portal does not know returns false; callers show it raw.
-func Explain(_, reason string) (Explanation, bool) {
+// Explain returns the explanation for reason at a condition of conditionType.
+// A reason the portal does not know returns false; callers show it raw.
+func Explain(conditionType, reason string) (Explanation, bool) {
+	if e, ok := typedExplanations[conditionType][reason]; ok {
+		return e, true
+	}
 	e, ok := reasonExplanations[reason]
 	return e, ok
 }
 
+// typedExplanations holds the reasons that say something else at one
+// condition type than at the others, by type and reason.
+var typedExplanations = map[string]map[string]Explanation{
+	conditionDrifted: {
+		// At Reconciling and Ready the reason says that the package waits.
+		"DependencyNotHealthy": {
+			Meaning:  "Whether an object was changed by hand is not known. A new version waits for another package, and the controller was restarted meanwhile, so changes are not looked for until the new version is applied.",
+			NextStep: "Repair the package that the Reconciling condition names. This package then goes on by itself.",
+		},
+	},
+}
+
 // reasonExplanations holds one row per reason the controller writes into a
-// condition. The test suite compares its keys with the controller's reason
-// constants.
+// condition, with its text at every condition type without a row of its own.
+// The test suite compares its keys with the controller's reason constants.
 var reasonExplanations = map[string]Explanation{
 	// Progress and success.
 	"Progressing": {
@@ -36,7 +51,19 @@ var reasonExplanations = map[string]Explanation{
 	},
 	"DriftDetected": {
 		Meaning:  "Some applied objects differ from what the controller applied last.",
-		NextStep: "Inspect the drifted objects; the next reconcile reapplies them.",
+		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. With Report, or without the setting, it stays at least until the next apply.",
+	},
+	"DriftUndoGivenUp": {
+		Meaning:  "An object was changed again after each undo, or the API server refused each undo, so the controller stopped putting that object back. It still puts the others back.",
+		NextStep: "Decide who sets the field that the message names. Stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. To make the controller try again, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
+	},
+	"InSync": {
+		Meaning:  "No object differs from what the module describes, apart from the fields that the annotation opmodel.dev/unmanaged-fields leaves alone.",
+		NextStep: "Nothing to do, unless the message names a line of opmodel.dev/unmanaged-fields that matches no field: correct that line on the object.",
+	},
+	"WatchForbidden": {
+		Meaning:  "No object differs now, but the controller may not watch the objects. It finds a change made by hand only at its regular check, not within seconds.",
+		NextStep: "Give the ServiceAccount that the message names the rights list and watch on the kinds it names. This report then goes away by itself.",
 	},
 
 	// ModuleInstance and ModulePackage failures.
@@ -56,9 +83,28 @@ var reasonExplanations = map[string]Explanation{
 		Meaning:  "Two or more rendered objects share one Kubernetes identity, so nothing was applied.",
 		NextStep: "Remove or rename one of the components the message names.",
 	},
+	"DuplicateOwner": {
+		Meaning:  "Another ModuleInstance or ModulePackage already applies this same instance, so nothing was applied.",
+		NextStep: "Keep one of the two. To remove the other without its objects, set its spec.prune to false and delete it.",
+	},
+	"WaitingForRender": {
+		Meaning: "The controller renders only a few modules at a time, and this one waits for its turn.",
+	},
 	"ApplyFailed": {
 		Meaning:  "Applying the rendered objects failed.",
 		NextStep: "Read the message; a Forbidden error usually means the applying ServiceAccount lacks permissions, for example for cluster-scoped objects.",
+	},
+	"ApplyRefused": {
+		Meaning:  "An object of the module exists already and belongs to something else, or is being deleted, so nothing was applied. The controller retries.",
+		NextStep: "Read the message: it names each object, why it was refused, and the annotation opmodel.dev/adopt that lets this instance or package take it over.",
+	},
+	"DiskRefused": {
+		Meaning:  "The new version would start a StatefulSet on another disk than the one that holds its data, so nothing was applied or deleted. The controller retries.",
+		NextStep: "Follow the message: it names the claims and how to move the data. Or go back to the earlier version.",
+	},
+	"IdentityChangeUnsettled": {
+		Meaning:  "The module path was changed again before an earlier change of it was finished, so nothing was applied or deleted.",
+		NextStep: "Restore the earlier module path, wait until Ready is True, then change the path again.",
 	},
 	"PruneFailed": {
 		Meaning:  "Objects no longer rendered could not be deleted.",
@@ -71,6 +117,13 @@ var reasonExplanations = map[string]Explanation{
 	"DeletionSAMissing": {
 		Meaning:  "Deletion is blocked: the ServiceAccount needed to prune the objects is gone.",
 		NextStep: "Restore the ServiceAccount, set spec.prune to false and delete again, or annotate the object with opm.dev/force-delete-orphan=true to leave the objects behind.",
+	},
+	"DeletionInProgress": {
+		Meaning: "This object is being deleted. Every delete was sent, and the controller waits until the objects are gone.",
+	},
+	"DeletionBlocked": {
+		Meaning:  "This object is being deleted, and its objects are not gone after a long time, or the controller cannot check whether they are.",
+		NextStep: "Remove what holds the objects that the message names, or restore the rights it names. To leave the objects in the cluster, set spec.prune to false.",
 	},
 	"SelfManagementRefused": {
 		Meaning:  "This instance deploys the controller itself, which the controller never manages.",
@@ -100,6 +153,14 @@ var reasonExplanations = map[string]Explanation{
 		Meaning:  "Removing this provider, or a contract it provides, is refused while instances still demand it.",
 		NextStep: "Remove the dependent instances the message names first.",
 	},
+	"ProviderUpgradeRefused": {
+		Meaning:  "The new version holds a registration that would be refused, and other instances would lose their provider, so nothing was applied.",
+		NextStep: "Correct what the message names, or go back to the earlier version. The controller checks again by itself.",
+	},
+	"ProviderUpgradePending": {
+		Meaning:  "The registration in the new version cannot be checked now, and other instances depend on it, so nothing was applied.",
+		NextStep: "Read the message for the cause. The controller checks again by itself.",
+	},
 
 	// Health of the applied objects, as the controller judges it.
 	"RolledOut": {
@@ -108,6 +169,10 @@ var reasonExplanations = map[string]Explanation{
 	"NotRolledOut": {
 		Meaning:  "An object of the inventory is not healthy yet, or does not exist.",
 		NextStep: "Open the objects that are not ready and read their conditions and events.",
+	},
+	"JobFailed": {
+		Meaning:  "A Job ended in failure, and Kubernetes does not start it again.",
+		NextStep: "Read the log and the events of the Job that the message names, and repair the cause. Then delete the Job, and the controller creates it again. A Job with ttlSecondsAfterFinished is not created again: Kubernetes removes it after that time, and it runs again only when a new version or new values change it.",
 	},
 	"ProgressDeadlineExceeded": {
 		Meaning:  "A Deployment reports that its rollout stalled past its progress deadline.",
@@ -141,6 +206,10 @@ var reasonExplanations = map[string]Explanation{
 	"DependenciesNotReady": {
 		Meaning:  "A package this one depends on is not ready yet.",
 		NextStep: "Look at the packages in spec.dependsOn.",
+	},
+	"DependencyNotHealthy": {
+		Meaning:  "This package, or its new version, waits until a package in spec.dependsOn is healthy. What is already installed keeps running.",
+		NextStep: "Look at the package that the message names. This one goes on by itself when that one is healthy.",
 	},
 
 	// Platform.

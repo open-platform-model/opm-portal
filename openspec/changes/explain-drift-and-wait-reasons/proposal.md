@@ -20,8 +20,11 @@ Part of https://github.com/open-platform-model/.github/issues/57
   applied state. Every other `Drifted=False` stays `normal`.
 - The Applied card takes its sentence only from the conditions that decide the applied state. With one
   reason at two conditions it could show the wrong one.
-- Five reasons that the controller wrote before and the portal did not know get a row: `DiskRefused`,
-  `WaitingForRender`, `ProviderUpgradeRefused`, `ProviderUpgradePending` and `IdentityChangeUnsettled`.
+- The Applied card shows the notes of the applied state, each with its reason and meaning. The list of
+  conditions is folded, so a missing right or a change made by hand was not visible on the open page.
+- Nine reasons that the controller wrote before and the portal did not know get a row: `ApplyRefused`,
+  `DuplicateOwner`, `DeletionInProgress`, `DeletionBlocked`, `DiskRefused`, `WaitingForRender`,
+  `ProviderUpgradeRefused`, `ProviderUpgradePending` and `IdentityChangeUnsettled`.
 
 No field and no path of the read API changes, and the portal gets no control that writes.
 
@@ -44,7 +47,7 @@ None.
 
 - `health-evaluation`: an explanation can depend on the condition type, and `WatchForbidden` is a note.
 - `read-api`: the tone of `Drifted=False` with `WatchForbidden`.
-- `web-ui`: where the sentence of the Applied card comes from.
+- `web-ui`: where the sentence of the Applied card comes from, and the notes on that card.
 
 ## Impact
 

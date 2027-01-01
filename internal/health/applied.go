@@ -42,6 +42,7 @@ const (
 	reasonManagedExternally = "ManagedExternally"
 	reasonSuspended         = "Suspended"
 	reasonDependentsRemain  = "DependentsRemain"
+	reasonWatchForbidden    = "WatchForbidden"
 
 	controllerGroup = "opmodel.dev"
 )
@@ -80,7 +81,8 @@ type Applied struct {
 	// (Reconciling=True beside Ready=False).
 	Retrying bool
 	// Notes are informational conditions: ContractsFulfilled=False on a
-	// Platform, which is normal on a fresh install, and Drifted=True.
+	// Platform, which is normal on a fresh install, Drifted=True, and
+	// Drifted=False when the controller may not watch the objects.
 	Notes []Note
 }
 
@@ -162,10 +164,16 @@ func appliedNotes(conds map[string]Condition) []Note {
 	if c, ok := conds[conditionContractsFulfilled]; ok && c.Status == metav1.ConditionFalse {
 		notes = append(notes, c)
 	}
-	if c, ok := conds[conditionDrifted]; ok && c.Status == metav1.ConditionTrue {
+	if c, ok := conds[conditionDrifted]; ok && (c.Status == metav1.ConditionTrue || editsUnwatched(c)) {
 		notes = append(notes, c)
 	}
 	return notes
+}
+
+// editsUnwatched reports a Drifted=False that says more than "nothing differs":
+// the controller may not watch the objects, so it finds a change late.
+func editsUnwatched(c Condition) bool {
+	return c.Type == conditionDrifted && c.Status == metav1.ConditionFalse && c.Reason == reasonWatchForbidden
 }
 
 // conditions decodes status.conditions by type. A malformed entry is

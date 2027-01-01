@@ -15,3 +15,19 @@ portal:D3:R1/R4/R5, portal:D9:R1/R2, portal:D15:R2/R3/R4, portal:D8:R5/R6.
   the reason `DependencyNotHealthy`
 - **THEN** the Applied card shows the meaning of `Reconciling`, and the list of conditions shows each
   condition with its own meaning and next step
+
+## ADDED Requirements
+
+### Requirement: The Applied card shows the notes of the applied state
+The Applied card SHALL show each note of the applied state as a line with the condition's type, its
+reason and, when the portal explains the reason, its meaning. A note SHALL NOT change the card's word or
+colour. Source: portal:D3:R1/R7/R8.
+
+#### Scenario: The controller may not watch the objects
+- **WHEN** a browser opens the page of an applied instance with `Drifted=False/WatchForbidden`
+- **THEN** the Applied card reads Applied and shows a line that names `Drifted` and `WatchForbidden` with
+  its meaning
+
+#### Scenario: Nothing to note
+- **WHEN** a browser opens the page of an applied instance with `Drifted=False/InSync`
+- **THEN** the Applied card shows no line about `Drifted`
