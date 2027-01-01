@@ -155,6 +155,52 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .tree .standing[data-state=error]{font-weight:600;color:var(--error)}
 .tree li[aria-current]{position:relative;border-radius:var(--round-2);background:var(--act-tint);box-shadow:0 0 0 1px var(--act)}
 
+/* ---------- the graph ---------- */
+.graph>header{flex-wrap:wrap;gap:8px}
+.graph .shows{font-size:var(--second);color:var(--muted)}
+.graph .shows b{color:var(--ink)}
+.graph :is(.size,.zoom){display:inline-flex;align-items:center}
+.graph .size{gap:8px}
+.graph [data-zoom=one]{min-width:62px}
+.graph .enter,.graph .leave{display:inline-flex}
+.graph:not(.full) .leave,.graph.full .enter{display:none}
+.graph .view{max-height:calc(100vh - 230px);min-height:320px;overflow:auto;cursor:grab;outline:0}
+.graph .view:active{cursor:grabbing}
+.graph .diagram{display:block;width:max-content;min-width:100%;container-type:normal}
+.graph :is(.drawing,.heads){max-width:none;margin:0 auto;user-select:none}
+.graph :is(.drawing,.heads) text{text-anchor:start}
+/* The titles of the columns stay in sight above the boxes. */
+.graph .heads{display:block;height:auto;font:400 var(--second)/18px var(--letters);position:sticky;top:0;z-index:2;background:var(--surface);border-bottom:1px solid var(--hair)}
+.graph .heads .col-name{fill:var(--muted);font-size:var(--second);font-weight:600}
+.graph .drawing .wire{stroke:var(--quiet-line)}
+.graph .drawing .box{fill:var(--surface);stroke:var(--quiet-line)}
+.graph .drawing .under{fill:var(--strip)}
+.graph .drawing .box-error{stroke:var(--error)}
+.graph .drawing .dot-error{fill:var(--error)}
+.graph .drawing :is(.turn,.sign>svg:not(.state)){color:var(--muted)}
+.graph .drawing .pad{fill:transparent}
+.graph .drawing .faint{opacity:.35}
+.graph .drawing a{cursor:pointer;outline:0}
+.graph .drawing a:hover .box:not(.under,.box-error){stroke:var(--ink-2)}
+.graph .node:is(:focus-visible,[aria-current]) .box:not(.under){stroke-width:2.5}
+.graph .node:is(:focus-visible,[aria-current]) .box:not(.under,.box-error){stroke:var(--act)}
+/* Only the script zooms and fills the window. */
+:root:not(.opm-js) .graph .size{display:none}
+.graph .node[aria-current] .box:not(.under){fill:var(--act-tint)}
+.graph .fold-pods:is(:hover,:focus-visible) .pad{fill:var(--list)}
+.graph .fold-pods:focus-visible .pad{stroke:var(--act);stroke-width:2}
+.graph>footer{width:100%;padding:12px 16px;border-top:1px solid var(--hair)}
+.graph>footer .key li[data-is=main]::before{background:var(--surface)}
+.graph>.inside{padding:16px}
+.graph>.empty{margin:0 16px 16px}
+/* The full screen fills the window of the page. The details stand above it. */
+.graph.full{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;border:0;border-radius:0}
+.graph.full .view{flex:1;max-height:none}
+@media (min-width:1200px){
+  .overview:has(>#details)>.graph:not(.full){margin-right:472px}
+  .overview:has(>#details)>.graph.full{right:480px}
+}
+
 /* ---------- the details at the right ---------- */
 #details{z-index:30;width:480px}
 #details:focus{outline:0}

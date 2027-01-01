@@ -60,10 +60,18 @@ func tabHref(base string, q url.Values, name string) string {
 	}
 	if name == tabOverview {
 		out.Del("tab")
+		// The Overview has no spotlight, so the object has its details there.
+		if f := out.Get("focus"); f != "" && out.Get("node") == "" {
+			out.Set("node", f)
+		}
 		out.Del("focus")
 	}
-	if es := q["expand"]; len(es) > 0 && (name == tabOverview || name == tabGraph) {
-		out["expand"] = es
+	if name == tabOverview || name == tabGraph {
+		for _, k := range []string{"expand", "close"} {
+			if vs := q[k]; len(vs) > 0 {
+				out[k] = vs
+			}
+		}
 	}
 	if len(out) == 0 {
 		return base
@@ -140,7 +148,9 @@ type ownerView struct {
 	Cards    ownerCards
 	plat     platformRead
 
-	Graph        svgGraph
+	// Clear is the page without a selection, and Focused says that there is one.
+	Clear        string
+	Focused      bool
 	GraphProblem *v1.Problem
 	// Focus is the node the graph spotlights, Node the one the page
 	// selects; the panel shows Node, else Focus, else the resting node.
@@ -332,7 +342,8 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 			}
 			v.Tabs = append(v.Tabs, tab)
 		}
-		if v.Problem == nil && v.Tab != tabOverview {
+		frame := v.Tab == tabOverview || v.Tab == tabGraph
+		if v.Problem == nil && !frame {
 			h.ownerTabsOf(r, &v)
 		}
 		topics := []string{v.Topic, "events:" + v.Topic}
@@ -345,24 +356,12 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 			topics = append(topics, "instances")
 		}
 		p := page{Title: k.Title + " " + ns + "/" + name, Nav: "installed", Topics: topics, Main: v}
-		if v.Tab == tabOverview {
-			p.Main = h.appOverview(r, &v)
+		if frame {
+			p.Main = h.appPage(r, &v)
 			h.render(w, r, problemStatus(v.Problem), "app", p)
 			return
 		}
 		h.render(w, r, problemStatus(v.Problem), "owner", p)
-	}
-}
-
-// finishGraph adds to the drawn graph what the document does not hold: no
-// frames when the page asks for the components ungrouped, and the ghost box
-// of an owner that has applied nothing.
-func (v *ownerView) finishGraph(q url.Values) {
-	if q.Get("group") == groupOff {
-		v.Graph.Frames = nil
-	}
-	if empty, fetched := v.nothingApplied(); empty {
-		v.Graph.addGhost(!fetched)
 	}
 }
 
@@ -379,9 +378,8 @@ func (v *ownerView) nothingApplied() (empty, fetched bool) {
 	return false, true
 }
 
-// selectInGraph draws the graph with the page's selection and spotlight,
-// folds the configuration components the graph folds, and sets the panel of
-// the Graph and Resources tabs.
+// selectInGraph reads the selection of the page, folds the configuration
+// components that the graph folds, and sets the panel of the tab Resources.
 func (h *Handler) selectInGraph(r *http.Request, v *ownerView, g *v1.Graph) {
 	q := r.URL.Query()
 	v.Focus, v.Node = q.Get("focus"), q.Get("node")
@@ -389,39 +387,17 @@ func (h *Handler) selectInGraph(r *http.Request, v *ownerView, g *v1.Graph) {
 	if n := restingNode(g); n != nil {
 		resting = n.ID
 	}
-	v.Graph = buildGraph(*g, graphParams{
-		ID: v.Kind.Topic + "-graph", Page: v.Base, Panel: v.Base + "/node",
-		Node: v.Node, Focus: v.Focus, Resting: resting,
-		Expanded: q["expand"], Ungrouped: q.Get("group") == groupOff,
-	})
-	v.Graph.FitGroup = q.Get("fit")
-	v.finishGraph(q)
 	v.Components, v.Configs = foldConfig(v.Components, g)
-	v.Graph.Clear = linkWithout(v.Base, q, selectionParams...)
-	if v.Tab == tabGraph || v.Tab == tabResources {
+	v.Clear = linkWithout(v.Base, q, selectionParams...)
+	if v.Tab == tabResources {
 		h.ownerPanel(r, v, g, resting)
 	}
 }
 
-// fetchGraph reads the graph document. With group=off it reads again with
-// every configuration group expanded, so the components show ungrouped.
+// fetchGraph reads the graph that the tabs of the old frame use, which folds no
+// component.
 func (h *Handler) fetchGraph(r *http.Request, path string, g *v1.Graph) *v1.Problem {
-	q := graphQuery(r)
-	if p := h.fetch(r, path, q, g); p != nil || r.URL.Query().Get("group") != groupOff {
-		return p
-	}
-	more := false
-	for i := range g.Nodes {
-		if n := &g.Nodes[i]; n.Group != nil && isConfigGroup(n.ID) {
-			q.Add("expand", n.ID)
-			more = true
-		}
-	}
-	if !more {
-		return nil
-	}
-	*g = v1.Graph{}
-	return h.fetch(r, path, q, g)
+	return h.fetch(r, path, plainGraphQuery(r), g)
 }
 
 // ownerTabsOf reads what the cards and the open tab show.
@@ -457,7 +433,7 @@ func (h *Handler) ownerTabsOf(r *http.Request, v *ownerView) {
 	}
 }
 
-// ownerPanel builds the details panel of the Graph and Resources tabs: the
+// ownerPanel builds the details panel of the tab Resources: the
 // selected node's (node wins over focus, as for the YAML default), else the
 // spotlit node's, else the node the graph rests on, which shows with no
 // spotlight, so the panel is never an empty placeholder.
@@ -471,9 +447,9 @@ func (h *Handler) ownerPanel(r *http.Request, v *ownerView, g *v1.Graph, resting
 		return
 	}
 	v.Panel = h.panel(r, g, shown, panelContext{owner: v.Kind, base: v.Base, firstContainer: v.firstContainer, self: v, resting: resting})
-	v.Graph.Focused = !v.PanelAtRest && !v.Panel.Missing
+	v.Focused = !v.PanelAtRest && !v.Panel.Missing
 	if !v.Panel.Resting {
-		v.Panel.Clear = v.Graph.Clear
+		v.Panel.Clear = v.Clear
 	}
 }
 

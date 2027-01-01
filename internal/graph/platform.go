@@ -44,6 +44,8 @@ type ProviderLookup struct {
 // name. There is no column of consumer instances: no recorded field says
 // which provider contract an instance demands (portal:D4:R3).
 func Platform(in PlatformInput, opts Options) Graph {
+	// Only an app has levels.
+	opts.Components = ""
 	b := newBuilder(ScopePlatform, platformTitles, opts)
 	p := in.Platform
 	plat := Node{

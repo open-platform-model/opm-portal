@@ -354,7 +354,13 @@ func graphDoc(g graph.Graph) v1.Graph {
 		Edges: make([]v1.GraphEdge, 0, len(g.Edges)),
 	}
 	for _, c := range g.Layout.Columns {
-		out.Layout.Columns = append(out.Layout.Columns, v1.GraphColumn{Title: c.Title, X: c.X})
+		out.Layout.Columns = append(out.Layout.Columns, v1.GraphColumn{Title: c.Title, X: c.X, Width: c.Width})
+	}
+	for _, f := range g.Layout.Frames {
+		out.Layout.Frames = append(out.Layout.Frames, v1.GraphFrame(f))
+	}
+	if f := g.Folding; f != nil {
+		out.Folding = &v1.GraphFolding{Folds: f.Folds, Shown: f.Shown, Total: f.Total}
 	}
 	for i := range g.Nodes {
 		out.Nodes = append(out.Nodes, graphNode(&g.Nodes[i]))
@@ -390,6 +396,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 		EndpointsReady:   n.EndpointsReady,
 		EndpointsUnread:  n.EndpointsUnread,
 		HiddenScaledDown: n.HiddenScaledDown,
+		Height:           n.Height,
 		Column:           n.Column,
 		Row:              n.Row,
 		X:                n.X,
@@ -397,6 +404,12 @@ func graphNode(n *graph.Node) v1.GraphNode {
 	}
 	if r := n.Ref; r != nil {
 		out.Ref = &v1.ObjectRef{Group: r.Group, Version: r.Version, Kind: r.Kind, Namespace: r.Namespace, Name: r.Name}
+	}
+	if f := n.Fold; f != nil {
+		out.Fold = &v1.GraphFold{
+			Open: f.Open, Objects: f.Objects, ObjectsState: string(f.ObjectsState),
+			Pods: f.Pods, PodsState: string(f.PodsState), Claim: string(f.Claim),
+		}
 	}
 	if h := n.Health; h != nil {
 		gh := v1.GraphHealth{State: string(h.State), Reason: h.Reason, Message: h.Message, Partial: h.Partial, NotLive: h.NotLive}

@@ -55,8 +55,8 @@ func Instance(d readmodel.InstanceDetail, opts Options) Graph {
 	root.RenderContracts = d.RenderContracts
 	b.claims = claimsByName(d.ProviderOf)
 	b.root = root.ID
-	b.add(root, colOwner)
-	if d.Module.Path != "" {
+	b.add(root, b.ownerColumn())
+	if d.Module.Path != "" && !b.byLevel() {
 		mod := Node{
 			ID:      moduleID(d.Module.Path, d.Module.Version),
 			Kind:    KindModule,
@@ -95,7 +95,7 @@ func Package(d readmodel.PackageDetail, src *readmodel.SourceState, opts Options
 		Path:    d.Path,
 	}
 	b.root = root.ID
-	b.add(root, colOwner)
+	b.add(root, b.ownerColumn())
 	if ref := d.Source; ref.Kind != "" && ref.Name != "" {
 		group, version := splitAPIVersion(ref.APIVersion)
 		if readmodel.SourceSupported(ref.Kind) {
@@ -116,7 +116,7 @@ func Package(d readmodel.PackageDetail, src *readmodel.SourceState, opts Options
 			Ref:   &Ref{Group: group, Version: version, Kind: ref.Kind, Namespace: srcNS, Name: ref.Name},
 		}
 		sourceNode(&n, src)
-		b.add(n, colComponent)
+		b.add(n, b.componentColumn())
 		b.edge(EdgeSourcedFrom, root.ID, n.ID)
 	}
 	for _, dep := range d.DependsOn {
@@ -127,7 +127,7 @@ func Package(d readmodel.PackageDetail, src *readmodel.SourceState, opts Options
 		ref := dep
 		ref.Namespace = depNS
 		n := Node{ID: packageID(depNS, dep.Name), Kind: KindPackage, Label: depNS + "/" + dep.Name, Ref: refOf(ref)}
-		b.add(n, colComponent)
+		b.add(n, b.componentColumn())
 		e := b.edge(EdgeDependsOn, root.ID, n.ID)
 		// The controller refuses a dependency in another namespace
 		// (opm-controller modulepackage_types.go dependsOn), so the edge is
@@ -184,6 +184,10 @@ func instanceNode(it readmodel.InstanceItem) Node {
 // node, unless the group is expanded. A component that holds a
 // TransformerRegistration is never folded.
 func (b *builder) inventory(owner string, components []readmodel.Component) {
+	if b.byLevel() {
+		b.inventoryByLevel(owner, components)
+		return
+	}
 	families := make([]Family, len(components))
 	objects := map[Family]int{}
 	for i := range components {
@@ -340,9 +344,33 @@ func sortedKindCounts(counts []KindCount) []KindCount {
 	return counts
 }
 
+// ownerColumn and componentColumn are where the owner and its components
+// stand, in a graph by level and in any other.
+func (b *builder) ownerColumn() int {
+	if b.byLevel() {
+		return atOwner
+	}
+	return colOwner
+}
+
+func (b *builder) componentColumn() int {
+	if b.byLevel() {
+		return atComponent
+	}
+	return colComponent
+}
+
 // object adds one inventory object below its component, and its runtime
 // children below it.
 func (b *builder) object(comp string, o *readmodel.InventoryObject) {
+	n := b.objectNode(o)
+	n.HiddenScaledDown = b.children(o.Children)
+	b.add(n, colObject)
+	b.edge(EdgeOwns, comp, n.ID)
+}
+
+// objectNode is the node of an inventory object.
+func (b *builder) objectNode(o *readmodel.InventoryObject) Node {
 	n := Node{
 		ID:             objectID(o.Ref),
 		Kind:           KindObject,
@@ -360,9 +388,7 @@ func (b *builder) object(comp string, o *readmodel.InventoryObject) {
 	if o.Ref.Group == opmGroup && o.Ref.Kind == kindTransformer {
 		n.Registration = b.registration(o.Ref.Name)
 	}
-	n.HiddenScaledDown = b.children(o.Children)
-	b.add(n, colObject)
-	b.edge(EdgeOwns, comp, n.ID)
+	return n
 }
 
 // claimsByName indexes an owner's provider claims by registration name.
@@ -418,15 +444,7 @@ func (b *builder) children(children []readmodel.RuntimeChild) int {
 		if grouped[cid] {
 			continue
 		}
-		n := Node{
-			ID:       cid,
-			Kind:     KindRuntime,
-			Label:    c.Ref.Name,
-			Ref:      refOf(c.Ref),
-			Access:   health.AccessOK,
-			Health:   objectHealth(c.Health),
-			Replicas: c.Replicas,
-		}
+		n := runtimeNode(c)
 		if owner := objectID(c.Owner); c.Ref.Kind == kindPod && len(podsUnder[owner]) > podGroupThreshold {
 			n.MemberOf = groupID(GroupPods, owner)
 		}
@@ -434,6 +452,37 @@ func (b *builder) children(children []readmodel.RuntimeChild) int {
 		b.edge(EdgeControls, objectID(c.Owner), cid)
 	}
 	return hiddenScaledDown
+}
+
+// runtimeNode is the node of a runtime child.
+func runtimeNode(c *readmodel.RuntimeChild) Node {
+	return Node{
+		ID:       objectID(c.Ref),
+		Kind:     KindRuntime,
+		Label:    c.Ref.Name,
+		Ref:      refOf(c.Ref),
+		Access:   health.AccessOK,
+		Health:   objectHealth(c.Health),
+		Replicas: c.Replicas,
+	}
+}
+
+// podsNode is the group node of the Pods of one parent: the worst of their
+// states, and how many are in each.
+func podsNode(id string, pods []*readmodel.RuntimeChild) Node {
+	n := Node{
+		ID:     id,
+		Kind:   KindGroup,
+		Label:  plural(len(pods), "Pod", "Pods"),
+		Health: &Health{State: health.Healthy, Counts: &Counts{}},
+		Group:  &Group{Kind: GroupPods},
+	}
+	for _, p := range pods {
+		n.Health.State = health.Worst(n.Health.State, p.Health.State)
+		n.Health.Counts.addState(p.Health.State)
+		n.Group.Members = append(n.Group.Members, p.Ref.Name)
+	}
+	return n
 }
 
 // podGroups replaces the Pods of each parent holding more than
@@ -447,20 +496,10 @@ func (b *builder) podGroups(tree childTree, podsUnder map[string][]*readmodel.Ru
 		if len(pods) <= podGroupThreshold || b.expanded(gid) {
 			continue
 		}
-		g := Node{
-			ID:     gid,
-			Kind:   KindGroup,
-			Label:  plural(len(pods), "Pod", "Pods"),
-			Health: &Health{State: health.Healthy, Counts: &Counts{}},
-			Group:  &Group{Kind: GroupPods},
-		}
 		for _, p := range pods {
-			g.Health.State = health.Worst(g.Health.State, p.Health.State)
-			g.Health.Counts.addState(p.Health.State)
-			g.Group.Members = append(g.Group.Members, p.Ref.Name)
 			grouped[objectID(p.Ref)] = true
 		}
-		b.add(g, colObject+tree.depth(pods[0]))
+		b.add(podsNode(gid, pods), colObject+tree.depth(pods[0]))
 		b.edge(EdgeControls, owner, gid)
 	}
 	return grouped

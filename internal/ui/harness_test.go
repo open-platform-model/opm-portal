@@ -93,6 +93,12 @@ func TestDevServe(t *testing.T) {
 	if os.Getenv("OPM_PORTAL_UI_DEV_HOLDER") != "" {
 		objs = apitest.F1PackageHolder(t)
 	}
+	switch os.Getenv("OPM_PORTAL_UI_DEV_APP") {
+	case "commerce":
+		objs = apitest.F1WithCommerce(t, false)
+	case "rollout":
+		objs = apitest.F1WithCommerce(t, true)
+	}
 	rule := apitest.AllowAll
 	if deny := os.Getenv("OPM_PORTAL_UI_DEV_DENY"); deny != "" {
 		rule = apitest.DenyResources(deny)

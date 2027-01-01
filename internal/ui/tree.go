@@ -84,23 +84,11 @@ func treeOf(g *v1.Graph, ln appLinks) treeView {
 	}
 	for _, kids := range b.children {
 		slices.SortStableFunc(kids, func(x, y *v1.GraphNode) int {
-			return cmp.Or(strings.Compare(configGroupOf(x), configGroupOf(y)), cmp.Compare(x.Row, y.Row), strings.Compare(x.ID, y.ID))
+			return cmp.Or(cmp.Compare(x.Row, y.Row), strings.Compare(x.ID, y.ID))
 		})
 	}
 	b.below(g.Root, 0)
 	return treeView{Lines: b.out}
-}
-
-// configGroupOf is the configuration group that n stands for or belongs to, or
-// empty. These groups stand last, open or closed, so that none moves when it
-// opens.
-func configGroupOf(n *v1.GraphNode) string {
-	for _, id := range []string{n.ID, n.MemberOf} {
-		if isConfigGroup(id) {
-			return id
-		}
-	}
-	return ""
 }
 
 // below writes what stands below the node id.
@@ -109,16 +97,32 @@ func (b *treeBuilder) below(id string, depth int) {
 		if n.MemberOf == "" || b.opened[n.MemberOf] {
 			if n.MemberOf == "" {
 				b.node(n, depth)
+				b.family(id, n, depth)
 			}
 			continue
 		}
-		// The members of an open group stand below its line.
+		if isConfigGroup(n.MemberOf) {
+			continue // its family writes it
+		}
+		// The Pods of an open group stand below its line.
 		b.opened[n.MemberOf] = true
 		b.out = append(b.out, b.openGroup(n.MemberOf, depth))
 		for _, m := range b.children[id] {
 			if m.MemberOf == n.MemberOf {
 				b.node(m, depth+1)
 			}
+		}
+	}
+}
+
+// family writes the components of an open family below its line.
+func (b *treeBuilder) family(parent string, n *v1.GraphNode, depth int) {
+	if n.Group == nil {
+		return
+	}
+	for _, m := range b.children[parent] {
+		if m.MemberOf == n.ID {
+			b.node(m, depth+1)
 		}
 	}
 }
@@ -133,7 +137,7 @@ func (b *treeBuilder) node(n *v1.GraphNode, depth int) {
 }
 
 func (b *treeBuilder) line(n *v1.GraphNode, depth int) treeRow {
-	l := treeRow{ID: n.ID, Depth: min(depth, maxDepth), Icon: nodeIcon(n), Name: n.Label, Href: b.ln.node(n.ID, ""), Current: b.ln.query.Get("node") == n.ID}
+	l := treeRow{ID: n.ID, Depth: min(depth, maxDepth), Icon: nodeIcon(n), Name: n.Label, Href: b.ln.node(n.ID), Current: b.ln.query.Get("node") == n.ID}
 	if n.Ref != nil {
 		l.Kind, l.Name = n.Ref.Kind, n.Ref.Name
 	}
@@ -141,18 +145,27 @@ func (b *treeBuilder) line(n *v1.GraphNode, depth int) treeRow {
 	case n.Group != nil:
 		l.Name, l.Small = groupName(n.Group, n.Label)
 		if n.Group.Kind != groupMore {
-			l.Group, l.Href = true, b.ln.toggle(n.ID)
+			l.folds(n.Fold != nil && n.Fold.Open, b.ln)
 		}
 	case n.Kind == kindComponent:
 		l.Component = true
-		objects := len(b.children[n.ID])
-		l.Small = countOf(objects, "object", "objects")
+		l.Small = countOf(len(b.children[n.ID]), "object", "objects")
+		if f := n.Fold; f != nil {
+			l.Small = heldIn(f)
+			l.folds(f.Open, b.ln)
+		}
 	case n.Replicas != nil && n.Access == v1.AccessOK:
 		l.Small = countOf(int(*n.Replicas), "replica", "replicas")
 	}
+	l.tell(n)
+	return l
+}
+
+// tell sets the state of the line and the reason for it.
+func (l *treeRow) tell(n *v1.GraphNode) {
 	if n.Access != "" && n.Access != v1.AccessOK {
 		l.Locked, l.Small = accessText(n.Access), ""
-		return l
+		return
 	}
 	if n.Health != nil && n.Health.Reason != "" && n.Health.State != healthHealthy {
 		l.Small = n.Health.Reason
@@ -162,24 +175,21 @@ func (b *treeBuilder) line(n *v1.GraphNode, depth int) treeRow {
 		l.Small = strings.TrimPrefix(l.Small+", partial", ", ")
 	}
 	l.State = nodeStanding(n)
-	return l
 }
 
-// openGroup is the line of a group whose members are shown. The document has
-// no node for it any more, so the line says only what the members say.
+// folds makes the line one that opens in place.
+func (l *treeRow) folds(open bool, ln appLinks) {
+	l.Group, l.Open, l.Icon, l.Href = true, open, "chevron-right", ln.toggle(l.ID, open)
+	if open {
+		l.Icon = "chevron-down"
+	}
+}
+
+// openGroup is the line of the Pods of an object that are shown one by one.
+// The document has no node for them, so the line has no state.
 func (b *treeBuilder) openGroup(id string, depth int) treeRow {
-	l := treeRow{ID: id, Depth: min(depth, maxDepth), Icon: "chevron-down", Group: true, Open: true, Href: b.ln.toggle(id), Current: b.ln.query.Get("node") == id}
-	ms := b.members[id]
-	if !isConfigGroup(id) {
-		l.Name = countOf(len(ms), "Pod", "Pods")
-		return l
-	}
-	objects := 0
-	for _, m := range ms {
-		objects += len(b.children[m.ID])
-	}
-	l.Name = firstOf(familyText[id[strings.LastIndex(id, "/")+1:]], "Configuration")
-	l.Small = countOf(len(ms), "component", "components") + ", " + countOf(objects, "object", "objects")
+	l := treeRow{ID: id, Depth: min(depth, maxDepth), Name: countOf(len(b.members[id]), "Pod", "Pods"), Current: b.ln.query.Get("node") == id}
+	l.folds(true, b.ln)
 	return l
 }
 
@@ -187,6 +197,7 @@ func (b *treeBuilder) openGroup(id string, depth int) treeRow {
 const (
 	kindComponent = "component"
 	groupMore     = "more"
+	groupPods     = "pods"
 	// edgeOwns is the edge from a component to an object it renders.
 	edgeOwns = "owns"
 )
@@ -207,8 +218,15 @@ func groupName(g *v1.GraphGroup, label string) (name, small string) {
 func countOf(n int, one, many string) string { return fmt.Sprintf("%d %s", n, plural(n, one, many)) }
 
 // nodeStanding is the state of a node in words: the claim of a registration,
-// the readiness of a source, or the health of anything else.
+// the readiness of a source, or the health of anything else. A component that
+// is folded does not look well while it holds a claim that is not accepted.
 func nodeStanding(n *v1.GraphNode) *standing {
+	if f := n.Fold; f != nil && !f.Open && f.Claim != "" {
+		s := claimNamed(v1.ProviderClaim{Access: v1.AccessOK, Verdict: f.Claim})
+		if n.Health == nil || badness(s.Circle) > badness(objectStanding(n.Health.State).Circle) {
+			return &s
+		}
+	}
 	switch {
 	case n.Registration != nil:
 		r := n.Registration
@@ -224,6 +242,11 @@ func nodeStanding(n *v1.GraphNode) *standing {
 		return &s
 	}
 	return nil
+}
+
+// badness orders the circles of two states of one thing.
+func badness(circle string) int {
+	return slices.Index([]string{circleDone, circleStopped, circleWork, circleUnknown, circleError}, circle)
 }
 
 // objectStanding is the health of one object.

@@ -2,7 +2,7 @@
 # https://github.com/emil-jacero/loom-design at the commit below. Nobody edits a copy: change it there,
 # copy it here, and name the new commit, in one diff.
 #
-# commit fdbe1bb2128c9564bf8cb345812f1e0f885bd3cf
+# commit 09934544794ee3dcd92b7ba297de71de236c2366
 62cffcfe97a8bf7b6ff712d12db733d44ef2e1bd3a5031327fb8e19bddebdebe  fonts/ibm-plex-sans-latin-400-normal.woff2
 c09c0ed844f80e985c8b465f0e463722188372f4d757d24ba813a9057fe19f4b  fonts/ibm-plex-sans-latin-500-normal.woff2
 c35138b6fb6c566cd7e4ea688ba7a4a3c9803a9023729c34f20033ddb918215b  fonts/ibm-plex-sans-latin-600-normal.woff2

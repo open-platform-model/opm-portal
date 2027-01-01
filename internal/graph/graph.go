@@ -135,20 +135,31 @@ type Graph struct {
 	Nodes []Node `json:"nodes"`
 	// Edges are sorted by id.
 	Edges []Edge `json:"edges"`
-	// Folding says how much of the app a graph by level draws; nil on any
-	// other graph.
+	// Folding is set on a graph by level (levels.go).
 	Folding *Folding `json:"folding,omitempty"`
 }
 
-// Folding is what a graph by level says about its boxes.
+// Folding is how much of an app a graph by level shows.
 type Folding struct {
 	// Folds: the components of the app fold.
 	Folds bool `json:"folds"`
-	// Shown counts the boxes that are drawn, Total those of the app with
-	// everything open. A family that is open does not count, because its
-	// components do.
+	// Shown counts the boxes, and Total those with everything open. An open
+	// family is no box.
 	Shown int `json:"shown"`
 	Total int `json:"total"`
+}
+
+// NodeFold is what a component or a family of a graph by level stands for.
+type NodeFold struct {
+	Open    bool `json:"open"`
+	Objects int  `json:"objects"`
+	// ObjectsState and PodsState are the worst health among them, empty when
+	// none could be read.
+	ObjectsState health.State `json:"objectsState,omitempty"`
+	Pods         int          `json:"pods"`
+	PodsState    health.State `json:"podsState,omitempty"`
+	// Claim is the verdict of a claim it holds that is not accepted.
+	Claim health.Verdict `json:"claim,omitempty"`
 }
 
 // Layout is the size of a laid-out graph and its columns.
@@ -162,25 +173,21 @@ type Layout struct {
 	Frames []Frame `json:"frames,omitempty"`
 }
 
-// Column is one column of a layout. Columns that hold no node are left out,
-// but for a graph by level, which always has all of its columns.
-type Column struct {
-	Title string `json:"title"`
-	X     int    `json:"x"`
-	// Width is the width of the boxes of this column in a graph by level;
-	// 0 is NodeWidth.
-	Width int `json:"width,omitempty"`
-}
-
-// Frame is the rectangle around an open family: its components and what they
-// hold.
+// Frame is drawn around the components of an open family.
 type Frame struct {
-	// Group is the id of the family.
 	Group  string `json:"group"`
 	X      int    `json:"x"`
 	Y      int    `json:"y"`
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
+}
+
+// Column is one column of a layout. Columns that hold no node are left out.
+type Column struct {
+	Title string `json:"title"`
+	X     int    `json:"x"`
+	// Width is the width of the column's boxes in a graph by level.
+	Width int `json:"width,omitempty"`
 }
 
 // Ref names the Kubernetes object a node stands for.
@@ -327,9 +334,6 @@ type Node struct {
 	// MemberOf is the id of the group an expanded member belongs to, so a
 	// consumer can collapse it again.
 	MemberOf string `json:"memberOf,omitempty"`
-	// Fold says what a component or a family that can fold stands for, in a
-	// graph by level; nil on every other node.
-	Fold *NodeFold `json:"fold,omitempty"`
 
 	// Replicas is a ReplicaSet's desired replica count.
 	Replicas *int64 `json:"replicas,omitempty"`
@@ -347,26 +351,15 @@ type Node struct {
 	// this node.
 	HiddenScaledDown int `json:"hiddenScaledDown,omitempty"`
 
+	// Fold is what a component or a family of a graph by level can fold.
+	Fold *NodeFold `json:"fold,omitempty"`
+	// Height is the height of the box in a graph by level.
+	Height int `json:"height,omitempty"`
+
 	Column int `json:"column"`
 	Row    int `json:"row"`
 	X      int `json:"x"`
 	Y      int `json:"y"`
-	// Height is the height of this box in a graph by level; 0 is NodeHeight.
-	Height int `json:"height,omitempty"`
-}
-
-// NodeFold is what a component or a family that can fold says about itself,
-// open or not.
-type NodeFold struct {
-	Open bool `json:"open"`
-	// Objects and Pods count what it holds; the two states are the worst
-	// health among each, empty when there are none.
-	Objects      int          `json:"objects"`
-	ObjectsState health.State `json:"objectsState,omitempty"`
-	Pods         int          `json:"pods"`
-	PodsState    health.State `json:"podsState,omitempty"`
-	// Claim is the verdict of a claim it holds that is not accepted.
-	Claim health.Verdict `json:"claim,omitempty"`
 }
 
 // Edge is one edge of a graph.
@@ -396,46 +389,27 @@ type Point struct {
 
 // Options adjust what a graph shows.
 type Options struct {
-	// Expand holds the ids of group nodes to show expanded.
+	// Expand holds the ids of group nodes to show expanded, in a graph by
+	// level also of components, or All.
 	Expand []string
+	// Components asks for a graph by level. The next three are read only then.
+	Components Components
+	// Close holds the ids to fold, or All. Expand wins over it.
+	Close []string
+	// First holds the components that the reader sees already, in the order on
+	// the screen: they come first and stay as they are.
+	First []string
+	// Show is a node whose family, component and Pods are open.
+	Show string
 	// ShowScaledDown shows ReplicaSets scaled to zero instead of hiding
 	// them behind a count.
 	ShowScaledDown bool
-	// NodeCap is the most nodes a graph holds; 0 means DefaultNodeCap,
+	// NodeCap is the most nodes a graph holds; 0 means DefaultNodeCap, or
+	// LevelNodeCap in a graph by level,
 	// and a cap below MinNodeCap is MinNodeCap, room for the root and the
 	// summary.
 	NodeCap int
-
-	// Components asks for the graph by level and says how its components
-	// fold; empty is the graph without levels, where Close, First and Show do
-	// nothing.
-	Components Components
-	// Close holds the ids of components, families and groups of Pods to fold.
-	Close []string
-	// First holds the ids of components in the order the reader sees them.
-	First []string
-	// Show is the id of a node whose way is open.
-	Show string
 }
-
-// Components is how the components of a graph by level fold.
-type Components string
-
-// The ways components fold.
-const (
-	// Fold: an app of more than FewBoxes folds, a smaller one is open.
-	Fold Components = "fold"
-	// Folded: they fold whatever the size is.
-	Folded Components = "folded"
-	// Open: they are open whatever the size is.
-	Open Components = "open"
-)
-
-// FewBoxes is the most boxes an app has that is open completely.
-const FewBoxes = 40
-
-// LevelNodeCap is the most boxes a graph by level holds.
-const LevelNodeCap = 600
 
 // DefaultNodeCap is the node cap when Options leaves it at zero.
 const DefaultNodeCap = 150

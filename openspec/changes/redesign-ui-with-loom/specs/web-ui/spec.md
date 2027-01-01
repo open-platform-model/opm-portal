@@ -508,8 +508,8 @@ zoom and its full screen. Escape SHALL close the details first and then leave th
 ### Requirement: The details lead to the graph
 The details of an object SHALL have the link "Show in the graph", and the details of an object of a component a link to
 the details of this component. "Show in the graph" SHALL open the tab Graph with `focus` in the address: the box is in the
-middle of the view, and everything that is neither above nor below it is faint. "Show everything" SHALL end this, and
-the details SHALL stay open.
+middle of the view, and everything that is neither above nor below it is faint. The details SHALL stay open, but close
+where they would cover the graph. "Show everything" SHALL end this, and change nothing else.
 
 #### Scenario: From the tree into the graph
 
@@ -525,7 +525,12 @@ the details SHALL stay open.
 #### Scenario: Show everything
 
 - **WHEN** the reader then presses "Show everything"
-- **THEN** nothing is faint, and the address holds `node` and no `focus`
+- **THEN** nothing is faint, the details are as they were, and the address holds no `focus`
+
+#### Scenario: On a phone
+
+- **WHEN** a reader presses "Show in the graph" on a phone
+- **THEN** the details close, and the box is in sight
 
 ### Requirement: The graph zooms, fits and fills the window
 With script the graph SHALL have buttons for smaller, larger, back to 100 %, fit, and full screen, each with a name. It

@@ -14,6 +14,9 @@ import (
 // unknownWord stands in wherever a value is missing or not one the portal knows.
 const unknownWord = "unknown"
 
+// lockedWord stands where the state of something that may not be read would.
+const lockedWord = "Locked"
+
 // badge is one rendered status value: its CSS class, its words and, for a
 // value the UI does not know, the raw value as a tooltip.
 type badge struct {
@@ -216,7 +219,7 @@ func claimBadge(c v1.ProviderClaim) badge {
 	b := providerBadge(c)
 	switch {
 	case c.Access != v1.AccessOK:
-		b.Text = "Locked"
+		b.Text = lockedWord
 	case c.Verdict == verdictRemovalBlocked:
 		b.Text = textRemovalBlocked
 	case c.Verdict == verdictAccepted && c.Active:
@@ -376,6 +379,7 @@ var funcs = template.FuncMap{
 	"segments":      segments,
 	"plural":        plural,
 	"compact":       func(s string) string { return strings.TrimSuffix(s, " ago") },
+	"nodeKey":       nodeKey,
 	"add":           func(a, b int) int { return a + b },
 	"locked": func(access string) bool {
 		return access != "" && access != v1.AccessOK

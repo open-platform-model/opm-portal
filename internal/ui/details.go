@@ -10,7 +10,7 @@ import (
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
 
-// detailsView is the panel at the right of the Overview: one node of the
+// detailsView is the panel at the right of the page of an app: one node of the
 // graph, with what is known about it, its events and its YAML.
 type detailsView struct {
 	*nodePanel
@@ -29,7 +29,11 @@ type detailsView struct {
 	Log    string
 	Events eventsView
 	YAML   objectYAML
-	Follow string
+	// InGraph shows the node in the graph, and Part is the component of an
+	// object.
+	InGraph string
+	Part    link
+	Follow  string
 	// Problem: the graph could not be read, so nothing is known.
 	Problem *v1.Problem
 }
@@ -51,6 +55,12 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		return d
 	}
 	d.name(n)
+	if ln.query.Get("focus") != id {
+		d.InGraph = ln.inGraph(id)
+	}
+	if c := componentOf(g, n); c != nil {
+		d.Part = link{Text: c.Label, Href: ln.node(c.ID)}
+	}
 	if d.Locked {
 		d.LockedText = accessText(n.Access)
 		return d
@@ -75,6 +85,21 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// componentOf is the component that an object or a Pod belongs to.
+func componentOf(g *v1.Graph, n *v1.GraphNode) *v1.GraphNode {
+	if n.Kind != kindObject && n.Kind != kindRuntime {
+		return nil
+	}
+	made, id := madeBy(g), n.ID
+	for range g.Nodes {
+		id = made[id]
+		if c := findNode(g, id); c == nil || c.Kind == kindComponent {
+			return c
+		}
+	}
+	return nil
 }
 
 // name sets the icon, the kind and the name of the node.

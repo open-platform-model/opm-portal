@@ -479,18 +479,28 @@ type Graph struct {
 	Layout GraphLayout `json:"layout"`
 	Nodes  []GraphNode `json:"nodes"`
 	Edges  []GraphEdge `json:"edges"`
-	// Folding is present only on a graph by level.
+	// Folding is set on a graph by level, which the option components asks for.
 	Folding *GraphFolding `json:"folding,omitempty"`
 }
 
-// GraphFolding says how much of an app a graph by level draws.
+// GraphFolding is how much of an app a graph by level shows. Shown counts its
+// boxes and Total those with everything open; an open family is no box.
 type GraphFolding struct {
-	// Folds: the components of the app fold.
 	Folds bool `json:"folds"`
-	// Shown counts the boxes drawn, Total those of the app with everything
-	// open.
-	Shown int `json:"shown"`
-	Total int `json:"total"`
+	Shown int  `json:"shown"`
+	Total int  `json:"total"`
+}
+
+// GraphFold is what a component or a family stands for while it is folded:
+// how many objects and Pods, and the worst health of each. Claim is the
+// verdict of a claim it holds that is not accepted.
+type GraphFold struct {
+	Open         bool   `json:"open"`
+	Objects      int    `json:"objects"`
+	ObjectsState string `json:"objectsState,omitempty"`
+	Pods         int    `json:"pods"`
+	PodsState    string `json:"podsState,omitempty"`
+	Claim        string `json:"claim,omitempty"`
 }
 
 // GraphLayout is the size of a laid-out graph and its columns.
@@ -500,25 +510,25 @@ type GraphLayout struct {
 	NodeWidth  int           `json:"nodeWidth"`
 	NodeHeight int           `json:"nodeHeight"`
 	Columns    []GraphColumn `json:"columns"`
-	// Frames are the frames of the open families of a graph by level.
+	// Frames stand around the open families of a graph by level.
 	Frames []GraphFrame `json:"frames,omitempty"`
 }
 
-// GraphColumn is one column of a layout.
-type GraphColumn struct {
-	Title string `json:"title"`
-	X     int    `json:"x"`
-	// Width is the width of the boxes of this column, in a graph by level.
-	Width int `json:"width,omitempty"`
-}
-
-// GraphFrame is the rectangle around an open family, named by Group.
+// GraphFrame is the frame around what the open family Group holds.
 type GraphFrame struct {
 	Group  string `json:"group"`
 	X      int    `json:"x"`
 	Y      int    `json:"y"`
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
+}
+
+// GraphColumn is one column of a layout.
+type GraphColumn struct {
+	Title string `json:"title"`
+	X     int    `json:"x"`
+	// Width is the width of the column's boxes in a graph by level.
+	Width int `json:"width,omitempty"`
 }
 
 // GraphHealth is a node's workload health.
@@ -617,26 +627,14 @@ type GraphNode struct {
 	// list failed. Never present with EndpointsReady.
 	EndpointsUnread  bool `json:"endpointsUnread,omitempty"`
 	HiddenScaledDown int  `json:"hiddenScaledDown,omitempty"`
-	Column           int  `json:"column"`
-	Row              int  `json:"row"`
-	X                int  `json:"x"`
-	Y                int  `json:"y"`
-	// Height is the height of this box, in a graph by level.
-	Height int `json:"height,omitempty"`
-	// Fold is present on a component or a family that can fold, in a graph by
-	// level.
-	Fold *GraphFold `json:"fold,omitempty"`
-}
-
-// GraphFold is what a component or a family that can fold stands for.
-type GraphFold struct {
-	Open         bool   `json:"open"`
-	Objects      int    `json:"objects"`
-	ObjectsState string `json:"objectsState,omitempty"`
-	Pods         int    `json:"pods"`
-	PodsState    string `json:"podsState,omitempty"`
-	// Claim is the verdict of a claim it holds that is not accepted.
-	Claim string `json:"claim,omitempty"`
+	// Fold and Height belong to a graph by level: what a component or a family
+	// stands for, on each that can fold, and the height of the box.
+	Fold   *GraphFold `json:"fold,omitempty"`
+	Height int        `json:"height,omitempty"`
+	Column int        `json:"column"`
+	Row    int        `json:"row"`
+	X      int        `json:"x"`
+	Y      int        `json:"y"`
 }
 
 // GraphPoint is a position in a layout.

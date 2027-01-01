@@ -648,11 +648,17 @@ func (s *Server) events(ctx context.Context, who authz.Identity, g authz.Grant, 
 	return eventListDoc(about, evs), nil
 }
 
-// graphOptions reads expand (repeatable) and showScaledDown. The node cap
-// keeps its default.
+// graphOptions reads expand, close and first (each repeatable), components,
+// show and showScaledDown. The node cap keeps its default.
 func graphOptions(r *http.Request) (graph.Options, error) {
 	q := r.URL.Query()
-	opts := graph.Options{Expand: q["expand"]}
+	opts := graph.Options{
+		Expand: q["expand"], Close: q["close"], First: q["first"], Show: q.Get("show"),
+		Components: graph.Components(q.Get("components")),
+	}
+	if !opts.Components.Valid() {
+		return graph.Options{}, badRequest("components is not fold, folded or open")
+	}
 	if v := q.Get("showScaledDown"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {

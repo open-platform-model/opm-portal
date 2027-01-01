@@ -41,7 +41,7 @@ func troubles(v *ownerView, g *v1.Graph, ln appLinks) []trouble {
 		out = append(out, controllerTrouble(v, g, ln))
 	}
 	if v.Health.State == healthDegraded || v.Health.State == healthMissing {
-		out = append(out, healthTrouble(v, g, ln))
+		out = append(out, healthTrouble(v, ln))
 	}
 	for _, c := range v.ProviderOf {
 		if c.Access == v1.AccessOK && c.Verdict == verdictRefused {
@@ -81,7 +81,7 @@ func controllerTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 		t.Notes = append(t.Notes, again+".")
 	}
 	if src := sourceNode(g); src != nil && src.Ref != nil && r.Reason == reasonSourceNotReady {
-		t.Show = link{Text: "Show the " + src.Ref.Kind, Href: ln.node(src.ID, "")}
+		t.Show = link{Text: "Show the " + src.Ref.Kind, Href: ln.node(src.ID)}
 	}
 	return t
 }
@@ -91,9 +91,8 @@ const reasonSourceNotReady = "SourceNotReady"
 
 // cause is an object whose health is not good.
 type cause struct {
-	ref       v1.ObjectRef
-	component string
-	health    v1.ObjectHealth
+	ref    v1.ObjectRef
+	health v1.ObjectHealth
 	// podsUnread: the Pods below it could not be read.
 	podsUnread bool
 	// siblings are the other Pods below the same object.
@@ -145,7 +144,7 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 				continue
 			}
 			if o.Health != nil && badHealth(o.Health.State) {
-				causes = append(causes, cause{ref: o.Ref, component: comps[i].Name, health: *o.Health, podsUnread: o.ChildrenUnread})
+				causes = append(causes, cause{ref: o.Ref, health: *o.Health, podsUnread: o.ChildrenUnread})
 			}
 			locked = locked || o.ChildrenUnread
 			for k := range o.InventoryObject.Children {
@@ -153,7 +152,7 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 				if !badHealth(ch.Health.State) {
 					continue
 				}
-				c := cause{ref: ch.Ref, component: comps[i].Name, health: ch.Health, depth: 1}
+				c := cause{ref: ch.Ref, health: ch.Health, depth: 1}
 				for n := range o.InventoryObject.Children {
 					if s := o.InventoryObject.Children[n]; n != k && isPod(s.Ref) {
 						c.siblings = append(c.siblings, s)
@@ -168,7 +167,7 @@ func causesOf(v *ownerView) (causes []cause, locked bool) {
 }
 
 // healthTrouble tells of the object that is the cause.
-func healthTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
+func healthTrouble(v *ownerView, ln appLinks) trouble {
 	t := trouble{By: "health", Said: "Health is " + v.Health.State}
 	causes, locked := causesOf(v)
 	if len(causes) == 0 {
@@ -189,9 +188,7 @@ func healthTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 	if isPod(c.ref) {
 		t.Notes = append(t.Notes, siblingNote(c)...)
 	}
-	if id, group := placeOf(g, c.ref, c.component); id != "" {
-		t.Show = link{Text: "Show the " + c.ref.Kind, Href: ln.node(id, group)}
-	}
+	t.Show = link{Text: "Show the " + c.ref.Kind, Href: ln.node(objectNodeID(c.ref))}
 	return t
 }
 
@@ -216,18 +213,6 @@ func siblingNote(c *cause) []string {
 	return out
 }
 
-// placeOf is the node of an object, and the group that it is folded into.
-func placeOf(g *v1.Graph, ref v1.ObjectRef, component string) (id, group string) {
-	byRef, groups := focusIDs(g)
-	if id := byRef[refKey(ref)]; id != "" {
-		return id, ""
-	}
-	if group = firstOf(groups[ref.Name], groups[component]); group != "" {
-		return objectNodeID(ref), group
-	}
-	return "", ""
-}
-
 // claimTrouble tells why the controller refused a claim. The words are in the
 // registration, which the Platform has.
 func claimTrouble(v *ownerView, g *v1.Graph, c v1.ProviderClaim, ln appLinks) trouble {
@@ -245,7 +230,7 @@ func claimTrouble(v *ownerView, g *v1.Graph, c v1.ProviderClaim, ln appLinks) tr
 	}
 	for i := range g.Nodes {
 		if n := &g.Nodes[i]; n.Ref != nil && n.Ref.Kind == kindRegistration && n.Ref.Name == c.Registration {
-			t.Show = link{Text: "Show the claim", Href: ln.node(n.ID, "")}
+			t.Show = link{Text: "Show the claim", Href: ln.node(n.ID)}
 		}
 	}
 	return t

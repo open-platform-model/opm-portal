@@ -145,6 +145,13 @@ func keptBy(t *testing.T, n *html.Node) url.Values {
 	return q
 }
 
+// openLines are the components among what a page names as open.
+func openLines(kept url.Values) []string {
+	lines := slices.DeleteFunc(slices.Clone(kept["expand"]), func(id string) bool { return !strings.HasPrefix(id, "comp:") })
+	slices.Sort(lines)
+	return lines
+}
+
 // refreshed is the address p as a live refresh asks for it, with what the page
 // carries.
 func refreshed(t *testing.T, p string, kept url.Values) string {
@@ -792,8 +799,10 @@ func TestARefreshAsksForWhatIsOnTheScreen(t *testing.T) {
 	p := graphTab(shopPage, "expand", cat, "node", shopRoot)
 	g := levelAt(t, before, p)
 	kept := g.kept(t)
-	if got := slices.Sorted(slices.Values(kept["expand"])); !slices.Equal(got, []string{cat, pay}) {
-		t.Errorf("data-keep has expand=%q, want what is open, catalog and payments", got)
+	// The Pods that are in sight are named too: a rollout that makes one more
+	// would else fold them into one box while somebody looks.
+	if got := openLines(kept); !slices.Equal(got, []string{cat, pay}) || !slices.Contains(kept["expand"], "grp:pods/obj/apps/ReplicaSet/commerce/commerce-payments-7d9f8b6c5") {
+		t.Errorf("data-keep has expand=%q, want what is open, catalog and payments and their Pods", kept["expand"])
 	}
 	if got := slices.DeleteFunc(slices.Clone(kept["first"]), func(id string) bool { return !strings.HasPrefix(id, "comp:") }); !slices.Equal(got, g.components()) {
 		t.Errorf("data-keep has first=%q, want the components in their order, %q", got, g.components())
@@ -874,7 +883,7 @@ func TestTheTreeKeepsItsLines(t *testing.T) {
 	}
 	o := overviewAt(t, before, shopPage)
 	kept := keptBy(t, o.tree)
-	if !slices.Equal(kept["expand"], []string{shopComp("payments")}) || kept.Get("folds") != "1" || len(kept["first"]) < 28 {
+	if !slices.Equal(openLines(kept), []string{shopComp("payments")}) || kept.Get("folds") != "1" || len(kept["first"]) < 28 {
 		t.Errorf("the tree keeps %q", kept)
 	}
 	r := overviewAt(t, after, refreshed(t, shopPage, kept))

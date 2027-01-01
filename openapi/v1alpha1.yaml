@@ -100,6 +100,10 @@ paths:
         - $ref: '#/components/parameters/namespace'
         - $ref: '#/components/parameters/name'
         - $ref: '#/components/parameters/expand'
+        - $ref: '#/components/parameters/graphComponents'
+        - $ref: '#/components/parameters/close'
+        - $ref: '#/components/parameters/first'
+        - $ref: '#/components/parameters/showNode'
         - $ref: '#/components/parameters/showScaledDown'
       responses:
         '200':
@@ -209,6 +213,10 @@ paths:
         - $ref: '#/components/parameters/namespace'
         - $ref: '#/components/parameters/name'
         - $ref: '#/components/parameters/expand'
+        - $ref: '#/components/parameters/graphComponents'
+        - $ref: '#/components/parameters/close'
+        - $ref: '#/components/parameters/first'
+        - $ref: '#/components/parameters/showNode'
         - $ref: '#/components/parameters/showScaledDown'
       responses:
         '200':
@@ -445,13 +453,61 @@ components:
       name: expand
       in: query
       required: false
-      description: The id of a group node to show expanded. Repeatable.
+      description: |
+        The id of a group node to show expanded, with components also of a component, or all. Repeatable.
+        An id the graph does not have is ignored.
       schema:
         type: array
         items:
           type: string
       style: form
       explode: true
+    graphComponents:
+      name: components
+      in: query
+      required: false
+      description: |
+        Asks for a graph by level: one column for the app, its components, their objects, what stands
+        between an object and its Pods, and the Pods. fold folds each component to one box when the app
+        has more than 40 boxes, except a broken one, which is Degraded or Missing or holds a refused
+        claim; folded and open do the one or the other whatever the size is. Without it the graph is the
+        one of before, and close, first and show do nothing.
+      schema:
+        type: string
+        enum: [fold, folded, open]
+    close:
+      name: close
+      in: query
+      required: false
+      description: |
+        With components, the id of a component or group to fold, or all. Repeatable. expand wins for the
+        same id.
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+    first:
+      name: first
+      in: query
+      required: false
+      description: |
+        With components, the ids of the components that the caller shows already, in their order.
+        Repeatable. They come first in this order, and one of them is open only when expand or show opens it.
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+    showNode:
+      name: show
+      in: query
+      required: false
+      description: With components, the id of one node. What holds it is open.
+      schema:
+        type: string
     showScaledDown:
       name: showScaledDown
       in: query
@@ -1266,21 +1322,8 @@ components:
           items:
             $ref: '#/components/schemas/GraphEdge'
         folding:
+          description: "With components: how much of the app the graph shows."
           $ref: '#/components/schemas/GraphFolding'
-    GraphFolding:
-      description: "How much of an app a graph by level draws. Absent on every other graph."
-      type: object
-      required: [folds, shown, total]
-      properties:
-        folds:
-          description: "Whether the components of the app fold."
-          type: boolean
-        shown:
-          description: "The boxes that are drawn."
-          type: integer
-        total:
-          description: "The boxes of the app with everything open."
-          type: integer
     GraphLayout:
       type: object
       required: [width, height, nodeWidth, nodeHeight, columns]
@@ -1298,25 +1341,10 @@ components:
           items:
             $ref: '#/components/schemas/GraphColumn'
         frames:
-          description: "The frames of the open families of a graph by level."
+          description: "With components: a frame around what each open family holds."
           type: array
           items:
             $ref: '#/components/schemas/GraphFrame'
-    GraphFrame:
-      type: object
-      required: [group, x, "y", width, height]
-      properties:
-        group:
-          description: "The id of the family."
-          type: string
-        x:
-          type: integer
-        "y":
-          type: integer
-        width:
-          type: integer
-        height:
-          type: integer
     GraphColumn:
       type: object
       required: [title, x]
@@ -1326,8 +1354,58 @@ components:
         x:
           type: integer
         width:
-          description: "The width of the boxes of this column, in a graph by level."
+          description: "With components: the width of the boxes of this column."
           type: integer
+    GraphFrame:
+      type: object
+      required: [group, x, "y", width, height]
+      properties:
+        group:
+          description: "The id of the open family."
+          type: string
+        x:
+          type: integer
+        "y":
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    GraphFolding:
+      type: object
+      required: [folds, shown, total]
+      properties:
+        folds:
+          description: "The components of the app fold."
+          type: boolean
+        shown:
+          description: "The boxes in the graph. An open family is no box."
+          type: integer
+        total:
+          description: "The boxes with everything open."
+          type: integer
+    GraphFold:
+      type: object
+      required: [open, objects, pods]
+      properties:
+        open:
+          type: boolean
+        objects:
+          type: integer
+        objectsState:
+          description: "The worst health among the objects, absent when none could be read."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        pods:
+          type: integer
+        podsState:
+          description: "The worst health among the Pods."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        claim:
+          description: "The verdict of a claim that it holds and that is not accepted."
+          x-extensible-enum: [Refused, Pending, RemovalBlocked, Unknown]
+          type: string
     GraphHealth:
       type: object
       required: [state]
@@ -1489,6 +1567,12 @@ components:
           type: boolean
         hiddenScaledDown:
           type: integer
+        fold:
+          description: "With components: what a component or a family stands for, on each that can fold."
+          $ref: '#/components/schemas/GraphFold'
+        height:
+          description: "With components: the height of the box."
+          type: integer
         column:
           type: integer
         row:
@@ -1497,34 +1581,6 @@ components:
           type: integer
         "y":
           type: integer
-        height:
-          description: "The height of this box, in a graph by level."
-          type: integer
-        fold:
-          $ref: '#/components/schemas/GraphFold'
-    GraphFold:
-      description: "What a component or a family that can fold stands for, in a graph by level."
-      type: object
-      required: [open, objects, pods]
-      properties:
-        open:
-          type: boolean
-        objects:
-          type: integer
-        objectsState:
-          description: "The worst health among its objects."
-          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
-          type: string
-        pods:
-          type: integer
-        podsState:
-          description: "The worst health among its Pods."
-          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
-          type: string
-        claim:
-          description: "The verdict of a claim it holds that is not accepted."
-          x-extensible-enum: [Refused, Pending, RemovalBlocked, Unknown]
-          type: string
     GraphPoint:
       type: object
       required: [x, "y"]

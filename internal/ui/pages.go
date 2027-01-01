@@ -421,8 +421,8 @@ func (h *Handler) events(r *http.Request, path string, q url.Values, follow stri
 	return ev
 }
 
-// graphQuery passes the graph options of a page request to the API.
-func graphQuery(r *http.Request) url.Values {
+// plainGraphQuery passes the graph options of a page request to the API.
+func plainGraphQuery(r *http.Request) url.Values {
 	in := r.URL.Query()
 	out := url.Values{}
 	for _, id := range in["expand"] {

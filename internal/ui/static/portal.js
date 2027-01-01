@@ -1,7 +1,7 @@
 // OPM Portal page script. Served from the portal under a policy that
 // allows no inline script and no eval. It keeps the tab's one stream on
 // the topics the page needs, re-renders the regions a change touches, fills
-// log panes as text, opens graph node panels, and pans and zooms graphs.
+// log panes as text, and zooms, moves and keeps the graph of an app.
 // Untrusted text (log lines) is only ever assigned as textContent.
 (function () {
   "use strict";
@@ -282,6 +282,10 @@
     document.addEventListener(name, requestEnded);
   });
 
+  // beside matches where the details stand beside the page (portal.css) and do
+  // not cover it.
+  var beside = window.matchMedia("(min-width:1200px)");
+
   // ---- Remembered filters ----
   // A boosted link to a remembered list view whose URL carries none of the
   // view's filters is requested, and pushed, with the filters the browser
@@ -298,6 +302,11 @@
     }
     if (d && d.verb === "get" && d.elt && d.elt.matches && d.elt.matches("form[data-filters]")) {
       dropEmpty(d);
+      return;
+    }
+    if (d && d.elt && d.elt.matches && d.elt.matches("a[data-in-graph]") && !beside.matches) {
+      // The details would cover the box that the link shows.
+      d.path = d.path.replace(/([?&])node=[^&]*&?/, "$1");
       return;
     }
     if (!prefs || !d || !d.boosted || d.verb !== "get" || !d.elt || d.elt.tagName !== "A" ||
@@ -782,6 +791,41 @@
     }
   }
 
+  // kept is an address with what its page shows now. The graph and the tree
+  // name that in data-keep: what is open, and the order of the components. So
+  // a live update changes states and never what is open or where it stands.
+  function kept(address) {
+    var el = document.querySelector("[data-keep]");
+    if (!el) {
+      return address;
+    }
+    var u = new URL(address, location.href);
+    ["expand", "close", "first", "folds"].forEach(function (k) { u.searchParams.delete(k); });
+    new URLSearchParams(el.getAttribute("data-keep")).forEach(function (v, k) { u.searchParams.append(k, v); });
+    return u.pathname + u.search;
+  }
+
+  // A press in the page of an app keeps that order too. The server leaves
+  // these two out of the address that it gives back.
+  document.addEventListener("htmx:configRequest", function (evt) {
+    var d = evt.detail;
+    var el = document.querySelector("[data-keep]");
+    if (!el || !d || d.verb !== "get" || !d.target || d.target.id !== "main") {
+      return;
+    }
+    var u = new URL(d.path, location.href);
+    var tab = u.searchParams.get("tab");
+    if (u.pathname !== location.pathname || (tab && tab !== "graph")) {
+      return;
+    }
+    new URLSearchParams(el.getAttribute("data-keep")).forEach(function (v, k) {
+      if (k === "first" || k === "folds") {
+        u.searchParams.append(k, v);
+      }
+    });
+    d.path = u.pathname + u.search;
+  });
+
   function refresh() {
     refreshTimer = null;
     var topics = dirty;
@@ -807,7 +851,7 @@
     }
     inflight = true;
     var url = location.pathname + location.search;
-    fetch(url, { credentials: "same-origin", headers: { "Accept": "text/html" } }).then(function (res) {
+    fetch(kept(url), { credentials: "same-origin", headers: { "Accept": "text/html" } }).then(function (res) {
       if (res.status === 401) {
         // The session is gone; a fetch answered so is not tried again.
         resyncing = false;
@@ -831,7 +875,7 @@
         return;
       }
       var doc = new DOMParser().parseFromString(text, "text/html");
-      var views = [];
+      var view = seen();
       var focused = focusKey(regions);
       regions.forEach(function (el) {
         var next = el.id && doc.getElementById(el.id);
@@ -846,7 +890,6 @@
         }
         keepOpen(el, next);
         keepOrder(el, next);
-        keepViews(el, views);
         var fresh = document.importNode(next, true);
         var shown = fresh;
         if (mergeLogs(el, fresh)) {
@@ -854,6 +897,7 @@
         } else {
           el.querySelectorAll("details.log").forEach(unfollow);
           var at = scrolls(el);
+          dress(fresh);
           el.replaceWith(fresh);
           rescroll(fresh, at);
         }
@@ -865,8 +909,7 @@
       });
       recount(doc);
       syncDetailFollow();
-      restoreGraphs();
-      restoreViews(views);
+      lookAt(view);
       refocus(focused);
       if (isResync && epoch === resyncEpoch && connected && !expired) {
         settleLive();
@@ -1038,29 +1081,6 @@
     if (code) {
       code.scrollLeft = at.left;
     }
-  }
-
-  // keepViews records where each graph frame in a region is scrolled to,
-  // and restoreViews scrolls the replacement frames back there, after
-  // restoreGraphs has sized them.
-  function keepViews(from, out) {
-    from.querySelectorAll(".graph[data-graph]").forEach(function (g) {
-      var f = frameOf(g);
-      if (f) {
-        out.push({ id: g.getAttribute("data-graph"), left: f.scrollLeft, top: f.scrollTop });
-      }
-    });
-  }
-
-  function restoreViews(views) {
-    views.forEach(function (v) {
-      var g = document.querySelector('.graph[data-graph="' + CSS.escape(v.id) + '"]');
-      var f = g && frameOf(g);
-      if (f) {
-        f.scrollLeft = v.left;
-        f.scrollTop = v.top;
-      }
-    });
   }
 
   // mergeLogs refreshes a region holding log panes in place, from its
@@ -1251,8 +1271,6 @@
   // A boosted navigation swaps #main: move the stream to the new page.
   document.addEventListener("htmx:afterSettle", function () {
     sync();
-    keepFull();
-    restoreGraphs();
     rememberFilters();
   });
 
@@ -1385,9 +1403,6 @@
     var t = evt.detail && evt.detail.target;
     if (t && t.id === "main") {
       logTopics.clear();
-      selected.clear();
-      zooms.clear();
-      hovered = null;
       mainSwapped = true;
     }
   });
@@ -1413,201 +1428,6 @@
     }
   });
 
-  // ---- Graph nodes ----
-  // Two states, as on the canvas. A selection (node=) shows the node's panel
-  // and a ring and dims nothing. A spotlight (focus=) selects too, adds a
-  // halo, centres the node and dims everything outside its chain: its
-  // ancestors and its descendants, two directed walks, never an undirected
-  // closure. Hover and keyboard focus dim the same chain while they last.
-  // selected maps a graph id to its selected node, spot to its spotlit one;
-  // a render that replaces the graph is the truth for both (the address
-  // carries them), and centred remembers which focus value was centred.
-  var selected = new Map();
-  var spot = new Map();
-  var centred = new Map();
-
-  // chainOf is id, its ancestors (edges walked backward) and its
-  // descendants (edges walked forward).
-  function chainOf(g, id) {
-    var back = Object.create(null), fwd = Object.create(null);
-    g.querySelectorAll("path[data-from]").forEach(function (e) {
-      var f = e.getAttribute("data-from"), t = e.getAttribute("data-to");
-      (back[t] = back[t] || []).push(f);
-      (fwd[f] = fwd[f] || []).push(t);
-    });
-    var out = new Set([id]);
-    [back, fwd].forEach(function (next) {
-      var seen = new Set([id]), stack = [id];
-      while (stack.length) {
-        var n = stack.pop();
-        (next[n] || []).forEach(function (m) {
-          if (!seen.has(m)) {
-            seen.add(m);
-            out.add(m);
-            stack.push(m);
-          }
-        });
-      }
-    });
-    return out;
-  }
-
-  // dimBy gives cls to every node outside lit and every edge with an end
-  // outside it; no lit set clears the class.
-  function dimBy(g, lit, cls) {
-    g.querySelectorAll("path[data-from]").forEach(function (e) {
-      e.classList.toggle(cls, !!lit && !(lit.has(e.getAttribute("data-from")) && lit.has(e.getAttribute("data-to"))));
-    });
-    g.querySelectorAll(".node").forEach(function (n) {
-      n.classList.toggle(cls, !!lit && !lit.has(n.getAttribute("data-node")));
-    });
-  }
-
-  // markSelected rings the selected node and, for a spotlight, adds the
-  // halo and dims what lies outside the chain.
-  function markSelected(g) {
-    var gid = g.getAttribute("data-graph");
-    var want = selected.get(gid) || "";
-    var hot = spot.get(gid) || "";
-    dimBy(g, hot ? chainOf(g, hot) : null, "dim");
-    g.querySelectorAll(".node").forEach(function (n) {
-      var id = n.getAttribute("data-node");
-      if (want && id === want) {
-        n.setAttribute("aria-current", "true");
-      } else {
-        n.removeAttribute("aria-current");
-      }
-      if (hot && id === hot) {
-        n.setAttribute("data-spotlight", "");
-      } else {
-        n.removeAttribute("data-spotlight");
-      }
-    });
-    g.classList.toggle("has-selection", !!want);
-    var clear = g.querySelector("[data-clear-selection]");
-    if (clear) {
-      clear.hidden = !want;
-    }
-  }
-
-  // setParams writes the selection into a URL: the node, the focus, or
-  // neither. The server ranks focus above node for the panel and the
-  // spotlight, so the one that is not meant stays out of the address.
-  function setParams(u, node, focus) {
-    [["node", node], ["focus", focus]].forEach(function (kv) {
-      if (kv[1]) {
-        u.searchParams.set(kv[0], kv[1]);
-      } else {
-        u.searchParams.delete(kv[0]);
-      }
-    });
-  }
-
-  // setSelectionParams keeps node and focus in the address, so a refresh, a
-  // reload and a shared link show the same selection or spotlight.
-  function setSelectionParams(node, focus) {
-    var u = new URL(location.href);
-    setParams(u, node, focus);
-    history.replaceState(history.state, "", u.pathname + u.search + u.hash);
-    // The tab links keep the selection (portal:D9): the server wrote them for the
-    // address the page was opened at, so they follow the selection as it changes.
-    document.querySelectorAll(".owner-tabs a").forEach(function (a) {
-      var t = new URL(a.getAttribute("href"), location.href);
-      setParams(t, node, focus);
-      a.setAttribute("href", t.pathname + t.search);
-      // A boosted link keeps the path it was processed with, so a new href
-      // reaches a click only after htmx processes the link again.
-      if (typeof htmx !== "undefined") {
-        htmx.process(a);
-      }
-    });
-  }
-
-  // resetDetail brings the panel back to the node the page rests on: the
-  // graph names that node's panel in data-resting-panel, and a page with no
-  // graph names it in data-root-panel on the panel itself. A page that names
-  // none says what to do.
-  function resetDetail(g) {
-    var target = document.getElementById("detail");
-    if (!target) {
-      return;
-    }
-    var url = (g && g.getAttribute("data-resting-panel")) || target.getAttribute("data-root-panel");
-    if (url && typeof htmx !== "undefined") {
-      htmx.ajax("GET", url, { source: g || target, target: "#detail", swap: "innerHTML", select: "unset" });
-      return;
-    }
-    var p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = "Select a graph node, an object's YAML or its events to see them here.";
-    target.replaceChildren(p);
-    syncDetailFollow();
-  }
-
-  function clearSelection(g) {
-    var gid = g.getAttribute("data-graph");
-    selected.delete(gid);
-    spot.delete(gid);
-    markSelected(g);
-    setSelectionParams("", "");
-    resetDetail(g);
-  }
-
-  function intoView(el) {
-    var r = el.getBoundingClientRect();
-    if (r.top < 0 || r.top > window.innerHeight - 80) {
-      el.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
-  }
-
-  // centreSpot scrolls the frame so the spotlit node is in its middle, once
-  // per focus value: smooth unless the user asks for reduced motion.
-  function centreSpot(g) {
-    var gid = g.getAttribute("data-graph");
-    var hot = spot.get(gid);
-    var frame = frameOf(g);
-    var svg = g.querySelector(".graph-frame > svg");
-    if (!hot || centred.get(gid) === hot || !frame || !svg || !frame.clientWidth) {
-      return;
-    }
-    var box = g.querySelector('.node[data-node="' + CSS.escape(hot) + '"] .node-box');
-    if (!box) {
-      return;
-    }
-    centred.set(gid, hot);
-    var s = parseFloat(svg.getAttribute("width")) / svg.viewBox.baseVal.width;
-    var cx = (box.x.baseVal.value + box.width.baseVal.value / 2) * s;
-    var cy = (box.y.baseVal.value + box.height.baseVal.value / 2) * s;
-    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    frame.scrollTo({
-      left: Math.max(0, cx - frame.clientWidth / 2),
-      top: Math.max(0, cy - frame.clientHeight / 2),
-      behavior: reduced ? "auto" : "smooth"
-    });
-  }
-
-  function openNode(a) {
-    var panel = a.getAttribute("data-panel");
-    var target = document.getElementById("detail");
-    if (!panel || !target || typeof htmx === "undefined") {
-      return false;
-    }
-    var g = a.closest(".graph[data-graph]");
-    if (g) {
-      var gid = g.getAttribute("data-graph");
-      selected.set(gid, a.getAttribute("data-node"));
-      spot.delete(gid);
-      markSelected(g);
-      setSelectionParams(a.getAttribute("data-node"), "");
-    }
-    // select "unset": the node sits inside #app, whose hx-select="#main" the
-    // request would inherit, and the panel response holds no #main.
-    htmx.ajax("GET", panel, { source: a, target: "#detail", swap: "innerHTML", select: "unset" }).then(function () {
-      intoView(target);
-    });
-    return true;
-  }
-
   // The Logs tab opened at a pane (a Pod row's Logs link from Resources)
   // opens that pane.
   function openHashedPane() {
@@ -1623,415 +1443,294 @@
   openHashedPane();
   document.addEventListener("htmx:afterSettle", openHashedPane);
 
-  // A group node expands in place: the page is loaded with the group in
-  // its expand parameter and the view fitted to the group's members. The
-  // Collapse pill, Overview, Expand all, Collapse all and the grouping
-  // switch go the same way: an ajax swap of #main that does not scroll to
-  // the top, keeps full screen, and (for a group node) starts the members
-  // at the node they come from.
-  var fullKeep = false;
-  var motion = null;
+  // ---- The graph of an app ----
+  // The server draws it, and every box is a link. This adds the zoom, the pull
+  // with the mouse and the full screen, and keeps all three, and the place that
+  // is looked at, when the graph is drawn again. Sizes are attributes of the
+  // SVG, so the policy needs no exception for styles.
+  var look = { graph: "", zoom: 1, full: false, lit: "" };
+  var ZOOM_LEAST = 0.1, ZOOM_MOST = 2, ZOOM_STEP = 1.25;
 
-  function reducedMotion() {
-    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  function graphNow() { return document.getElementById("graph"); }
+  function viewOf(g) { return g && g.querySelector(".view"); }
+
+  // dress gives a graph that was just drawn the zoom and the full screen of
+  // the one before it. The graph of another app begins anew.
+  function dress(root) {
+    var g = root.matches && root.matches("[data-graph]") ? root : root.querySelector("[data-graph]");
+    if (!g) {
+      return;
+    }
+    if (look.graph !== g.getAttribute("data-graph")) {
+      look = { graph: g.getAttribute("data-graph"), zoom: 1, full: false, lit: "" };
+    }
+    g.classList.toggle("full", look.full);
+    var b = g.querySelector("[data-graph-full]");
+    if (b) {
+      var word = look.full ? "Leave the full screen" : "Full screen";
+      b.setAttribute("aria-pressed", String(look.full));
+      b.setAttribute("aria-label", word);
+      b.title = word;
+    }
+    g.querySelectorAll("svg.drawing, svg.heads").forEach(function (s) {
+      s.setAttribute("width", s.viewBox.baseVal.width * look.zoom);
+      s.setAttribute("height", s.viewBox.baseVal.height * look.zoom);
+    });
+    var one = g.querySelector('[data-zoom="one"]');
+    if (one) {
+      one.textContent = Math.round(look.zoom * 100) + " %";
+    }
   }
 
-  function expandGroup(a) {
+  // seen says what stands where in the view: the boxes of components and
+  // objects that are in sight, from the top. lookAt moves the view of a graph
+  // that was drawn again so that the first of them that is still there stands
+  // where it stood.
+  function seen() {
+    var g = graphNow(), view = viewOf(g);
+    if (!view) {
+      return null;
+    }
+    var at = view.getBoundingClientRect(), heads = view.querySelector(".heads");
+    var top = heads ? heads.getBoundingClientRect().bottom : at.top;
+    var out = [];
+    g.querySelectorAll(".node[data-node]:not([data-made])").forEach(function (n, i) {
+      var r = n.querySelector(".box:not(.under)").getBoundingClientRect();
+      // The first is the app itself, which stands above everything.
+      if (i > 0 && r.bottom > top && r.top < at.bottom) {
+        out.push({ id: n.getAttribute("data-node"), y: r.top - at.top });
+      }
+    });
+    return { graph: g.getAttribute("data-graph"), left: view.scrollLeft, top: view.scrollTop, boxes: out };
+  }
+
+  function boxOf(g, id) {
+    return g.querySelector('.node[data-node="' + CSS.escape(id) + '"] .box:not(.under)');
+  }
+
+  function lookAt(was) {
+    var g = graphNow(), view = viewOf(g);
+    if (!view || !was || was.graph !== g.getAttribute("data-graph")) {
+      return;
+    }
+    view.scrollLeft = was.left;
+    view.scrollTop = was.top;
+    was.boxes.some(function (b) {
+      var box = boxOf(g, b.id);
+      if (!box) {
+        return false;
+      }
+      view.scrollTop += box.getBoundingClientRect().top - view.getBoundingClientRect().top - b.y;
+      return true;
+    });
+  }
+
+  // besideDetails brings the box whose details have opened out from under them:
+  // the view is narrower then.
+  function besideDetails() {
+    var g = graphNow(), view = viewOf(g);
+    var open = view && g.querySelector('.node[aria-current="true"] .box:not(.under)');
+    if (!open) {
+      return;
+    }
+    var r = open.getBoundingClientRect(), v = view.getBoundingClientRect();
+    if (r.right > v.left + view.clientWidth) {
+      view.scrollLeft += r.right - v.left - view.clientWidth + 12;
+    }
+  }
+
+  // showLit puts the box of the spotlight into the middle of the view, once.
+  // The box whose details are open comes into sight on a page that is new.
+  function showLit(anew) {
+    var g = graphNow(), view = viewOf(g);
+    if (!view) {
+      return;
+    }
+    var lit = g.getAttribute("data-spotlight") || "";
+    var again = lit === look.lit;
+    look.lit = lit;
+    var open = g.querySelector('.node[aria-current="true"]');
+    var id = lit && !again ? lit : (anew && open ? open.getAttribute("data-node") : "");
+    var box = id && boxOf(g, id);
+    if (!box) {
+      return;
+    }
+    var r = box.getBoundingClientRect(), v = view.getBoundingClientRect();
+    if (id !== lit && r.top >= v.top && r.bottom <= v.bottom && r.left >= v.left && r.right <= v.right) {
+      return;
+    }
+    view.scrollLeft += r.left + r.width / 2 - v.left - view.clientWidth / 2;
+    view.scrollTop += r.top + r.height / 2 - v.top - view.clientHeight / 2;
+  }
+
+  // zoomTo changes the size and keeps the point x, y of the window in place,
+  // which is the middle of the view when none is given.
+  function zoomTo(size, x, y) {
+    var g = graphNow(), view = viewOf(g);
+    var svg = view && view.querySelector("svg.drawing");
+    if (!svg) {
+      return;
+    }
+    var v = view.getBoundingClientRect();
+    x = x === undefined ? v.left + view.clientWidth / 2 : x;
+    y = y === undefined ? v.top + view.clientHeight / 2 : y;
+    var r = svg.getBoundingClientRect(), old = look.zoom;
+    var px = (x - r.left) / old, py = (y - r.top) / old;
+    look.zoom = Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, size));
+    dress(g);
+    r = svg.getBoundingClientRect();
+    view.scrollLeft += r.left + px * look.zoom - x;
+    view.scrollTop += r.top + py * look.zoom - y;
+  }
+
+  // fitted is the size at which the whole graph is in sight, at most its own.
+  function fitted() {
+    var view = viewOf(graphNow());
+    var w = 0, h = 0;
+    view.querySelectorAll("svg.drawing, svg.heads").forEach(function (s) {
+      w = Math.max(w, s.viewBox.baseVal.width);
+      h += s.viewBox.baseVal.height;
+    });
+    // A view that is not full grows with the graph up to its greatest height.
+    var most = look.full ? NaN : parseFloat(window.getComputedStyle(view).maxHeight);
+    return Math.min(1, (view.clientWidth - 2) / w, ((isNaN(most) ? view.clientHeight : most) - 4) / h);
+  }
+
+  function zoomBy(how) {
+    var to = { one: 1, fit: 0, out: look.zoom / ZOOM_STEP, "in": look.zoom * ZOOM_STEP }[how];
+    if (how === "fit") {
+      to = fitted();
+    } else if ((look.zoom < 1 && to > 1) || (look.zoom > 1 && to < 1)) {
+      to = 1; // no step jumps over the size that the graph was drawn in
+    }
+    zoomTo(to);
+  }
+
+  function setFull(on) {
+    look.full = on;
+    var was = seen();
+    if (graphNow()) {
+      dress(graphNow());
+      lookAt(was);
+    }
+  }
+
+  // follow opens the link of a box. htmx boosts no link inside an SVG.
+  function follow(a) {
     if (typeof htmx === "undefined") {
       return false;
     }
     var href = a.getAttribute("href");
-    fullKeep = anyFull();
-    motion = null;
-    var box = a.hasAttribute && a.hasAttribute("data-group") ? a.querySelector(".node-box") : null;
-    if (box) {
-      motion = { group: a.getAttribute("data-node"), x: box.x.baseVal.value, y: box.y.baseVal.value };
-    }
-    htmx.ajax("GET", href, { source: document.getElementById("main"), target: "#main", select: "#main", swap: "outerHTML", push: href });
+    htmx.ajax("GET", href, {
+      source: a, target: "#main", select: "#main", swap: "outerHTML show:none", push: href, headers: { "HX-Boosted": "true" }
+    });
     return true;
   }
 
-  var VIEW_LINKS = ".graph .group-collapse, .graph [data-overview], .graph [data-expand-all], .graph [data-collapse-all], .graph [data-group-switch]";
-
   document.addEventListener("click", function (evt) {
-    var clear = evt.target.closest && evt.target.closest("[data-clear-selection]");
-    if (clear) {
-      // The panel's Clear selection sits outside the graph: find the page's.
-      var cg = clear.closest(".graph[data-graph]") || document.querySelector(".graph[data-graph]");
-      if (cg) {
-        evt.preventDefault();
-        clearSelection(cg);
-      }
+    if (!evt.target.closest || !evt.target.closest("#graph")) {
       return;
     }
-    var vl = evt.target.closest && evt.target.closest(VIEW_LINKS);
-    if (vl) {
-      if (expandGroup(vl)) {
-        evt.preventDefault();
-      }
+    var zoom = evt.target.closest("[data-zoom]");
+    if (zoom) {
+      zoomBy(zoom.getAttribute("data-zoom"));
       return;
     }
-    var a = evt.target.closest && evt.target.closest(".graph .node");
-    if (!a) {
-      // A click on the empty graph clears the selection; a drag does not.
-      var empty = evt.target.closest && evt.target.closest(".graph-frame");
-      var eg = empty && empty.closest(".graph[data-graph]");
-      if (eg && !moved && selected.has(eg.getAttribute("data-graph")) && !evt.target.closest("a")) {
-        clearSelection(eg);
-      }
+    if (evt.target.closest("[data-graph-full]")) {
+      setFull(!look.full);
       return;
     }
-    if (moved || (a.hasAttribute("data-group") ? expandGroup(a) : openNode(a))) {
-      // A drag that ends on a node is a pan, not a selection.
-      evt.preventDefault();
-    }
-  });
-  document.addEventListener("keydown", function (evt) {
-    var pill = evt.target.closest && evt.target.closest(".graph .group-collapse");
-    if (pill && evt.key === "Enter" && expandGroup(pill)) {
-      evt.preventDefault();
-      return;
-    }
-    var a = evt.target.closest && evt.target.closest(".graph .node");
-    if (a && (evt.key === "Enter" || evt.key === " ") && (a.hasAttribute("data-group") ? expandGroup(a) : openNode(a))) {
+    var a = evt.target.closest("svg a");
+    if (a && !evt.defaultPrevented && evt.button === 0 && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey && !evt.altKey && follow(a)) {
       evt.preventDefault();
     }
   });
 
-  // playMotion moves the members of the group just expanded from the node
-  // they come from to their place over 420 ms while they fade in, and fades
-  // the frame and the edges in. Nothing moves under reduced motion.
-  function playMotion(g) {
-    var m = motion;
-    motion = null;
-    if (!m || reducedMotion()) {
+  document.addEventListener("wheel", function (evt) {
+    if (!(evt.ctrlKey || evt.metaKey) || !evt.target.closest || !evt.target.closest("#graph .view")) {
       return;
     }
-    var ids = new Set();
-    g.querySelectorAll('.node[data-member-of="' + CSS.escape(m.group) + '"]').forEach(function (n) { ids.add(n.getAttribute("data-node")); });
-    g.querySelectorAll("path[data-from]").forEach(function (e) {
-      if (ids.has(e.getAttribute("data-from")) && !e.getAttribute("data-from").startsWith("grp:")) {
-        ids.add(e.getAttribute("data-to"));
-      }
-    });
-    var nodes = [];
-    g.querySelectorAll(".node").forEach(function (n) {
-      var b = n.querySelector(".node-box");
-      if (b && ids.has(n.getAttribute("data-node"))) {
-        n.style.transition = "none";
-        n.style.transform = "translate(" + (m.x - b.x.baseVal.value) + "px, " + (m.y - b.y.baseVal.value) + "px)";
-        n.style.opacity = "0";
-        nodes.push(n);
-      }
-    });
-    g.classList.add("expanding");
-    void g.getBoundingClientRect();
-    nodes.forEach(function (n) {
-      n.style.transition = "transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 260ms ease-out";
-      n.style.transform = "translate(0px, 0px)";
-      n.style.opacity = "1";
-    });
-    window.setTimeout(function () {
-      nodes.forEach(function (n) {
-        n.style.transition = "";
-        n.style.transform = "";
-        n.style.opacity = "";
-      });
-      g.classList.remove("expanding");
-    }, 480);
-  }
+    evt.preventDefault();
+    zoomTo(look.zoom * Math.exp(-evt.deltaY * 0.0015), evt.clientX, evt.clientY);
+  }, { passive: false });
 
-  // ---- Pan and zoom ----
-  // A graph is drawn at its natural size in a scrolling frame. Zoom sets
-  // the SVG's width and height attributes (no style attribute, so no
-  // policy exception); dragging the background scrolls the frame. The frame
-  // is as high as the zoomed graph, between 320 and 760 px, set through the
-  // CSSOM; in full screen it fills the window.
-  var zooms = new Map(); // graph id -> scale the user chose
-  var moved = false;
-  var zoomTimers = new Map();
-
-  function frameOf(g) { return g.querySelector(".graph-frame"); }
-
-  // animateZoom lets the next size change of the SVG run as a transition
-  // (the CSS is under no-preference); wheel zoom never calls it.
-  function animateZoom(g) {
-    var gid = g.getAttribute("data-graph");
-    g.classList.add("zoom-anim");
-    window.clearTimeout(zoomTimers.get(gid));
-    zoomTimers.set(gid, window.setTimeout(function () { g.classList.remove("zoom-anim"); }, 350));
-  }
-
-  // afterZoom runs fn once the size change has settled.
-  function afterZoom(fn) {
-    if (reducedMotion()) {
-      fn();
-    } else {
-      window.setTimeout(fn, 330);
+  // A pull with the mouse moves the view and presses nothing. A finger scrolls
+  // it as it scrolls everything.
+  var pull = null, pulled = false;
+  document.addEventListener("pointerdown", function (evt) {
+    var view = evt.target.closest && evt.target.closest("#graph .view");
+    pulled = false;
+    if (view && evt.button === 0 && evt.pointerType !== "touch") {
+      pull = { id: evt.pointerId, x: evt.clientX, y: evt.clientY, left: view.scrollLeft, top: view.scrollTop };
     }
-  }
-
-  function currentScale(g) {
-    var svg = g.querySelector(".graph-frame > svg");
-    return parseFloat(svg.getAttribute("width")) / svg.viewBox.baseVal.width;
-  }
-
-  function apply(g) {
-    var svg = g.querySelector(".graph-frame > svg");
-    if (!svg) {
+  });
+  document.addEventListener("pointermove", function (evt) {
+    var view = viewOf(graphNow());
+    if (!pull || !view || evt.pointerId !== pull.id) {
       return;
     }
-    var vb = svg.viewBox.baseVal;
-    var gid = g.getAttribute("data-graph");
-    var s = zooms.get(gid) || fitScale(g);
-    var frame = frameOf(g);
-    svg.setAttribute("width", String(Math.round(vb.width * s)));
-    svg.setAttribute("height", String(Math.round(vb.height * s)));
-    if (frame) {
-      frame.style.height = isFull(stageOf(g)) ? "" : Math.max(320, Math.min(760, Math.round(vb.height * s))) + "px";
-      frame.style.setProperty("--grid-size", (24 * s) + "px");
-    }
-    var range = g.querySelector("[data-zoom-range]");
-    var out = g.querySelector("[data-zoom-value]");
-    var fit = g.querySelector("[data-zoom=fit]");
-    if (range) {
-      range.value = String(Math.round(s * 100));
-    }
-    if (out) {
-      out.textContent = Math.round(s * 100) + "%";
-    }
-    if (fit) {
-      fit.setAttribute("aria-pressed", zooms.has(gid) ? "false" : "true");
-    }
-  }
-
-  // fitGroup fits the view to the group just expanded, once per render,
-  // unless the user zoomed: the scale is max(0.6, min(1.5, wFit, hFit)) of
-  // the group's frame, centred, or from its top less 12 px when it is
-  // taller than the pane. It zooms with the animation and then scrolls,
-  // unless a spotlit node is to be centred, which does its own.
-  function fitGroup(g) {
-    var group = g.getAttribute("data-fit-group");
-    var gid = g.getAttribute("data-graph");
-    var frame = frameOf(g);
-    var svg = g.querySelector(".graph-frame > svg");
-    if (!group || !frame || !svg || g.hasAttribute("data-fitted") || zooms.has(gid)) {
+    var dx = evt.clientX - pull.x, dy = evt.clientY - pull.y;
+    if (!pulled && Math.abs(dx) + Math.abs(dy) < 5) {
       return;
     }
-    g.setAttribute("data-fitted", "");
-    var x0, y0, w, h;
-    var rect = g.querySelector('[data-frame-for="' + CSS.escape(group) + '"] .group-frame');
-    if (rect) {
-      x0 = rect.x.baseVal.value;
-      y0 = rect.y.baseVal.value;
-      w = rect.width.baseVal.value;
-      h = rect.height.baseVal.value;
-    } else {
-      var x1 = -Infinity, y1 = -Infinity;
-      x0 = Infinity;
-      y0 = Infinity;
-      g.querySelectorAll('.node[data-member-of="' + CSS.escape(group) + '"] .node-box').forEach(function (r) {
-        x0 = Math.min(x0, r.x.baseVal.value);
-        y0 = Math.min(y0, r.y.baseVal.value);
-        x1 = Math.max(x1, r.x.baseVal.value + r.width.baseVal.value);
-        y1 = Math.max(y1, r.y.baseVal.value + r.height.baseVal.value);
-      });
-      if (x0 === Infinity) {
-        return;
-      }
-      w = x1 - x0;
-      h = y1 - y0;
-    }
-    var spotted = g.hasAttribute("data-focus");
-    var s = Math.max(0.6, Math.min(1.5, (frame.clientWidth - 2) / w, (frame.clientHeight - 32) / h));
-    zooms.set(gid, s);
-    if (!spotted) {
-      animateZoom(g);
-    }
-    apply(g);
-    var scroll = function () {
-      var cw = frame.clientWidth, ch = frame.clientHeight;
-      var left = Math.max(0, (x0 + w / 2) * s - cw / 2);
-      var top = h * s <= ch ? Math.max(0, (y0 + h / 2) * s - ch / 2) : Math.max(0, y0 * s - 12);
-      frame.scrollTo({ left: left, top: top, behavior: reducedMotion() ? "auto" : "smooth" });
-      g.setAttribute("data-fit-settled", "");
-    };
-    if (spotted) {
-      scroll();
-    } else {
-      afterZoom(scroll);
-    }
-  }
-
-  // fitScale is the scale of the overview: min(1.5, widthFit, heightFit),
-  // 2 in full screen. A tall graph keeps a floor of 0.6 (0.75 on a narrow
-  // frame) and takes the width fit, so its labels stay legible and the frame
-  // scrolls.
-  function fitScale(g) {
-    var svg = g.querySelector(".graph-frame > svg");
-    var frame = frameOf(g);
-    if (!svg || !frame || !frame.clientWidth) {
-      return 1;
-    }
-    var vb = svg.viewBox.baseVal;
-    var full = isFull(stageOf(g));
-    var cap = full ? 2 : 1.5;
-    var wFit = (frame.clientWidth - 2) / vb.width;
-    var hFit = ((full ? frame.clientHeight : 760) - 2) / vb.height;
-    var floor = frame.clientWidth < 600 ? 0.75 : 0.6;
-    var s = Math.min(cap, wFit, hFit);
-    if (s < floor) {
-      s = Math.max(floor, Math.min(cap, wFit));
-    }
-    return s;
-  }
-
-  // restoreGraphs sizes every graph (fitted until the user zooms) and puts
-  // back its selected node; it runs on load and after every swap.
-  function restoreGraphs() {
-    document.querySelectorAll(".graph[data-graph]").forEach(function (g) {
-      var gid = g.getAttribute("data-graph");
-      var prev = selected.get(gid);
-      var cur = g.querySelector(".node[aria-current]");
-      if (prev && !g.querySelector('.node[data-node="' + CSS.escape(prev) + '"]')) {
-        // The selected node is gone (the object was deleted): the panel no
-        // longer describes it, and the address stops naming it.
-        setSelectionParams("", "");
-        resetDetail(g);
-      }
-      // The render is the truth: it was made from the address.
-      if (cur) {
-        selected.set(gid, cur.getAttribute("data-node"));
-      } else {
-        selected.delete(gid);
-      }
-      var focus = g.getAttribute("data-focus");
-      if (focus && cur) {
-        spot.set(gid, focus);
-      } else {
-        spot.delete(gid);
-      }
-      apply(g);
-      markSelected(g);
-      fitGroup(g);
-      centreSpot(g);
-      playMotion(g);
-    });
-    markFull();
-    showHovered();
-  }
-  restoreGraphs();
-
+    pulled = true;
+    view.scrollLeft = pull.left - dx;
+    view.scrollTop = pull.top - dy;
+  });
+  ["pointerup", "pointercancel"].forEach(function (name) {
+    document.addEventListener(name, function () { pull = null; });
+  });
   document.addEventListener("click", function (evt) {
-    var b = evt.target.closest && evt.target.closest(".graph-tools button[data-zoom]");
-    if (b) {
-      var g = b.closest(".graph");
-      zooms.delete(g.getAttribute("data-graph"));
-      animateZoom(g);
-      apply(g);
+    if (pulled && evt.target.closest && evt.target.closest("#graph .view")) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
+    pulled = false;
+  }, true);
+  document.addEventListener("dragstart", function (evt) {
+    if (evt.target.closest && evt.target.closest("#graph .view")) {
+      evt.preventDefault();
     }
   });
 
-  document.addEventListener("input", function (evt) {
-    var r = evt.target;
-    if (r && r.matches && r.matches("[data-zoom-range]")) {
-      var g = r.closest(".graph[data-graph]");
-      zooms.set(g.getAttribute("data-graph"), Math.min(2, Math.max(0.3, Number(r.value) / 100)));
-      animateZoom(g);
-      apply(g);
-    }
-  });
-
-  // ---- Full screen ----
-  // A fixed overlay over the page (the stage gains .graph-full), not the
-  // browser's Fullscreen API: Esc then reaches the page, which steps back one
-  // thing per press, and a swap of #main can keep the overlay. A navigation
-  // leaves full screen. The stage holds the graph's region but is not itself
-  // refreshed, so a live refresh replaces the graph inside it and the view
-  // stays full screen.
-  function stageOf(g) {
-    return (g.closest && g.closest("[data-graph-stage]")) || g;
-  }
-
-  function isFull(stage) {
-    return stage.classList.contains("graph-full");
-  }
-
-  // markFull sets every Full screen button to what its stage is, and
-  // resizes the graphs: after entering, leaving, and every refresh.
-  function markFull() {
-    document.querySelectorAll(".graph[data-graph]").forEach(function (g) {
-      var full = isFull(stageOf(g));
-      var b = g.querySelector("[data-graph-full]");
-      if (b) {
-        var word = full ? "Exit full screen (Esc)" : "Show the graph full screen";
-        b.classList.toggle("is-full", full);
-        b.setAttribute("aria-label", word);
-        b.setAttribute("title", word);
-      }
-      apply(g);
-    });
-  }
-
-  // refitAll drops the user's zoom: entering and leaving full screen refits
-  // the overview, with the 2x cap in full screen.
-  function refitAll() {
-    document.querySelectorAll(".graph[data-graph]").forEach(function (g) { zooms.delete(g.getAttribute("data-graph")); });
-    markFull();
-  }
-
-  function leaveFull() {
-    document.querySelectorAll(".graph-full").forEach(function (el) { el.classList.remove("graph-full"); });
-    refitAll();
-  }
-
-  function anyFull() {
-    return !!document.querySelector(".graph-full");
-  }
-
-  document.addEventListener("click", function (evt) {
-    var b = evt.target.closest && evt.target.closest("[data-graph-full]");
-    if (!b) {
-      return;
-    }
-    var stage = stageOf(b.closest(".graph[data-graph]"));
-    if (isFull(stage)) {
-      leaveFull();
-      return;
-    }
-    stage.classList.add("graph-full");
-    refitAll();
-  });
+  // The page of the same app that was swapped in shows the graph as it was.
+  // htmx gives an element with an id the attributes of the one before until the
+  // page settles, so the class of the full screen is set again then.
+  var lastView = null;
   document.addEventListener("htmx:beforeSwap", function (evt) {
-    var t = evt.detail && evt.detail.target;
-    if (t && t.id === "main") {
-      centred.clear();
-      if (!fullKeep) {
-        leaveFull();
-      }
+    if (evt.detail && evt.detail.target && evt.detail.target.id === "main") {
+      lastView = seen();
     }
   });
-  // A swap the graph started keeps full screen. htmx gives the new stage the
-  // old stage's attributes until it settles and then applies its own, so the
-  // class goes back on when the swap settles, before the graphs are sized.
-  var fullRestore = false;
-  document.addEventListener("htmx:afterSwap", function (evt) {
-    var t = evt.detail && evt.detail.target;
-    if (fullKeep && t && t.id === "main") {
-      fullKeep = false;
-      fullRestore = true;
-    }
-  });
-  function keepFull() {
-    if (!fullRestore) {
+  function swapped() {
+    var g = graphNow();
+    if (!g) {
+      look = { graph: "", zoom: 1, full: false, lit: "" };
       return;
     }
-    fullRestore = false;
-    var stage = document.querySelector("[data-graph-stage]");
-    if (stage) {
-      stage.classList.add("graph-full");
+    var same = !!lastView && lastView.graph === g.getAttribute("data-graph");
+    dress(g);
+    lookAt(lastView);
+    if (same) {
+      besideDetails();
     }
+    showLit(!same);
   }
+  document.addEventListener("htmx:afterSwap", function (evt) {
+    if (evt.detail && evt.detail.target && evt.detail.target.id === "main") {
+      swapped();
+    }
+  });
+  document.addEventListener("htmx:afterSettle", function (evt) {
+    if (isMainSettle(evt) && graphNow()) {
+      dress(graphNow());
+    }
+  });
+  document.addEventListener("htmx:historyRestore", function () {
+    lastView = null;
+    swapped();
+  });
+  swapped();
 
   // ---- Info tips (WCAG 2.2 1.4.13, 4.1.2) ----
   // The CSS shows a .tip's box on hover and on focus, and the pointer can reach
@@ -2210,9 +1909,8 @@
     }
   });
 
-  // Escape steps back one thing per press: a shown info tip, an open
-  // menu, the details at the right, an open hover card, a selection that is not the resting node, an
-  // open configuration group (as Overview does), then full screen.
+  // Escape steps back one thing per press: a shown info tip, an open menu, the
+  // details at the right, then the full screen.
   document.addEventListener("keydown", function (evt) {
     if (evt.key !== "Escape" || evt.defaultPrevented) {
       return;
@@ -2237,193 +1935,9 @@
       evt.preventDefault();
       return;
     }
-    if (document.querySelector(".node-card:not([hidden])")) {
-      hideCards();
-      hovered = null;
-      evt.preventDefault();
-      return;
-    }
-    var cleared = false;
-    document.querySelectorAll(".graph[data-graph]").forEach(function (g) {
-      if (selected.has(g.getAttribute("data-graph"))) {
-        clearSelection(g);
-        cleared = true;
-      }
-    });
-    if (cleared) {
-      evt.preventDefault();
-      return;
-    }
-    var overview = document.querySelector(".graph [data-overview]");
-    if (overview && document.querySelector(".graph .group-frame-box") && expandGroup(overview)) {
-      evt.preventDefault();
-      return;
-    }
-    if (anyFull()) {
-      leaveFull();
+    if (look.full) {
+      setFull(false);
       evt.preventDefault();
     }
   });
-
-  // ---- Hover cards ----
-  // The server renders each node's card hidden beside the graph; the card
-  // shows on pointer hover and on keyboard focus, placed by CSSOM
-  // properties, never a style attribute.
-  var hovered = null; // {graph, node}
-
-  function cardFor(n) {
-    var id = n.getAttribute("aria-describedby");
-    return id ? document.getElementById(id) : null;
-  }
-
-  // showCard places the card at the node's right edge plus 12 px, or left of
-  // the node when it does not fit there, clamped to the graph, through CSSOM
-  // properties; it also dims, while it lasts, what lies outside the node's
-  // chain.
-  function showCard(n) {
-    var card = cardFor(n);
-    var g = n.closest(".graph[data-graph]");
-    if (!card || !g) {
-      return;
-    }
-    hideCards();
-    var box = g.getBoundingClientRect();
-    var r = n.getBoundingClientRect();
-    card.hidden = false;
-    var w = card.offsetWidth, h = card.offsetHeight;
-    var left = r.right - box.left + 12;
-    if (left + w > g.clientWidth - 4) {
-      left = r.left - box.left - 12 - w;
-    }
-    left = Math.max(4, Math.min(left, g.clientWidth - w - 4));
-    var top = Math.max(4, Math.min(r.top - box.top, g.clientHeight - h - 4));
-    card.style.left = left + "px";
-    card.style.top = top + "px";
-    hovered = { graph: g.getAttribute("data-graph"), node: n.getAttribute("data-node") };
-    g.classList.add("chain-on");
-    dimBy(g, chainOf(g, n.getAttribute("data-node")), "chain-dim");
-  }
-
-  function hideCards() {
-    document.querySelectorAll(".node-card:not([hidden])").forEach(function (c) { c.hidden = true; });
-    document.querySelectorAll(".graph.chain-on").forEach(function (g) {
-      g.classList.remove("chain-on");
-      dimBy(g, null, "chain-dim");
-    });
-  }
-
-  function showHovered() {
-    if (!hovered) {
-      return;
-    }
-    var g = document.querySelector('.graph[data-graph="' + CSS.escape(hovered.graph) + '"]');
-    var n = g && g.querySelector('.node[data-node="' + CSS.escape(hovered.node) + '"]');
-    if (n) {
-      showCard(n);
-    } else {
-      hovered = null;
-    }
-  }
-
-  // WebKit scrolls a focused node into view after it has sent focusin, so a
-  // card placed on focusin sits where the node was before the scroll. A
-  // scroll of the frame places the open card again, once for each frame.
-  var cardScroll = false;
-  document.addEventListener("scroll", function (evt) {
-    if (!hovered || cardScroll || !(evt.target.closest && evt.target.closest(".graph-frame"))) {
-      return;
-    }
-    cardScroll = true;
-    window.requestAnimationFrame(function () {
-      cardScroll = false;
-      showHovered();
-    });
-  }, true);
-
-  document.addEventListener("pointerover", function (evt) {
-    var n = evt.target.closest && evt.target.closest(".graph .node");
-    if (n && !drag) {
-      showCard(n);
-    }
-  });
-  document.addEventListener("pointerout", function (evt) {
-    var n = evt.target.closest && evt.target.closest(".graph .node");
-    if (n && !(evt.relatedTarget && n.contains(evt.relatedTarget))) {
-      hideCards();
-      hovered = null;
-    }
-  });
-  document.addEventListener("focusin", function (evt) {
-    var n = evt.target.closest && evt.target.closest(".graph .node");
-    if (n) {
-      showCard(n);
-    }
-  });
-  document.addEventListener("focusout", function (evt) {
-    var n = evt.target.closest && evt.target.closest(".graph .node");
-    if (n) {
-      hideCards();
-      hovered = null;
-    }
-  });
-
-  // Ctrl or Cmd + wheel zooms continuously, from 0.3 to 2, keeping the point
-  // under the cursor where it is. It never animates: while a size is still
-  // transitioning the scroll range is the old one and the anchor would drift.
-  document.addEventListener("wheel", function (evt) {
-    var g = evt.target.closest && evt.target.closest(".graph[data-graph]");
-    if (!g || !(evt.ctrlKey || evt.metaKey)) {
-      return;
-    }
-    evt.preventDefault();
-    var svg = g.querySelector(".graph-frame > svg");
-    var frame = frameOf(g);
-    if (!svg || !frame) {
-      return;
-    }
-    var s0 = currentScale(g);
-    var r = svg.getBoundingClientRect();
-    var px = (evt.clientX - r.left) / s0, py = (evt.clientY - r.top) / s0;
-    var s1 = Math.min(2, Math.max(0.3, s0 * Math.exp(-evt.deltaY * 0.0015)));
-    zooms.set(g.getAttribute("data-graph"), s1);
-    g.classList.remove("zoom-anim");
-    apply(g);
-    var r2 = svg.getBoundingClientRect();
-    frame.scrollLeft += r2.left + px * s1 - evt.clientX;
-    frame.scrollTop += r2.top + py * s1 - evt.clientY;
-  }, { passive: false });
-
-  var drag = null;
-  document.addEventListener("pointerdown", function (evt) {
-    var frame = evt.target.closest && evt.target.closest(".graph-frame");
-    if (!frame || evt.button !== 0 || evt.pointerType === "touch") {
-      return;
-    }
-    drag = { frame: frame, x: evt.clientX, y: evt.clientY, left: frame.scrollLeft, top: frame.scrollTop, id: evt.pointerId };
-    moved = false;
-  });
-  document.addEventListener("pointermove", function (evt) {
-    if (!drag || evt.pointerId !== drag.id) {
-      return;
-    }
-    var dx = evt.clientX - drag.x, dy = evt.clientY - drag.y;
-    if (!moved && Math.abs(dx) + Math.abs(dy) < 5) {
-      return;
-    }
-    if (!moved) {
-      moved = true;
-      drag.frame.classList.add("dragging");
-    }
-    drag.frame.scrollLeft = drag.left - dx;
-    drag.frame.scrollTop = drag.top - dy;
-  });
-  function endDrag() {
-    if (drag) {
-      drag.frame.classList.remove("dragging");
-      drag = null;
-      window.setTimeout(function () { moved = false; }, 0);
-    }
-  }
-  document.addEventListener("pointerup", endDrag);
-  document.addEventListener("pointercancel", endDrag);
 })();

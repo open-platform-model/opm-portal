@@ -132,7 +132,18 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	p.Path = r.URL.RequestURI()
+	// An open page also sends what its reader sees (see keepOf). That is no
+	// part of its address.
+	own := *r.URL
+	if q := own.Query(); q.Has("first") || q.Has("folds") {
+		q.Del("first")
+		q.Del("folds")
+		own.RawQuery = q.Encode()
+		if boosted(r) {
+			w.Header().Set("HX-Push-Url", own.RequestURI())
+		}
+	}
+	p.Path = own.RequestURI()
 	if p.Canonical == "" {
 		p.Canonical = r.URL.Path
 	}

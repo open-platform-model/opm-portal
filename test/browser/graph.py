@@ -26,7 +26,8 @@ zoom        The graph opens at 100 %. The buttons, Ctrl or Cmd with the wheel, a
 full        The full screen fills the window and stays while lines open and fold. Escape closes the details
             first and then leaves it.
 focus       "Show in the graph" leads from the details to the box, with its way in full and the rest faint,
-            in the middle of the view, also in a folded component. "Show everything" ends it.
+            in the middle of the view, also in a folded component. "Show everything" ends it. On the
+            phone the details close then, because they would cover the graph.
 rollout     While two components and the details of an object are open, one in zoom and in full screen, a new
             version heals one component and breaks another: the circles change, and nothing else does.
             Loaded again, the component that is broken now stands first.
@@ -542,6 +543,15 @@ class Run:
         self.check(self.query().get("focus") == [POD] and sorted(full) == sorted([ROOT, COMPONENT, DEPLOYMENT, REPLICASET, POD]) and SERVICE in page.evaluate(FAINT), f"the way to the Pod is in full, the rest is faint ({page.evaluate(FAINT)})")
         seen = page.evaluate("(id) => { const o = (a) => { let v = 1; for (let n = a; n; n = n.parentElement) v *= parseFloat(getComputedStyle(n).opacity); return v; }; const a = (i) => document.querySelector(`#graph a.node[data-node=\"${CSS.escape(i)}\"]`); return id.map((i) => o(a(i))); }", [POD, SERVICE])
         self.check(seen[1] < seen[0] and page.evaluate(AT, POD)["seen"], f"faint is paler to the eye ({seen}), and the Pod is in sight")
+        page = self.open(f"{PODINFO}?node={quote(POD, safe='')}", viewport={"width": 390, "height": 780})
+        self.need(f"{details(POD)} a[data-in-graph]", "link Show in the graph")
+        page.locator("#details a[data-in-graph]").click()
+        self.until(lambda: page.locator(box(POD)).count() == 1, "the Graph on the phone")
+        self.rest()
+        self.check(page.locator("#details").count() == 0 and page.evaluate(AT, POD)["seen"], "on the phone the details close, and the Pod is in sight")
+        page.locator("#graph [data-show-all]").click()
+        self.until(lambda: page.locator("#graph a.node.faint").count() == 0, "everything to be shown on the phone")
+        self.check("focus" not in self.query() and page.locator("#details").count() == 0, "Show everything opens no details there")
         self.render("large")
         page = self.graph(LARGE, ("expand", INVENTORY))
         pod = [n for n in page.evaluate(BOXES) if n.startswith("obj:_/Pod/commerce/commerce-inventory-")][1]

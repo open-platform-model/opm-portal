@@ -33,17 +33,7 @@
 {{if not .Problem}}
 <nav class="tabs owner-tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}{{template "tab" .}}{{end}}</nav>
 
-{{if eq .Tab "graph"}}
-<div class="owner-row">
-<div class="graph-stage owner-main" id="graph-stage" data-graph-stage>
-<section class="panel owner-panel" id="graph" aria-labelledby="graph-h" data-follow="{{.Topic}}">
-  <h2 class="vh" id="graph-h">Graph <span class="h-note">select a node for its details</span></h2>
-  {{if .GraphProblem}}{{template "problem-region" .GraphProblem}}{{else}}{{template "graph" .Graph}}{{end}}
-</section>
-</div>
-{{template "detail" .}}
-</div>
-{{else if eq .Tab "resources"}}
+{{if eq .Tab "resources"}}
 <div class="owner-row">
 <section class="panel owner-panel owner-main" id="components" aria-labelledby="components-h" data-follow="{{.Topic}}">
   <h2 class="vh" id="components-h">Resources <span class="h-note">each object, and what the cluster made below it</span></h2>
