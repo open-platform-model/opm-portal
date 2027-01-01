@@ -930,7 +930,8 @@ live" while the stream is open, and "not live" at any other time and without scr
 ### Requirement: Home names everything that is wrong
 Home SHALL have one row for each app of the group "Something is wrong", in the order of Installed. Before them SHALL stand the Platform when
 its Controller state is Failed or Stuck, and after them each refused claim that no app holds. The heading SHALL say how many rows there
-are. Without a row it SHALL say that nothing is wrong, and when not everything could be read that this holds for what was read.
+are. Without a row it SHALL say that nothing is wrong, and when not everything could be read, also of one app, that this holds for what
+was read.
 
 #### Scenario: Four faults of different kinds
 
@@ -956,6 +957,16 @@ are. Without a row it SHALL say that nothing is wrong, and when not everything c
 
 - **WHEN** the reader may list no ModulePackage, and no instance is wrong
 - **THEN** the heading says that nothing is wrong in what the reader may read, and a lock names the packages
+
+#### Scenario: Pods may not be read
+
+- **WHEN** the reader may list both kinds of app and no Pod, and an app is broken only in its Pods
+- **THEN** the heading says that nothing is wrong in what could be read, and a line says in how many apps not everything could be read
+
+#### Scenario: A cluster without a Platform
+
+- **WHEN** the cluster has no Platform, and every app is well
+- **THEN** the page says that nothing is wrong, and that a refused claim that no app holds does not stand there
 
 #### Scenario: The cluster does not answer
 
@@ -1163,7 +1174,7 @@ page SHALL record the time of every stream message, a heartbeat included, and at
 #### Scenario: One read fails and the page can be read
 
 - **WHEN** a topic closes because its read failed, and the page itself can be read
-- **THEN** no banner shows
+- **THEN** no banner shows, and the next heartbeat asks for the topic again
 
 #### Scenario: A reader scrolled far down
 

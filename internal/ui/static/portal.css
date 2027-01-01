@@ -134,6 +134,7 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .need small{height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .need small time{font-size:inherit;line-height:inherit}
 .need .row{gap:4px 20px}
+.needs>[data-keep-order]{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr}
 .event b .muted{margin-left:6px;font-weight:400}
 .tally{display:flex;align-items:center;gap:10px;min-height:36px;border-top:1px solid var(--hair)}
 .tally:first-of-type{border-top:0}

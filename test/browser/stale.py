@@ -223,7 +223,26 @@ def no_answer(r: Run) -> bool:
         return False
     page.wait_for_timeout(300)
     s = page.evaluate(STATE)
-    if not r.check(s["hidden"] and s["mark"] == "Live" and asked("platform") == before, "a topic that closes while the page can be read shows no banner and is left closed"):
+    if not r.check(s["hidden"] and s["mark"] == "Live" and asked("platform") == before, "a topic that closes while the page can be read shows no banner"):
+        return False
+    fetches = r.state()[1]
+    r.beat()
+    page.clock.run_for(500)
+    if not r.until(lambda: asked("platform") == before + 1 and asked("events:platform") >= 1, "both topics to be asked for again", step_ms=100):
+        return False
+    if not r.check(r.state()[1] == fetches, "the next heartbeat asks for what was closed, and reads nothing yet"):
+        return False
+    # What changed while it was closed comes with its first snapshot.
+    r.ctl("send", frame="event: snapshot\ndata: " + json.dumps({"topic": "platform", "items": []}))
+    page.wait_for_timeout(300)
+    if not r.until(lambda: r.state()[1] == fetches + 1, "the page to be read for the topic that is back", step_ms=100):
+        return False
+    page.wait_for_timeout(300)
+    r.beat()
+    page.clock.run_for(500)
+    page.wait_for_timeout(300)
+    s = page.evaluate(STATE)
+    if not r.check(asked("platform") == before + 1 and s["hidden"] and s["mark"] == "Live", "a topic that is back is not asked for again"):
         return False
 
     r.ctl("fetch", mode="503")
@@ -252,9 +271,9 @@ def no_answer(r: Run) -> bool:
     page.clock.run_for(500)
     if not r.until(lambda: page.evaluate(STATE)["hidden"], "the banner to go", step_ms=100):
         return False
-    if not r.until(lambda: asked("instances") == before + 1 and asked("platform") == before + 1, "both topics to be asked for again", step_ms=100):
+    if not r.until(lambda: asked("instances") == before + 1, "the topic to be asked for again", step_ms=100):
         return False
-    return r.check(page.evaluate(STATE)["mark"] == "Live", "the cluster is back: the mark reads 'Live', and both topics are followed again")
+    return r.check(page.evaluate(STATE)["mark"] == "Live", "the cluster is back: the mark reads 'Live', and the topic is followed again")
 
 
 def steps(r: Run) -> bool:

@@ -676,18 +676,34 @@
     setStream("live", "Live");
     if (back) {
       // What the server closed while the cluster did not answer is followed
-      // again. Without a loss it is not: then the portal may not read it.
+      // again.
+      unanswered.clear();
       sync();
     }
+  }
+
+  // unanswered are the topics that the server closed because their read failed,
+  // while the page itself could be read. The next heartbeat asks for them again,
+  // so that the page never says "Live" over a part that stands still for good.
+  // What changed in between is not lost: such a topic counts as known, so its
+  // first snapshot reads its part of the page again.
+  var unanswered = new Set();
+  function askAgain() {
+    if (lost || resyncing || expired || unanswered.size === 0) {
+      return;
+    }
+    unanswered.forEach(function (t) { primed.add(t); });
+    unanswered.clear();
+    sync();
   }
 
   // noAnswer is for a topic that the server closed because its read failed.
   // Either the cluster does not answer, or only this read fails. The page tells
   // them apart: it is read again, and when it fails too, the red line says so
-  // and each heartbeat tries again. The events and logs are left out, because
+  // and each heartbeat tries again. The events are left out, because
   // their part of the page says by itself that they could not be read.
   function noAnswer(topic) {
-    if (!resyncing && !expired && !/^(events|log):/.test(topic)) {
+    if (!resyncing && !expired && !/^events:/.test(topic)) {
       beginResync();
     }
   }
@@ -1115,6 +1131,7 @@
         retryResync();
       });
     });
+    listener.addEventListener("sse:heartbeat", askAgain);
 
     ["sse:snapshot", "sse:upsert", "sse:delete", "sse:k8sevent"].forEach(function (name) {
       listener.addEventListener(name, function (evt) {
@@ -1162,7 +1179,8 @@
         el.setAttribute("title", "No longer live: " + (data.code || "closed"));
       });
       logState(data.topic, data.code === "not_found" ? "gone" : "lost");
-      if (data.code === "upstream_unavailable") {
+      if (data.code === "upstream_unavailable" && data.topic.indexOf("log:") !== 0) {
+        unanswered.add(data.topic);
         noAnswer(data.topic);
       }
     });

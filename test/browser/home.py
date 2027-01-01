@@ -11,8 +11,8 @@ check and runs on its own, so a run names every part that fails; the exit code i
 contrast    Every text has 4.5 to 1 and the border of every field 3 to 1, in light and in dark, with
             three things wrong and both folds open.
 sizes       At 390 and 360 px the page does not scroll sideways, also with both folds open, the bar marks
-            Home, and it covers nothing at the end. The rows of what is wrong have one height, at 1280, 900,
-            390 and 360 px, and the message of the cluster has one line.
+            Home, and it covers nothing at the end. The rows of what is wrong have one height, at each
+            width from 1280 to 360 px, also beside one with a state more, and the message of the cluster has one line.
 plain       Without script the page says "not live", both folds open, and a press on a group works.
 mark        The words beside the title say "read live" while the stream is open, "not live" when it is
             lost, and "read live" again only once the page was read again. They do not speak on their own.
@@ -202,8 +202,9 @@ class Run:
         self.check(any("too pale" in line for line in page.evaluate(PALE)["out"]), "the measure names a text that is too pale")
 
     def sizes(self):
-        self.render("broken")
-        for width in (1280, 900, 390, 360):
+        # In "more" the package holds a refused claim, so its row has one state more than the others.
+        for mode, width in (("broken", 1280), ("broken", 900), ("broken", 390), ("broken", 360), ("more", 1280), ("more", 700), ("more", 600), ("more", 561), ("more", 390), ("more", 360)):
+            self.render(mode)
             page = self.open(viewport={"width": width, "height": 780})
             self.need("#wrong .need", "row of what is wrong")
             page.evaluate("document.fonts.ready.then(() => true)")
@@ -211,7 +212,7 @@ class Run:
                 const line = s && (parseFloat(s.lineHeight) || 1.5 * parseFloat(s.fontSize));
                 return {h: e.getBoundingClientRect().height, lines: p ? (p.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / line : 0, open: a.width > 20 && a.left >= 0 && a.right <= innerWidth}; })""")
             heights = [r["h"] for r in rows]
-            self.check(len(rows) == 3 and max(heights) - min(heights) <= 1 and min(heights) > 20, f"{width} px: the rows are equally high ({heights})")
+            self.check(len(rows) == 3 and max(heights) - min(heights) <= 1 and min(heights) > 20, f"{mode}, {width} px: the rows are equally high ({heights})")
             self.check(all(r["lines"] < 1.5 for r in rows), f"{width} px: each message has one line ({[round(r['lines'], 1) for r in rows]})")
             self.check(all(r["open"] for r in rows), f"{width} px: each row shows its button Open")
             self.check(page.evaluate(WIDTH) <= width, f"{width} px: the page is {page.evaluate(WIDTH)} px wide")

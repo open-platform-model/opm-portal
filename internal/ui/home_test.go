@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -497,9 +498,46 @@ func TestNothingIsWrongInWhatWasRead(t *testing.T) {
 			says(t, name+": the lock", lockOn(h.wrong), tc.names)
 		}
 	}
-	// No Platform at all is nothing that could not be read.
+	// No Platform at all is nothing that could not be read. The claims are read
+	// with it, so the page says that they are not told.
 	none := homeAt(t, newSite(t, lacking(t, calm, kindPlatform, "cluster"), apitest.AllowAll), "/")
 	checkWrong(t, "a cluster without a Platform", none)
+	says(t, "a cluster without a Platform", none.wrong, "no Platform", "a refused claim that no app holds does not stand here")
+	whole := homeAt(t, newSite(t, calm, apitest.AllowAll), "/")
+	saysNot(t, "everything was read", whole.wrong, "no Platform", "read")
+}
+
+// TestNothingIsWrongInTheAppsThatWereReadInPart: an app whose Pods were not read
+// is judged by its workloads alone and can look well, so the heading does not
+// speak for it and the page says how many there are.
+func TestNothingIsWrongInTheAppsThatWereReadInPart(t *testing.T) {
+	broken := lacking(t, lacking(t, apitest.F1Broken(t), kindRegistration, refusedClaim), "ModulePackage", "podinfo")
+	checkWrong(t, "a reader of everything", homeAt(t, newSite(t, broken, apitest.AllowAll), "/"), podinfoKey)
+	silent := apitest.New(t, broken, apitest.AllowAll)
+	p, list := apiDoc[v1.Platform](t, mount(t, silent), "/platform"), v1.InstanceList{Access: v1.AccessOK}
+	for _, name := range []string{"one", "two"} {
+		a := app("a", name, "Applied", "Healthy").instance
+		a.Health.Partial, a.Health.Counts.NotReadable = true, 1
+		list.Items = append(list.Items, *a)
+	}
+	for name, tc := range map[string]struct {
+		s    *site
+		apps string
+	}{
+		"Pods may not be read":  {newSite(t, broken, apitest.DenyResources("pods")), `In \d+ apps? not everything`},
+		"objects do not answer": {mount(t, answering(t, silent, map[string]any{"/platform": p, "/instances": list})), "In 2 apps not everything"},
+	} {
+		h := homeAt(t, tc.s, "/")
+		if got := h.keys(); len(got) != 0 {
+			t.Fatalf("%s: the rows are %q, want none", name, got)
+		}
+		if got := h.heading(); got != "Nothing is wrong in what could be read" {
+			t.Errorf("%s: the heading is %q", name, got)
+		}
+		if got := wordsOf(h.wrong); !regexp.MustCompile(tc.apps).MatchString(got) {
+			t.Errorf("%s: the page does not say how many apps were read in part: %s", name, got)
+		}
+	}
 }
 
 // TestSomethingIsWrongAndNotAllWasRead: the heading counts the rows there are,

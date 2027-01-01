@@ -252,6 +252,10 @@ A row is an app of the group `wrong`, the Platform when its Controller state is 
 holds. The number in the heading counts the rows, and the number of the group "Something is wrong" counts apps, because it has to be as long as
 the list that it opens. So the two can differ by the rows that are no app, and the page names those in words: their row says "the Platform" or "no app holds this claim".
 
+An app whose Pods could not be read is judged by its workloads alone, so it can stand in another group and still be broken. The heading then
+holds for what could be read, and a line names the number of these apps. Alternative: such an app is "not known". A reader without Pods would
+then have no app that is well.
+
 ### The number in the side
 
 Every page draws it, so every page reads the two lists, and follows their topics for that one region. The reads are made by the same
@@ -271,9 +275,10 @@ Found on the fixture cluster with its node paused. Three things kept a page from
   runs into its limit ends the waiting of its document (`authz.OneWait`). Alternative: remember the failure for all readers. But a failure is never cached
   (portal:D6:R4).
 - A page that stayed open said "read live", because its stream to the portal was fine. The server closes a topic that it cannot authorize. The
-  page then reads itself again: when that fails too, the red line shows, and each heartbeat tries again. When it can be read, only that one topic is closed, as before.
+  page then reads itself again: when that fails too, the red line shows, and each heartbeat tries again. When it can be read, the next heartbeat asks for that one topic again.
 
-The red line comes when the held decisions run out, which is at most about 50 seconds after the cluster went away.
+The red line comes when the held decisions run out and the page could not be read again. That is most often within a minute after the
+cluster went away, and on Home at most about 70 seconds, because it follows the most topics and they are checked one after the other.
 
 ### Names in the markup of section 5
 

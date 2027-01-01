@@ -8,6 +8,8 @@
   {{if .PlatformLocked}}<p class="locked" data-locked="platform">{{template "icon/lock" 18}}<span>You may not read the Platform, so a fault of it does not stand here.</span></p>{{end}}
   {{if .ClaimsLocked}}<p class="locked" data-locked="claims">{{template "icon/lock" 18}}<span>You may not list the claims of providers, so a refused one that no app holds does not stand here.</span></p>{{end}}
   {{with .PlatformProblem}}<p class="locked" data-unread="platform">{{template "icon/triangle-alert" 18}}<span>The Platform could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
+  {{if .NoPlatform}}<p class="locked" data-none="claims">This cluster has no Platform, so a refused claim that no app holds does not stand here.</p>{{end}}
+  {{with .Partial}}<p class="locked" data-unread="parts">{{template "icon/triangle-alert" 18}}<span>In {{.}} {{plural . "app" "apps"}} not everything could be read, such as Pods. What is wrong there can be missing here.</span></p>{{end}}
   <div data-keep-order>
   {{range .Rows}}<article class="need" data-key="{{.Key}}">
     <div><h3{{if .Raw}} class="mono"{{end}}>{{.Title}}</h3><p class="context"{{with .Said}} title="{{.}}"{{end}}>{{.Said}}</p><small>{{.Whose}}{{if .Since}}, since {{template "time" .Since}}{{end}}{{if .More}}, and {{.More}} more{{end}}</small></div>

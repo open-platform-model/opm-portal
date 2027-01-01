@@ -222,9 +222,14 @@ type faultsView struct {
 	Title, Beside string
 	Unread        unreadLists
 	// PlatformLocked and ClaimsLocked: a fault of them would not show here.
-	PlatformLocked, ClaimsLocked bool
-	PlatformProblem              *v1.Problem
-	Follow                       string
+	// NoPlatform: neither would a refused claim that no app holds, because the
+	// claims are read with the Platform.
+	PlatformLocked, ClaimsLocked, NoPlatform bool
+	PlatformProblem                          *v1.Problem
+	// Partial is how many apps are in another group although a part of them,
+	// such as their Pods, could not be read.
+	Partial int
+	Follow  string
 }
 
 // unreadLists is why a list is missing.
@@ -266,17 +271,15 @@ func (o *homeReads) faultsOf(rows []faultRow) faultsView {
 		Rows: rows, Known: o.known(), Unread: o.unread(), Follow: strings.Join(o.topics(), " "),
 		PlatformLocked: o.plat.Locked, ClaimsLocked: o.plat.Read && o.plat.Doc.RegistrationsAccess != v1.AccessOK,
 	}
-	if !noPlatform(o.plat.Problem) {
+	if v.NoPlatform = noPlatform(o.plat.Problem); !v.NoPlatform {
 		v.PlatformProblem = o.plat.Problem
 	}
-	failed := v.Unread.InstancesProblem != nil || v.Unread.PackagesProblem != nil || v.PlatformProblem != nil
-	part := ""
-	switch {
-	case failed:
-		part = "in what could be read"
-	case v.Unread.Any() || v.PlatformLocked || v.ClaimsLocked:
-		part = "in what you may read"
+	for i := range o.apps {
+		if a := &o.apps[i]; a.Health.Partial && a.Group != groupWrong {
+			v.Partial++
+		}
 	}
+	part := v.part()
 	switch {
 	case !v.Known:
 		v.Title = "What is wrong is not known"
@@ -296,6 +299,19 @@ func (o *homeReads) faultsOf(rows []faultRow) faultsView {
 		}
 	}
 	return v
+}
+
+// part is what the heading holds for when not everything was read, or empty.
+func (v *faultsView) part() string {
+	switch {
+	case v.Unread.InstancesProblem != nil || v.Unread.PackagesProblem != nil || v.PlatformProblem != nil:
+		return "in what could be read"
+	case v.Unread.Any() || v.PlatformLocked || v.ClaimsLocked:
+		return "in what you may read"
+	case v.Partial > 0:
+		return "in what could be read"
+	}
+	return ""
 }
 
 // inGroup counts the apps of a group.
