@@ -199,20 +199,22 @@ workflows of this repository may not open one, and a secret that could belongs t
 
 With `reason` in the address the page asks for the graph with everything open and keeps what has this reason in its health,
 with all that stands above it. So the filter sees what is folded too. What the graph has no room for, above 600 boxes, comes from
-the document of the app, which has every object. The field stands above the tree when the app folds or a
+the document of the app, which has every object, and so do the details of such a line. The field stands above the tree when the app folds or a
 reason is set, and its choices come from the inventory.
 
 ### Who uses it
 
 `usersOf(contracts)` in `internal/ui` is the one source for every count and every list "Used by". It reads the list of instances
-once for a page. Where that list is not whole there is no count of apps anywhere, and no number of contracts that the apps use.
+once for a page. Where that list is not whole no page says how many apps there are in
+all, and no number stands beside the contracts that the apps use. "Used by" then says how many of them the reader may read.
 While it is not known what a claim provides, no list says that no app uses it. Who uses a claim that is accepted and not active
 stays in the list, because they wait for it. A refused claim has no such list.
 
 ### One more Pod while a log is open
 
 The address of the tab Logs need not name a container, and then the first one is shown. A refresh names the log that is shown, so
-a new Pod that sorts before it does not take its place.
+a new Pod that sorts before it does not take its place. Only a tab that could read the Pods tells that one is gone. When a Pod is
+back under its name, its log is asked for again.
 
 ### Names in the markup of section 4
 

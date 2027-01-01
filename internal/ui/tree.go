@@ -138,7 +138,7 @@ func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appL
 	if t.Problem = h.fetch(r, v.Base+"/graph", q, &g); t.Problem != nil {
 		return t
 	}
-	complete(&g, v, reason)
+	complete(&g, v, func(_ v1.ObjectRef, h *v1.ObjectHealth) bool { return h.Reason == reason })
 	made, keep := madeBy(&g), map[string]bool{}
 	for i := range g.Edges {
 		if e := &g.Edges[i]; e.Kind == edgeHasComponent {
@@ -156,10 +156,10 @@ func (h *Handler) treeWith(r *http.Request, v *ownerView, reason string, ln appL
 	return t
 }
 
-// complete adds the objects with one reason that g leaves out, with what stands
-// above them. A graph has at most so many boxes, and the document of the app
+// complete adds the wanted objects that g leaves out, with what stands above
+// them. A graph has at most so many boxes, and the document of the app
 // has every object.
-func complete(g *v1.Graph, v *ownerView, reason string) {
+func complete(g *v1.Graph, v *ownerView, wanted wantedObject) {
 	has := map[string]bool{}
 	for i := range g.Nodes {
 		has[g.Nodes[i].ID] = true
@@ -180,8 +180,8 @@ func complete(g *v1.Graph, v *ownerView, reason string) {
 			if o.Access != v1.AccessOK || o.Health == nil {
 				continue
 			}
-			below := chainsTo(o.Children, reason)
-			if o.Health.Reason != reason && len(below) == 0 {
+			below := chainsTo(o.Children, wanted)
+			if !wanted(o.Ref, o.Health) && len(below) == 0 {
 				continue
 			}
 			add(g.Root, edgeHasComponent, v1.GraphNode{ID: comp, Kind: kindComponent, Label: firstOf(c.Name, "(no component)"), Health: &v1.GraphHealth{State: c.Health.State, Partial: c.Health.Partial}})
@@ -198,14 +198,17 @@ func complete(g *v1.Graph, v *ownerView, reason string) {
 	}
 }
 
-// chainsTo are the children with one reason and those that made them.
-func chainsTo(children []v1.RuntimeChild, reason string) []*v1.RuntimeChild {
+// wantedObject tells whether an object is one that complete adds.
+type wantedObject func(ref v1.ObjectRef, h *v1.ObjectHealth) bool
+
+// chainsTo are the wanted children and those that made them.
+func chainsTo(children []v1.RuntimeChild, wanted wantedObject) []*v1.RuntimeChild {
 	byID, keep := map[string]*v1.RuntimeChild{}, map[string]bool{}
 	for i := range children {
 		byID[objectNodeID(children[i].Ref)] = &children[i]
 	}
 	for i := range children {
-		if children[i].Health.Reason != reason {
+		if !wanted(children[i].Ref, &children[i].Health) {
 			continue
 		}
 		for c := &children[i]; c != nil && !keep[objectNodeID(c.Ref)]; c = byID[objectNodeID(c.Owner)] {

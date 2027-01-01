@@ -990,7 +990,8 @@
   // filter form that somebody may be typing in, and a log with its lines, its
   // place and the focus (data-stay). Such a part is never taken out of the page,
   // because it would lose all of that. The log of a Pod that is gone stays too
-  // and says so. It answers false, and changes nothing, for a region without
+  // and says so, but not where the Pods could not be read: then nobody knows.
+  // When the Pod is back under its name, its log is followed anew. It answers false, and changes nothing, for a region without
   // such a part.
   function mergeAround(el, fresh) {
     var stays = function (c) { return c.hasAttribute("data-stay"); };
@@ -999,19 +1000,24 @@
       return false;
     }
     var twins = new Map();
-    var gone = false;
+    var alone = false;
     old.forEach(function (c) {
       var twin = Array.from(fresh.children).find(function (n) { return stays(n) && n.id === c.id; });
       if (twin) {
         twins.set(twin, c);
+        if (c.querySelector('.log-state [data-is="gone"]')) {
+          followAgain(c);
+        }
       } else if (c.hasAttribute("data-log-topic")) {
-        gone = true;
-        showLogState(c, "gone");
+        alone = true;
+        if (!fresh.querySelector(':scope > [data-locked="pods"]')) {
+          showLogState(c, "gone");
+        }
       } else {
         c.remove();
       }
     });
-    if (gone) {
+    if (alone) {
       fresh.querySelectorAll(":scope > [data-stay], :scope > .empty, :scope > .log-hint").forEach(function (n) { n.remove(); });
     }
     Array.from(el.childNodes).forEach(function (n) {
@@ -1286,6 +1292,16 @@
     d.setAttribute("data-following", topic);
     showLogState(d, lost && everOpened ? "lost" : "connecting");
     sync();
+  }
+
+  // followAgain asks for the log of d once more. The stream leaves a topic that
+  // it has alone, so it is let go first.
+  function followAgain(d) {
+    followLog(d);
+    var topic = d.getAttribute("data-following");
+    if (subscribed.has(topic)) {
+      post([], [topic]).then(function () { return post([topic], []); });
+    }
   }
 
   // followLogs follows a log that is new on the page.

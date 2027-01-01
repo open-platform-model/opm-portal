@@ -640,6 +640,11 @@ SHALL wrap long lines. An app without a Pod SHALL say that logs come from Pods.
 - **WHEN** a second Pod, whose name comes first, is there while the log of the first is open
 - **THEN** the field offers both, and the log stays and reads "Live"
 
+#### Scenario: The Pods cannot be read for a moment
+
+- **WHEN** a live change finds that the Pods may not be read while a log is open
+- **THEN** the log stays and does not say that the Pod is gone
+
 #### Scenario: Nothing is applied
 
 - **WHEN** the tab opens for an app that has applied nothing

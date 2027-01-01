@@ -158,7 +158,8 @@ func TestAReasonInAVeryLargeApp(t *testing.T) {
 			}}}
 		}
 	}
-	o := overviewAt(t, newSite(t, objs, apitest.AllowAll), shopPage+"?reason=ImagePullBackOff")
+	s := newSite(t, objs, apitest.AllowAll)
+	o := overviewAt(t, s, shopPage+"?reason=ImagePullBackOff")
 	lines := o.lineIDs()
 	shown, found := 0, map[string]bool{}
 	for _, id := range lines {
@@ -181,5 +182,9 @@ func TestAReasonInAVeryLargeApp(t *testing.T) {
 	}
 	if !t.Failed() {
 		checkChain(t, o, chain)
+		// Such a line opens its details like any other.
+		d := overviewAt(t, s, attr(o.line(t, apitest.BoxOfHugeApp).opener(t), "href")).side
+		says(t, "the details", d, "ImagePullBackOff", "no such image", "c109")
+		saysNot(t, "the details", d, "not among the boxes")
 	}
 }
