@@ -172,12 +172,12 @@ def run(p, engine, base):
 
         # 3. Two requests in flight: the bar stays until both have ended.
         panel = Held(page, lambda url: "/node?" in url)
-        nav = Held(page, lambda url: url.endswith("/installed"))
+        nav = Held(page, lambda url: url == base + "/")
         # Step 2 left the Deployment panel shown. Ask for the Pod: its heading differs, so the
         # wait below passes only when the released answer has been swapped in.
         activate(page, POD)
         panel.wait(1, page)
-        page.locator("#nav a[href='/installed']").click()
+        page.locator("#nav a[href='/']").click()
         if not check(nav.wait(1, page), "the boosted page request was made and held"):
             return False
         page.clock.run_for(1100)
@@ -192,7 +192,7 @@ def run(p, engine, base):
                      f"the panel's end keeps the bar for the page request but ends the busy state and its line ({s})"):
             return False
         nav.release()
-        page.wait_for_url("**/installed")
+        page.wait_for_url(base + "/")
         page.clock.run_for(100)
         gone = page.evaluate("!document.body.classList.contains('is-loading')")
         if not check(gone, "the page's arrival ends the bar"):

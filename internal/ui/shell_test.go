@@ -12,13 +12,13 @@ import (
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
-// TestHeaderNamesTheConnection (portal:D18): every page's header names the
+// TestHeaderNamesTheConnection (portal:D18): the old frame's header names the
 // context, the reader and the Kubernetes version from the Cluster
 // document, and the root carries the context the browser keys its
 // filters by.
 func TestHeaderNamesTheConnection(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/installed", "/instances/default/podinfo", "/nope"} {
+	for _, path := range []string{"/", "/instances/default/podinfo", "/nope"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		for _, want := range []string{
@@ -35,8 +35,8 @@ func TestHeaderNamesTheConnection(t *testing.T) {
 			t.Errorf("%s: the root does not carry the context", path)
 		}
 	}
-	if head := between(s.get(t, "/installed").body, `<nav`, "</nav>"); !strings.Contains(head, `href="/installed" aria-current="page"`) {
-		t.Errorf("Installed is not the current entry on /installed:\n%s", head)
+	if head := between(s.get(t, "/").body, `<nav`, "</nav>"); !strings.Contains(head, `href="/" aria-current="page"`) {
+		t.Errorf("Platform is not the current entry on /:\n%s", head)
 	}
 }
 
@@ -109,8 +109,8 @@ func TestHeaderWithoutAVersion(t *testing.T) {
 func TestHeaderWhenTheClusterDocumentFails(t *testing.T) {
 	s := mount(t, clusterAs(apitest.New(t, apitest.F1(t), apitest.AllowAll), http.StatusServiceUnavailable,
 		`{"type":"about:blank","title":"Unavailable","status":503,"code":"upstream_unavailable"}`))
-	res := s.get(t, "/installed")
-	if res.status != http.StatusOK || !strings.Contains(mainOf(res.body), "/instances/default/podinfo") {
+	res := s.get(t, "/instances/default/podinfo")
+	if res.status != http.StatusOK || !strings.Contains(mainOf(res.body), `id="health-card"`) {
 		t.Fatalf("the page did not render: %d", res.status)
 	}
 	head := between(res.body, "<header", "</header>")
@@ -331,14 +331,14 @@ func TestHeaderWithoutTheClusterDocumentNamesNoEntry(t *testing.T) {
 	}
 }
 
-// TestEveryPageHoldsAHiddenBanner (portal:D18): the banner is the last row of
+// TestEveryPageHoldsAHiddenBanner (portal:D18): in the old frame the banner is the last row of
 // the sticky header, inside #app and outside #main so a boosted navigation
 // keeps it, hidden without script, with no role and no live region of its
 // own, and its Reload link is a full page load. The stream hook lists the
 // heartbeat, which the page records as the time of the data.
 func TestEveryPageHoldsAHiddenBanner(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, path := range []string{"/", "/installed", "/instances/default/podinfo", "/nope"} {
+	for _, path := range []string{"/", "/instances/default/podinfo", "/nope"} {
 		body := s.get(t, path).body
 		head := between(body, `<header class="masthead"`, "</header>")
 		i := strings.Index(head, `<div class="region-banner"`)

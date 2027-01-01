@@ -21,16 +21,16 @@ first failure:
    which depends on the stylesheet having loaded). The replaced /installed document either never
    reached <body> (the head script replaced it first) or reached it with the class; the output
    says which. The final document must have a record, without the class.
-3. A boosted navigation restores it too: from the Platform page, the header's Installed link
-   requests /installed?kind=package (an htmx request) and pushes that URL.
+3. A boosted navigation restores it too: from the Platform page, the Installed link of the
+   navigation requests /installed?kind=package (an htmx request) and the browser ends there.
 4. A stale stored value is dropped: health=Bogus&namespace=default opens
    /installed?namespace=default, and a stored query that validates to nothing is removed.
 5. A link wins over the remembered filters: with health=Healthy stored, /installed?health=Degraded
    stays as it is and the stored query becomes health=Degraded.
 6. Filters stored under another context are not restored.
-7. With storage throwing on every call, pages render and the theme menu still switches the theme.
-8. The Instance chip reads in both themes (portal:D19:R2): under a stored Dark theme /installed's
-   first Instance chip has the slate fill rgb(58, 67, 82) and a light text colour; under Light it
+7. With storage throwing on every call, pages render and the menu of the reader still switches the theme.
+8. The Instance chip reads in both themes (portal:D19:R2): under a stored Dark theme
+   the Instance chip of /instances/default/podinfo has the slate fill rgb(58, 67, 82) and a light text colour; under Light it
    has the ink fill rgb(20, 24, 32) and a light text colour.
 9. Nothing animates in (portal:D19, the owner's decision of 2026-10-11): /installed loaded with
    motion allowed has, right after the load event, no running animation whose target lies inside
@@ -118,8 +118,8 @@ def run(p, engine, base, context):
         else:
             return check(engine, False, f"the replaced document reached <body> unmarked: {replaced!r}")
         check(engine, True, f"full load opened {page.url}; {how}; the final document is not marked")
-        kinds = page.locator("#list .kind").all_text_contents()
-        if not check(engine, bool(kinds) and all(k.strip() == "Package" for k in kinds), f"rows {kinds!r}"):
+        keys = page.evaluate("[...document.querySelectorAll('#list tbody tr')].map(r => r.getAttribute('data-key'))")
+        if not check(engine, bool(keys) and all((k or "").startswith("package/") for k in keys), f"rows {keys!r}"):
             return False
 
         page.goto(base + "/")
@@ -127,7 +127,7 @@ def run(p, engine, base, context):
             page.locator('#nav a[href="/installed"]').click()
         page.wait_for_url("**/installed?kind=package")
         if not check(engine, req.value.url.endswith("/installed?kind=package"),
-                     f"boosted Installed link requested {req.value.url}, pushed {page.url}"):
+                     f"boosted Installed link requested {req.value.url}, opened {page.url}"):
             return False
         # The boosted page stores its filters once it settles, which can land after a query this
         # script stores; leave it for a page that stores nothing under the key first.
@@ -160,7 +160,7 @@ def run(p, engine, base, context):
         blocked = browser.new_context(color_scheme="light").new_page()
         blocked.add_init_script(THROWING)
         blocked.goto(base + "/installed")
-        blocked.locator("details.theme > summary").click()
+        blocked.locator("#you-menu > summary").click()
         blocked.locator('[data-theme-choice="dark"]').click()
         theme = blocked.evaluate("document.documentElement.getAttribute('data-mode')")
         rows = blocked.locator("#list tbody tr").count()
@@ -172,9 +172,9 @@ def run(p, engine, base, context):
             chip_page = context_.new_page()
             chip_page.goto(base + "/")
             chip_page.evaluate(f"localStorage.setItem('opm-portal.theme', {mode!r})")
-            chip_page.goto(base + "/installed")
+            chip_page.goto(base + "/instances/default/podinfo")
             fill, ink = chip_page.evaluate(
-                "(() => { const s = getComputedStyle(document.querySelector('#list .kind-instance'));"
+                "(() => { const s = getComputedStyle(document.querySelector('main .kind-instance'));"
                 " return [s.backgroundColor, s.color]; })()")
             light_text = sum(int(c) for c in ink[ink.index("(") + 1:ink.index(")")].split(",")[:3]) > 450
             if not check(engine, fill == want and light_text, f"{mode} theme: Instance chip fill {fill}, text {ink}"):

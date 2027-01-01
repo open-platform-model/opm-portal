@@ -66,6 +66,7 @@ A Go client ignores SameSite, so only this tier catches a launch whose cookie a 
 | Filter forms | Filter forms apply as you type and announce the count | The filter forms |
 | Loading state | A slow request shows a loading state; relative times keep counting | The loading or time code |
 | Lost stream | The banner of a lost stream shows, and the page resyncs | Stream or banner code |
+| Frame and Installed | Measured contrast in light and dark, phone widths, the two menus, the mode, the circles beside Loom's own, a live list that keeps its order, moves between the frames | `portal.css`, the layout, Installed, or the copy of Loom |
 
 The browser tests in `cmd/opm-portal/` and the scripts in `test/browser/` are the source of the exact steps; this table is a summary.
 

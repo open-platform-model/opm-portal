@@ -424,11 +424,8 @@ func TestTheCountIsAFollowedRegionAndTheLiveNoteIsNot(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	region := regexp.MustCompile(`<p class="shown" id="shown" data-follow="([^"]+)">`)
 	for path, list := range map[string]string{
-		"/installed":              `id="list"`,
-		"/installed?q=zzz":        `id="list"`,
-		"/":                       `id="providers"`,
-		"/?tab=catalogs":          `id="catalogs"`,
-		"/installed?kind=package": `id="list"`,
+		"/":              `id="providers"`,
+		"/?tab=catalogs": `id="catalogs"`,
 	} {
 		page := s.get(t, path).body
 		m := region.FindStringSubmatch(mainOf(page))

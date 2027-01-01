@@ -3,7 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"net/url"
-	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,45 +39,32 @@ func TestParseFilters(t *testing.T) {
 func TestInstalledFilters(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for query, want := range map[string][]string{
-		"kind=package":                          {"/packages/pkg/podinfo"},
-		"kind=instance&owner=cli":               {"/instances/opm-system/opm-controller", "/instances/web/web"},
-		"provider=yes":                          {"/instances/default/backup-provider"},
-		"applied=Failed":                        {"/packages/pkg/podinfo"},
-		"module=opmodel.dev/modules/web_app@v1": {"/instances/web/web"},
-		"namespace=Not_A_Label":                 nil,
-		"uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1": {"/instances/default/backup-consumer"},
+		"kind=package":                          {"package/pkg/podinfo"},
+		"kind=instance&owner=cli":               {"instance/opm-system/opm-controller", "instance/web/web"},
+		"provider=yes":                          {"instance/default/backup-provider"},
+		"kind=provider":                         {"instance/default/backup-provider"},
+		"applied=Failed":                        {"package/pkg/podinfo"},
+		"module=opmodel.dev/modules/web_app@v1": {"instance/web/web"},
+		"namespace=Not_A_Label":                 {},
+		"uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1": {"instance/default/backup-consumer"},
 	} {
-		main := mainOf(s.get(t, "/installed?"+query).body)
-		got := rowLinks(main)
-		if strings.Join(got, " ") != strings.Join(want, " ") {
+		if got := listed(t, s, "/installed?"+query); !slices.Equal(got, want) {
 			t.Errorf("/installed?%s lists %v; want %v", query, got, want)
 		}
-	}
-	main := mainOf(s.get(t, "/installed?health=Bogus").body)
-	if len(rowLinks(main)) != 7 || !strings.Contains(main, "Ignored filter <span class=\"mono\">health=Bogus</span>") {
-		t.Errorf("an unknown health value is not ignored with a note:\n%s", main)
 	}
 	if main := mainOf(s.get(t, "/installed?uses=x").body); !strings.Contains(main, "Packages are not included") {
 		t.Error("the uses filter does not say packages are left out")
 	}
 }
 
-// rowLinks returns the Installed rows' links, in order.
-func rowLinks(main string) []string {
-	parts := strings.Split(main, `<th scope="row" data-label="Name"><a class="row-link" href="`)[1:]
-	out := make([]string, 0, len(parts))
-	for _, part := range parts {
-		link, _, _ := strings.Cut(part, `"`)
-		out = append(out, link)
-	}
-	return out
-}
-
 // TestInstalledPackagesForbidden: one kind locked, the other listed.
 func TestInstalledPackagesForbidden(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("modulepackages")).get(t, "/installed").body)
-	if !strings.Contains(main, "Module packages</strong>: locked") || len(rowLinks(main)) != 6 {
-		t.Errorf("packages forbidden: want the six instances and a locked package group:\n%s", main)
+	body := newSite(t, apitest.F1(t), apitest.DenyResources("modulepackages")).get(t, "/installed").body
+	if list := wordsOf(findByID(parsed(t, body), "list")); !strings.Contains(list, "Module packages") || !strings.Contains(list, "locked") {
+		t.Errorf("the list does not say that the packages are locked: %s", list)
+	}
+	if n := len(appRows(t, body)); n != 6 {
+		t.Errorf("%d rows, want the six instances", n)
 	}
 }
 
@@ -105,24 +92,10 @@ func fieldNamed(f filterForm, name string) *field {
 	return nil
 }
 
-// TestFilterFieldsFollowTheViewsOrderAndNameTheirEmptyChoice: one ordered
-// list of fields, in the view's parameter order, each select's first option
-// naming the empty choice in words (installed-02, installed-03).
-func TestFilterFieldsFollowTheViewsOrderAndNameTheirEmptyChoice(t *testing.T) {
+// TestFilterFieldsNameTheirEmptyChoice: each select's first option names the
+// empty choice in words, and a field without choices is a text field.
+func TestFilterFieldsNameTheirEmptyChoice(t *testing.T) {
 	form := newChoiceForm(parseFilters(&installedFilters, nil), "x", nil, formInput{Total: 0})
-	names := make([]string, 0, len(form.Fields))
-	for _, f := range form.Fields {
-		names = append(names, f.Name)
-	}
-	want := "q kind provider uses namespace health applied owner module"
-	if strings.Join(names, " ") != want {
-		t.Errorf("fields = %v; want %s", names, want)
-	}
-	for name, first := range map[string]string{"kind": "Any kind", "provider": "Anything", "health": "Any health", "applied": "Any state", "owner": "Anyone"} {
-		if got := fieldOptions(form, name); len(got) == 0 || got[0] != first {
-			t.Errorf("%s offers %q first; want %q", name, got, first)
-		}
-	}
 	for _, name := range []string{"uses", "namespace", "module"} {
 		if fld := fieldNamed(form, name); fld == nil || fld.IsSelect {
 			t.Errorf("%s is %+v; with no choices supplied it stays a text input", name, fld)
@@ -154,9 +127,9 @@ func TestFilterOptionsReadTextAndCount(t *testing.T) {
 		Counts: map[string]map[string]int{
 			"namespace": {"cert-manager": 1, "default": 3},
 			"kind":      {"instance": 5}, // package: its list is locked, so no count
-			"health":    {"Healthy": 4},
+			"owner":     {"controller": 4},
 		},
-		NoCount: map[string]bool{"health": true},
+		NoCount: map[string]bool{"owner": true},
 	})
 	if got := fieldOptions(form, "namespace"); strings.Join(got, "|") != "All namespaces|cert-manager (1)|default (3)|team-z" {
 		t.Errorf("namespace options = %q", got)
@@ -168,12 +141,12 @@ func TestFilterOptionsReadTextAndCount(t *testing.T) {
 	if uses.Select[1].Value != backup || uses.Select[1].Text != "traits/backup@v1alpha1" || !uses.Select[1].Selected {
 		t.Errorf("uses option = %+v; want the full value, the short text, selected", uses.Select[1])
 	}
-	if got := fieldOptions(form, "kind"); strings.Join(got, "|") != "Any kind|Instance (5)|Package" {
+	if got := fieldOptions(form, "kind"); strings.Join(got, "|") != "Any kind|Instance (5)|Package|Provider" {
 		t.Errorf("kind options = %q; the option without a count must carry none", got)
 	}
-	for _, o := range fieldOptions(form, "health") {
+	for _, o := range fieldOptions(form, "owner") {
 		if strings.Contains(o, "(") {
-			t.Errorf("health option %q carries a count although its parameter is in NoCount", o)
+			t.Errorf("owner option %q carries a count although its parameter is in NoCount", o)
 		}
 	}
 }
@@ -221,6 +194,12 @@ func TestFilterSpecListsFixedValuesOnly(t *testing.T) {
 			t.Errorf("installed %s = %v (present %v); want free text", p, v, ok)
 		}
 	}
+	// The browser drops a remembered state that is none of these.
+	for _, want := range []string{"wrong", "unknown", "working", "suspended", "fine", "controller:Failed", "health:Degraded"} {
+		if got := spec["installed"].Params["state"]; !slices.Contains(got, want) {
+			t.Errorf("installed state = %v; want %s among the fixed values", got, want)
+		}
+	}
 	if v, ok := spec["providers"].Params["provides"]; !ok || v != nil {
 		t.Errorf("provides = %v (present %v); want free text", v, ok)
 	}
@@ -245,36 +224,23 @@ func TestInactiveProviderStatus(t *testing.T) {
 // installed-06, installed-22).
 func TestFilterFormsRenderTheCountRowAndTheChips(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	all := mainOf(s.get(t, "/installed").body)
+	const form = `data-filters="installed" hx-sync="this:replace" hx-replace-url="true"`
+	if all := mainOf(s.get(t, "/installed").body); !strings.Contains(all, form) {
+		t.Errorf("/installed lacks %s", form)
+	}
+	if all := mainOf(s.get(t, "/").body); strings.Contains(all, "Clear all") {
+		t.Error("the Providers tab shows Clear all with no filter active")
+	}
+	const backup = "opmodel.dev/catalogs/opm/traits/backup@v1alpha1"
+	filtered := mainOf(s.get(t, "/?pstatus=refused&provides="+backup).body)
 	for _, want := range []string{
-		`<p class="shown" id="shown" data-follow="instances">Showing <strong>7</strong> of 7</p>`,
-		`data-filters="installed" hx-sync="this:replace" hx-replace-url="true"`,
-		`<span class="search-box"><svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">`,
-	} {
-		if !strings.Contains(all, want) {
-			t.Errorf("/installed lacks %s", want)
-		}
-	}
-	if strings.Contains(all, "Clear all") {
-		t.Error("/installed shows Clear all with no filter active")
-	}
-	list := between(all, `id="list"`, "</section>")
-	if strings.Contains(list, `class="shown"`) {
-		t.Error("the count is still in the list region, which a refresh replaces whole")
-	}
-	filtered := mainOf(s.get(t, "/installed?namespace=default&uses=opmodel.dev/catalogs/opm/traits/backup@v1alpha1").body)
-	for _, want := range []string{
-		`title="default" data-filters-explicit aria-label="Remove Namespace filter"><span class="fchip-label">Namespace:</span> default`,
-		`title="opmodel.dev/catalogs/opm/traits/backup@v1alpha1" data-filters-explicit aria-label="Remove Uses filter"><span class="fchip-label">Uses:</span> traits/backup@v1alpha1`,
-		`data-clear-filters="installed">Clear all</a>`,
+		`title="refused" data-filters-explicit aria-label="Remove Status filter"><span class="fchip-label">Status:</span> Refused`,
+		`title="` + backup + `" data-filters-explicit aria-label="Remove Provides filter"><span class="fchip-label">Provides:</span> traits/backup@v1alpha1`,
+		`data-clear-filters="providers">Clear all</a>`,
 	} {
 		if !strings.Contains(filtered, want) {
-			t.Errorf("the filtered /installed lacks %s", want)
+			t.Errorf("the filtered Providers tab lacks %s", want)
 		}
-	}
-	// The count region follows the list's topic, so one refresh updates both.
-	if f := regexp.MustCompile(`id="(shown|list)"[^>]*data-follow="([^"]*)"`).FindAllStringSubmatch(all, -1); len(f) != 2 || f[0][2] != f[1][2] {
-		t.Errorf("the count and the list follow %v", f)
 	}
 	// The owner page's Resources tab has no filter form (align-owner-pages:
 	// the reason is a removable chip only), and its Events form keeps the

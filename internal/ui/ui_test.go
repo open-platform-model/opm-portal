@@ -59,7 +59,8 @@ func TestTheUIImportsOnlyTheWireTypes(t *testing.T) {
 }
 
 // TestVendoredFilesMatchTheirChecksums: every vendored file is listed
-// with the SHA-256 it was checked in with, and nothing else is vendored.
+// with the SHA-256 it was checked in with, and nothing else is vendored. A
+// folder has a list of its own.
 func TestVendoredFilesMatchTheirChecksums(t *testing.T) {
 	dir := filepath.Join("static", "vendor")
 	f, err := os.Open(filepath.Join(dir, "CHECKSUMS"))
@@ -94,11 +95,26 @@ func TestVendoredFilesMatchTheirChecksums(t *testing.T) {
 	}
 	for _, e := range entries {
 		n := e.Name()
+		if e.IsDir() {
+			checkVendoredFolder(t, filepath.Join(dir, n))
+			continue
+		}
 		if n == "CHECKSUMS" || strings.HasPrefix(n, "LICENSE.") {
 			continue
 		}
 		if !listed[n] {
 			t.Errorf("%s is vendored but not in CHECKSUMS", n)
+		}
+	}
+}
+
+// checkVendoredFolder holds the files of one origin, which stand in a folder
+// with a list of their own.
+func checkVendoredFolder(t *testing.T, dir string) {
+	t.Helper()
+	for _, line := range copyProblems(os.DirFS(dir)) {
+		if line != noCommit {
+			t.Errorf("%s: %s", dir, line)
 		}
 	}
 }
@@ -211,12 +227,13 @@ func TestGoldenLocked(t *testing.T) {
 
 	lists := newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances"))
 	checkGoldens(t, lists, []goldenPage{{"installed-instances-locked", "/installed", false}})
-	main = mainOf(lists.get(t, "/installed").body)
-	if !strings.Contains(main, "Module instances</strong>: locked") || strings.Contains(main, "/instances/default/podinfo") {
-		t.Errorf("a forbidden instance list is not a locked group without its rows:\n%s", main)
+	body := lists.get(t, "/installed").body
+	words := wordsOf(findByID(parsed(t, body), "list"))
+	if !strings.Contains(words, "Module instances") || !strings.Contains(words, "locked") || strings.Contains(words, "Module packages") {
+		t.Errorf("a forbidden instance list alone is not locked: %s", words)
 	}
-	if !strings.Contains(main, "/packages/pkg/podinfo") || strings.Contains(main, "Module packages</strong>: locked") {
-		t.Errorf("the readable package list does not show beside the locked instances:\n%s", main)
+	if got := keysOf(appRows(t, body)); !slices.Equal(got, []string{"package/pkg/podinfo"}) {
+		t.Errorf("beside the locked instances the list holds %q, want the package", got)
 	}
 }
 
@@ -584,30 +601,26 @@ func onlyIn(ns string, resources ...string) apitest.Rule {
 	}
 }
 
-var (
-	selectRE = regexp.MustCompile(`(?s)<select id="f-([a-z]+)"[^>]*>(.*?)</select>`)
-	optionRE = regexp.MustCompile(`<option value="([^"]*)"[^>]*>([^<]*)</option>`)
-	listRE   = regexp.MustCompile(`(?s)<datalist id="f-([a-z]+)-list">(.*?)</datalist>`)
-	countRE  = regexp.MustCompile(` \((\d+)\)$`)
-)
+var countRE = regexp.MustCompile(` \((\d+)\)$`)
 
-// installedForm reads the Installed filter form of a page: each select's
-// options as "value|text", each datalist's values, and the count row.
+// installedForm reads the filter form of Installed: the options of each
+// select as "value|text", the values offered beside each text field, and what
+// the head says about how many there are.
 func installedForm(t *testing.T, body string) (selects, lists map[string][]string, shown string) {
 	t.Helper()
-	main := mainOf(body)
+	form := installedFormOf(t, body)
 	selects, lists = map[string][]string{}, map[string][]string{}
-	for _, m := range selectRE.FindAllStringSubmatch(main, -1) {
-		for _, o := range optionRE.FindAllStringSubmatch(m[2], -1) {
-			selects[m[1]] = append(selects[m[1]], o[1]+"|"+o[2])
+	for _, n := range descendants(form, isTag("select")) {
+		for _, o := range descendants(n, isTag("option")) {
+			selects[attr(n, "name")] = append(selects[attr(n, "name")], attr(o, "value")+"|"+wordsOf(o))
 		}
 	}
-	for _, m := range listRE.FindAllStringSubmatch(main, -1) {
-		for _, o := range regexp.MustCompile(`<option value="([^"]*)">`).FindAllStringSubmatch(m[2], -1) {
-			lists[m[1]] = append(lists[m[1]], o[1])
+	for _, n := range descendants(form, isTag("input")) {
+		for _, o := range descendants(findByID(form, attr(n, "list")), isTag("option")) {
+			lists[attr(n, "name")] = append(lists[attr(n, "name")], attr(o, "value"))
 		}
 	}
-	return selects, lists, collapse(between(main, `class="shown"`, "</p>"))
+	return selects, lists, headCount(t, body)
 }
 
 // optionValues are the values of "value|text" options.
@@ -641,12 +654,15 @@ func checkDefaultOnly(t *testing.T, s *site) {
 	t.Helper()
 	res := s.get(t, "/installed?namespace=default")
 	selects, lists, shown := installedForm(t, res.body)
-	if shown != `class="shown" id="shown" data-follow="instances:default">Showing <strong>3</strong> of 3 in default` {
-		t.Errorf("count row = %q; want 3 of 3 in default", shown)
+	if !strings.HasPrefix(shown, "3 of 3") {
+		t.Errorf("the head says %q; want 3 of 3", shown)
+	}
+	if got := attr(findByID(parsed(t, res.body), "shown"), "data-follow"); got != "instances:default" {
+		t.Errorf("the count follows %q; want instances:default", got)
 	}
 	checkCountsInside(t, selects, 3)
-	if got, want := selects["kind"], []string{"|Any kind", "instance|Instance (3)", "package|Package (0)"}; !slices.Equal(got, want) {
-		t.Errorf("kind options = %q; want %q", got, want)
+	if got, want := selects["kind"], []string{"instance|Instance (3)", "package|Package (0)"}; len(got) != 4 || !slices.Equal(got[1:3], want) {
+		t.Errorf("kind options = %q; want %q in them", got, want)
 	}
 	if got := lists["namespace"]; !slices.Equal(got, []string{"default"}) {
 		t.Errorf("namespace choices = %q; want default only", got)
@@ -660,9 +676,9 @@ func checkDefaultOnly(t *testing.T, s *site) {
 			t.Errorf("the Uses options hold %s, which only rows outside default use: %q", outside, uses)
 		}
 	}
-	for _, row := range rowLinks(mainOf(res.body)) {
-		if !strings.Contains(row, "/default/") {
-			t.Errorf("the list holds %s, outside default", row)
+	for _, row := range appRows(t, res.body) {
+		if !strings.Contains(row.key, "/default/") {
+			t.Errorf("the list holds %s, outside default", row.key)
 		}
 	}
 }
@@ -685,7 +701,10 @@ func checkUsesAreTheRowsContracts(t *testing.T, s *site) {
 	}
 	slices.Sort(want)
 	selects, _, _ := installedForm(t, s.get(t, "/installed").body)
-	got := optionValues(selects["uses"])[1:] // after the empty choice
+	got := optionValues(selects["uses"])
+	if len(got) > 0 {
+		got = got[1:] // after the empty choice
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Uses choices = %q; want the union of the rows' renderContracts %q", got, want)
 	}
@@ -712,11 +731,11 @@ func TestInstalledCountsFollowTheCallersNamespaces(t *testing.T) {
 	t.Run("case 3: a reader who may list everywhere", func(t *testing.T) {
 		s := newSite(t, f1, apitest.AllowAll)
 		selects, _, shown := installedForm(t, s.get(t, "/installed?namespace=default").body)
-		if shown != `class="shown" id="shown" data-follow="instances">Showing <strong>3</strong> of 7` {
-			t.Errorf("count row = %q; want 3 of 7", shown)
+		if shown != "3 of 7" {
+			t.Errorf("the head says %q; want 3 of 7", shown)
 		}
-		want := []string{"|All namespaces", "cert-manager|cert-manager (1)", "default|default (3)", "opm-system|opm-system (1)", "pkg|pkg (1)", "web|web (1)"}
-		if !slices.Equal(selects["namespace"], want) {
+		want := []string{"cert-manager|cert-manager (1)", "default|default (3)", "opm-system|opm-system (1)", "pkg|pkg (1)", "web|web (1)"}
+		if got := selects["namespace"]; len(got) != 6 || !slices.Equal(got[1:], want) {
 			t.Errorf("namespace options = %q; want %q", selects["namespace"], want)
 		}
 		if !slices.ContainsFunc(selects["uses"], func(u string) bool { return strings.Contains(u, "resources/crds") }) {
@@ -733,8 +752,8 @@ func TestInstalledCountsFollowTheCallersNamespaces(t *testing.T) {
 func TestInstalledTotalCoversEveryNamespace(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	_, _, shown := installedForm(t, s.get(t, "/installed?namespace=default").body)
-	if !strings.HasSuffix(shown, "Showing <strong>3</strong> of 7") {
-		t.Errorf("count row = %q; want Showing 3 of 7", shown)
+	if shown != "3 of 7" {
+		t.Errorf("the head says %q; want 3 of 7", shown)
 	}
 	// The namespace-only reader reads each kind in the namespace asked and
 	// follows its stream; the others follow every namespace.
@@ -750,21 +769,21 @@ func TestInstalledTotalCoversEveryNamespace(t *testing.T) {
 	if _, isSelect := selects["namespace"]; isSelect || len(lists["namespace"]) != 0 {
 		t.Errorf("namespace = select %v, datalist %v; want a text field and no names read", selects["namespace"], lists["namespace"])
 	}
-	if got := selects["kind"]; !slices.Equal(got, []string{"|Any kind", "instance|Instance (locked)", "package|Package (locked)"}) {
+	if got := selects["kind"]; len(got) != 4 || !slices.Equal(got[1:3], []string{"instance|Instance (locked)", "package|Package (locked)"}) {
 		t.Errorf("kind options = %q; want both kinds locked with no count", got)
 	}
-	// Nor does a count stand for health, applied, provider or owner: with
-	// neither list read, "(0)" would say nothing is unhealthy (portal:D14:R7).
-	for _, name := range []string{"health", "applied", "provider", "owner"} {
+	// Nor does a count stand for a state, a provider or who manages an app:
+	// with neither list read, "(0)" would say nothing is wrong (portal:D14:R7).
+	for _, name := range []string{"state", "kind", "owner"} {
 		for _, o := range selects[name] {
 			if strings.Contains(o, "(0)") {
 				t.Errorf("%s option %q carries a zero count for a list the caller may not read", name, o)
 			}
 		}
 	}
-	main := mainOf(res.body)
-	if strings.Count(main, "locked-panel") != 2 {
-		t.Errorf("want both kinds rendered locked:\n%s", between(main, `id="list"`, "</section>"))
+	list := wordsOf(findByID(parsed(t, res.body), "list"))
+	if !strings.Contains(list, "Module instances") || !strings.Contains(list, "Module packages") || strings.Count(list, "locked") < 2 {
+		t.Errorf("want both kinds rendered locked: %s", list)
 	}
 }
 
@@ -777,7 +796,7 @@ func TestInstalledPackageSourceIsAModule(t *testing.T) {
 	const source = "OCIRepository pkg/podinfo-release"
 	res := s.get(t, "/installed?module="+url.QueryEscape(source))
 	main := mainOf(res.body)
-	if got := rowLinks(main); !slices.Equal(got, []string{"/packages/pkg/podinfo"}) {
+	if got := keysOf(appRows(t, res.body)); !slices.Equal(got, []string{"package/pkg/podinfo"}) {
 		t.Errorf("module=%s lists %v; want the package only", source, got)
 	}
 	if strings.Contains(main, "records a source, not a module") || strings.Contains(main, "Packages are not included") {
@@ -788,58 +807,36 @@ func TestInstalledPackageSourceIsAModule(t *testing.T) {
 		t.Errorf("module options = %q; want the package's source with its count", selects["module"])
 	}
 	for q, want := range map[string][]string{
-		"package":        {"/packages/pkg/podinfo"},
-		"ocirepository":  {"/packages/pkg/podinfo"},
-		"pkg/podinfo-re": {"/packages/pkg/podinfo"},
+		"package":        {"package/pkg/podinfo"},
+		"ocirepository":  {"package/pkg/podinfo"},
+		"pkg/podinfo-re": {"package/pkg/podinfo"},
 	} {
-		if got := rowLinks(mainOf(s.get(t, "/installed?q="+url.QueryEscape(q)).body)); !slices.Equal(got, want) {
+		if got := listed(t, s, "/installed?q="+url.QueryEscape(q)); !slices.Equal(got, want) {
 			t.Errorf("q=%s lists %v; want %v", q, got, want)
 		}
 	}
 }
 
-// TestInstalledRowsMatchTheCanvas (installed-07, -09, -11, -15, -17): the
-// F1 rows carry the health class, the kind icons, the provider tip, the two
-// lines of the source cell, and no "path ."; the empty state offers a
-// button.
-func TestInstalledRowsMatchTheCanvas(t *testing.T) {
+// TestInstalledRowsNameTheirSource: a package without a recorded revision says
+// so and shows no empty path, a healthy provider is only a provider, and a
+// search without a match offers to clear the filters in the browser too.
+func TestInstalledRowsNameTheirSource(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/installed").body)
-	row := func(name string) string {
-		return between(main, `<a class="row-link" href="`+name, "</tr>")
+	words := map[string]string{}
+	for _, r := range appRows(t, s.get(t, "/installed").body) {
+		words[r.key] = wordsOf(r.node)
 	}
-	pkg := row("/packages/pkg/podinfo")
-	for _, want := range []string{
-		`<span class="src mono">OCIRepository pkg/podinfo-release</span><span class="ver block">no revision recorded</span>`,
-		`kind-icon`, `>Package</span>`,
-	} {
-		if !strings.Contains(pkg, want) {
-			t.Errorf("the package row lacks %s:\n%s", want, pkg)
-		}
+	if got := words["package/pkg/podinfo"]; !strings.Contains(got, "OCIRepository pkg/podinfo-release") || !strings.Contains(got, "no revision recorded") || strings.Contains(got, "path") {
+		t.Errorf("the row of the package reads %q", got)
 	}
-	if strings.Contains(pkg, "path .") || strings.Contains(pkg, "path") && strings.Contains(pkg, "· path") {
-		t.Errorf("the package row shows an empty path:\n%s", pkg)
+	if got := words["instance/default/backup-provider"]; !strings.Contains(got, "default provider") {
+		t.Errorf("the row of the provider reads %q, want \"provider\" beside its namespace", got)
 	}
-	prov := row("/instances/default/backup-provider")
-	for _, want := range []string{
-		`<span class="prov prov-active">`, `<span class="vh">standing: active</span>`,
-		`role="tooltip">Registration default.backup-provider is accepted and active.`,
-	} {
-		if !strings.Contains(prov, want) {
-			t.Errorf("the provider row lacks %s:\n%s", want, prov)
-		}
-	}
-	// The F1 instances are healthy: no row is tinted as degraded.
-	if strings.Contains(main, "row-degraded") {
-		t.Error("a healthy F1 row is tinted as degraded")
-	}
-	if !strings.Contains(row("/instances/web/web"), `<td data-label="Owner">cli</td>`) {
-		t.Error("web/web is not owned by the cli")
-	}
-	empty := mainOf(s.get(t, "/installed?q=zzz").body)
-	if !strings.Contains(empty, `<p class="empty-title">Nothing matches these filters</p>`) ||
-		!strings.Contains(empty, `<a class="btn" href="/installed" data-filters-explicit data-clear-filters="installed">Clear filters</a>`) {
-		t.Errorf("the empty state lacks its title or its button:\n%s", between(empty, `class="empty"`, "</div>"))
+	none := findByID(parsed(t, s.get(t, "/installed?q=zzz").body), "list")
+	if firstNode(none, func(n *html.Node) bool {
+		return attr(n, "data-clear-filters") == "installed" && attr(n, "href") == "/installed"
+	}) == nil {
+		t.Error("the empty list offers nothing that also clears the filters the browser keeps")
 	}
 }
 
@@ -865,14 +862,6 @@ func TestInstalledRowOfAPackageWithARevision(t *testing.T) {
 	row.SourceArtifact = &v1.SourceArtifact{Revision: "main@sha1:aa"}
 	if got := row.Revision(); got.Text != "main@sha1:aa" {
 		t.Errorf("a revision with no digest reads %+v", got)
-	}
-	row.Health.State = "Degraded"
-	if got := row.RowClass(); got != "row-degraded" {
-		t.Errorf("a Degraded row has class %q", got)
-	}
-	row.Health.State = "Odd"
-	if got := row.RowClass(); got != "row-unknown" {
-		t.Errorf("a health the portal does not know has class %q", got)
 	}
 }
 
@@ -946,9 +935,11 @@ func TestUnknownOwnerIsShownAsWritten(t *testing.T) {
 	if doc.Owner != old {
 		t.Errorf("instance document owner = %q, want %q as written", doc.Owner, old)
 	}
-	marked := `<span class="mono">` + old + `</span> <span class="muted">(unknown)</span>`
-	if main := mainOf(s.get(t, "/installed?namespace=default").body); !strings.Contains(main, `<td data-label="Owner">`+marked+`</td>`) {
-		t.Errorf("the Installed list does not mark the owner unknown:\n%s", main)
+	// Neither choice of "Managed by" claims it.
+	for _, owner := range []string{"controller", "cli"} {
+		if got := listed(t, s, "/installed?namespace=default&owner="+owner); slices.Contains(got, "instance/default/podinfo") {
+			t.Errorf("an unknown owner is listed as managed by the %s", owner)
+		}
 	}
 	main := mainOf(s.get(t, "/instances/default/podinfo").body)
 	if !strings.Contains(main, `<dd>`+old+` (unknown)</dd>`) {

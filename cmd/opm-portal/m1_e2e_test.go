@@ -273,8 +273,8 @@ func (s m1Session) cliOwned(t *testing.T) {
 
 // clusterAndInstalled: the Cluster document names the fixture's context,
 // the kubeconfig's user and a Kubernetes version (portal:D18), and
-// Installed lists instances and packages together with the provider badge
-// on backup-provider (portal:D17:R1).
+// Installed lists instances and packages together, names the claim of
+// backup-provider and the state of each app (portal:D17:R1).
 func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 	var c v1.Cluster
 	getJSON(s.ctx, t, s.browser, s.api(""), &c)
@@ -284,7 +284,8 @@ func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 	}
 	page := get(s.ctx, t, s.browser, s.base+"/installed", nil)
 	for _, want := range []string{`href="/instances/default/podinfo"`, `href="/packages/pkg/podinfo"`, `href="/instances/web/web"`,
-		`class="prov prov-active"`, "<td data-label=\"Owner\">cli</td>", c.KubernetesVersion} {
+		`data-key="instance/default/backup-provider"`, `data-key="package/pkg/podinfo"`, `<svg class="state" data-state="`, "By the CLI",
+		c.KubernetesVersion, c.Context} {
 		if !strings.Contains(page.body, want) {
 			t.Errorf("/installed lacks %s", want)
 		}
@@ -295,7 +296,8 @@ func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 		t.Errorf("/instances?namespace=default: %d; want 308 to Installed", res.status)
 	}
 	filtered := get(s.ctx, t, s.browser, s.base+"/installed?kind=instance&namespace=default", nil)
-	if !strings.Contains(filtered.body, `<span class="fchip-label">Kind:</span> Instance`) || strings.Contains(filtered.body, `href="/packages/pkg/podinfo"`) {
+	if !strings.Contains(filtered.body, `data-key="instance/default/podinfo"`) || strings.Contains(filtered.body, `data-key="package/`) ||
+		strings.Contains(filtered.body, `data-key="instance/web/`) {
 		t.Errorf("/installed?kind=instance&namespace=default is not filtered")
 	}
 }

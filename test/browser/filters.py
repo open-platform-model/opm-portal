@@ -21,21 +21,10 @@ first failure:
 7. A text field that is not a search applies when the user leaves it, on a form of any page: the
    owner page's Events form, whose Reason field is such a field. Tab out of the field lands on the
    Apply button, and after the swap focus is on the new Apply button, not on the page.
-8. The announced count: the header's status region holds the new count after typing ("Showing 2 of
-   6"), after a select change, after a chip is removed and after "Clear all"; a followed refresh
-   leaves it as it was; a change of the stream's state rewrites the stream's text only; a boosted
-   move to the Platform page empties it; the region is not atomic and is the only element with
-   role status.
-
-9. The provider badge of `default/backup-provider` on Installed (installed-11, WCAG 2.2 1.4.13):
-   Tab reaches the badge and shows its tooltip; the tooltip's box lies inside the viewport and no
-   element clips it (every probe point of the box hits the box), on its own row and on the last row
-   of the table (filtered to that row), at 900 px (where the table scrolls inside its own wrap and the
-   page does not scroll sideways) and on a 360 px viewport; a click on the badge does not
-   navigate; a click on the row's Owner cell opens /instances/default/podinfo; Escape closes the
-   tooltip with focus kept on the badge; the pointer can move from the badge onto the open box
-   without closing it; and on a touch viewport a tap opens it without leaving the page and a second
-   tap closes it (Firefox runs the click path where its touch emulation is not available).
+8. The announced count: the page's one status region holds the new count ("2 of 7") after typing,
+   after a select change and after "Clear"; a followed refresh leaves it as it was; a change of the
+   stream's state rewrites the stream's text only; a move to the Platform page empties it; the
+   region is not atomic and is the only element with role status.
 
 10. Recent events on the Platform page (platform-23 to platform-26, PIC-L1): the Platform resource
    link in the table filters it to that resource and sets the Resource select, and the select's
@@ -48,9 +37,8 @@ first failure:
    table and announces "Showing 1 of 2"; with the note emptied, the reason chip's remove link
    keeps the type filter and announces the count again.
 
-12. The focused Installed row paints its focus ring (WCAG 2.2 2.4.7): Tab to a row's link, and the
-   row's computed outline is a solid 3 px line in a colour that is not transparent, while the link
-   itself draws none (the ring is the row's, through :has()).
+12. The link of an app on Installed paints its focus ring (WCAG 2.2 2.4.7): Tab to it, and it or
+   its row has a solid outline of at least 2 px in a colour that is not transparent.
 
 13. The announced count is the one of the form that made the request: on the Platform page a
    Providers search whose response leaves that form without a count announces nothing, not the
@@ -90,7 +78,7 @@ INIT = """
 STATE = """() => {
     const a = document.activeElement;
     return {
-        active: a && a.id, value: a && a.value, caret: a && a.selectionStart,
+        active: a && (a.name || a.id), value: a && a.value, caret: a && a.selectionStart,
         path: location.pathname + location.search, hist: history.length, reqs: window.__reqs,
         note: document.querySelector("#live .live-note").textContent,
         text: document.querySelector("#live .live-text").textContent,
@@ -98,9 +86,12 @@ STATE = """() => {
         rows: document.querySelectorAll("#list tbody tr").length,
     };
 }"""
-HIDDEN = """() => {
-    const b = document.querySelector(".field-submit").getBoundingClientRect();
-    return {w: b.width, h: b.height, js: document.documentElement.classList.contains("opm-js")};
+# Whether the Apply button of Installed can be seen: it, and not what lies over or around it, is what a
+# pointer at its middle would hit.
+APPLY = """() => {
+    const b = document.querySelector("form[data-filters=installed] button[type=submit]"), r = b.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return {seen: r.width > 1 && r.height > 1 && !!at && b.contains(at), js: document.documentElement.classList.contains("opm-js")};
 }"""
 
 
@@ -149,6 +140,10 @@ def run(p, engine, base, context):
         # before that submits natively, a race only a script can win.
         page.wait_for_function("() => !document.querySelector('.htmx-settling, .htmx-swapping, .htmx-request')", timeout=timeout)
 
+    def wait_count(page, want, timeout=8000):
+        """Waits until the status region says this count, whatever words stand around it."""
+        page.wait_for_function("([w]) => document.querySelector('#live .live-note').textContent.includes(w)", arg=[want], timeout=timeout)
+
     def wait_note(page, want, timeout=8000):
         page.wait_for_function("([w]) => document.querySelector('#live .live-note').textContent === w", arg=[want], timeout=timeout)
 
@@ -159,28 +154,26 @@ def run(p, engine, base, context):
         page.click('nav a[href="/installed"]')
         wait_path(page, PATH)
         before = page.evaluate(STATE)
-        if not check(page, page.evaluate(HIDDEN)["js"], "script adds opm-js to the root"):
+        if not check(page, page.evaluate(APPLY)["js"], "script adds opm-js to the root"):
             return False
-        hidden = page.evaluate(HIDDEN)
-        if not check(page, hidden["w"] <= 1 and hidden["h"] <= 1,
-                     f"the Apply button is hidden until focused ({hidden['w']:.0f} x {hidden['h']:.0f})"):
+        if not check(page, not page.evaluate(APPLY)["seen"], "the Apply button is hidden until focused"):
             return False
         # 6: the same page with scripts off shows the Apply button (nothing else may hide it).
         ctx = browser.new_context(viewport={"width": 1280, "height": 800}, java_script_enabled=False)
         bare = ctx.new_page()
         bare.goto(base + PATH, wait_until="load")
-        box = bare.locator(".field-submit").first.bounding_box()
+        box = bare.locator("form[data-filters=installed] button[type=submit]").first.bounding_box()
         scripted = bare.locator("html.opm-js").count()
         if not check(bare, scripted == 0 and box is not None and box["width"] > 1 and box["height"] > 1,
                      f"with scripts off the Apply button shows (opm-js {scripted}, {box and round(box['width'])} x {box and round(box['height'])})"):
             return False
         ctx.close()
-        page.click("#f-q")
+        page.click("[name=q]")
         page.keyboard.type("backup", delay=30)
         wait_path(page, "/installed?q=backup")
         page.wait_for_function("() => document.querySelectorAll('#list tbody tr').length === 2", timeout=8000)
         got = page.evaluate(STATE)
-        if not check(page, got["active"] == "f-q" and got["value"] == "backup" and got["caret"] == 6,
+        if not check(page, got["active"] == "q" and got["value"] == "backup" and got["caret"] == 6,
                      f"typing applies after the pause and keeps focus and caret (focus {got['active']!r}, value {got['value']!r}, caret {got['caret']})"):
             return False
         if not check(page, got["hist"] == before["hist"] and got["rows"] == 2,
@@ -189,8 +182,10 @@ def run(p, engine, base, context):
         stored = page.evaluate("(k) => window.localStorage.getItem(k)", f"opm-portal.filters.installed:{context}")
         if not check(page, stored == "q=backup", f"the remembered Installed filter is stored after the typed search ({stored!r})"):
             return False
-        wait_note(page, "Showing 2 of 6")
-        check(page, page.evaluate(STATE)["note"] == "Showing 2 of 6", "the count is announced once through the header's status region: 'Showing 2 of 6'")
+        wait_count(page, "2 of 7")
+        note = page.evaluate(STATE)["note"]
+        if not check(page, note.count("2 of 7") == 1, f"the count is announced once through the status region: {note!r}"):
+            return False
 
         # 8: the region is not atomic and the only status element.
         live = page.evaluate("""() => ({
@@ -201,55 +196,58 @@ def run(p, engine, base, context):
             return False
 
         # 6: Tab reaches the Apply button and shows it.
-        page.click("#f-q")
+        page.click("[name=q]")
         shown = None
         for _ in range(12):
             page.keyboard.press("Tab")
-            if page.evaluate("() => document.activeElement && document.activeElement.closest('.field-submit') !== null"):
-                shown = page.evaluate(HIDDEN)
+            if page.evaluate("() => document.activeElement && document.activeElement.matches('form[data-filters=installed] button[type=submit]')"):
+                shown = page.evaluate(APPLY)["seen"]
                 break
-        if not check(page, shown is not None and shown["w"] > 1 and shown["h"] > 1,
-                     f"Tab reaches the Apply button and it shows ({shown and round(shown['w'])} x {shown and round(shown['h'])})"):
+        if not check(page, shown, f"Tab reaches the Apply button and it shows ({shown})"):
             return False
 
         # 5, 8: a select applies at once and updates the count.
-        page.select_option("#f-kind", "package")
+        page.select_option("[name=kind]", "package")
         wait_path(page, "/installed?q=backup&kind=package")
-        wait_note(page, "Showing 0 of 6")
-        check(page, True, "a select applies at once and the count follows: 'Showing 0 of 6'")
-
-        # 8: removing a chip, and "Clear all", each announce their count.
-        page.click('a.fchip[aria-label="Remove Kind filter"]')
+        wait_count(page, "0 of 7")
+        check(page, True, "a select applies at once and the count follows: '0 of 7'")
+        wait_settled(page)
+        page.select_option("[name=kind]", "")
         wait_path(page, "/installed?q=backup")
-        wait_note(page, "Showing 2 of 6")
-        check(page, True, "removing a chip announces its count: 'Showing 2 of 6'")
-        page.click("a.fclear")
+        wait_count(page, "2 of 7")
+        check(page, True, "a select that is emptied applies at once too: '2 of 7'")
+
+        # 8: clearing the filters announces the count of all.
+        wait_settled(page)
+        page.click('main a[data-clear-filters="installed"]')
         wait_path(page, PATH)
-        wait_note(page, "Showing 6 of 6")
-        check(page, True, "Clear all announces its count: 'Showing 6 of 6'")
+        wait_count(page, "7 in 5 namespaces")
+        check(page, True, "clearing the filters announces the count of all: '7 in 5 namespaces'")
+        wait_settled(page)
 
         # 8: a followed refresh leaves the note; a change of the stream's state rewrites the stream's text only.
-        page.click("#f-q")
+        page.click("[name=q]")
         page.keyboard.type("backup", delay=30)
-        wait_note(page, "Showing 2 of 6")
+        wait_count(page, "2 of 7")
+        said = page.evaluate(STATE)["note"]
         page.evaluate("() => { window.__shown = document.getElementById('shown'); }")
         page.evaluate("""() => document.getElementById("stream-events").dispatchEvent(
             new CustomEvent("sse:upsert", { detail: { data: JSON.stringify({ topic: "instances" }) } }))""")
         page.wait_for_function("() => document.getElementById('shown') !== window.__shown", timeout=10000)
         after = page.evaluate(STATE)
-        if not check(page, after["note"] == "Showing 2 of 6", f"a followed refresh leaves the note as it was ({after['note']!r})"):
+        if not check(page, after["note"] == said, f"a followed refresh leaves the note as it was ({after['note']!r})"):
             return False
         page.evaluate("() => document.body.dispatchEvent(new CustomEvent('htmx:sseError'))")
         after = page.evaluate(STATE)
-        if not check(page, after["text"] == "Reconnecting" and after["note"] == "Showing 2 of 6",
+        if not check(page, after["text"] == "Reconnecting" and after["note"] == said,
                      f"a change of the stream's state rewrites its text only (text {after['text']!r}, note {after['note']!r})"):
             return False
 
-        # 8: a boosted move to another page empties the note.
+        # 8: a move to another page empties the note.
         page.click('nav a[href="/"]')
         wait_path(page, "/")
         wait_note(page, "")
-        check(page, True, "a boosted move to the Platform page leaves the note empty")
+        check(page, True, "a move to the Platform page leaves the note empty")
         page.context.close()
 
         # 2: Back after typing.
@@ -257,7 +255,7 @@ def run(p, engine, base, context):
         page.goto(base + "/", wait_until="load")
         page.click('nav a[href="/installed"]')
         wait_path(page, PATH)
-        page.click("#f-q")
+        page.click("[name=q]")
         page.keyboard.type("backup", delay=30)
         wait_path(page, "/installed?q=backup")
         page.go_back()
@@ -269,7 +267,7 @@ def run(p, engine, base, context):
         # 3: Enter submits once.
         page = fresh()
         page.goto(base + PATH, wait_until="load")
-        page.click("#f-q")
+        page.click("[name=q]")
         page.keyboard.type("backup", delay=20)
         page.keyboard.press("Enter")
         wait_path(page, "/installed?q=backup")
@@ -282,7 +280,7 @@ def run(p, engine, base, context):
         page = fresh()
         page.goto(base + PATH, wait_until="load")
         page.evaluate("() => { window.__hold = true; }")
-        page.click("#f-q")
+        page.click("[name=q]")
         page.keyboard.type("ba", delay=30)
         page.wait_for_function("() => window.__held.length >= 1", timeout=8000)
         page.keyboard.type("ck", delay=0)
@@ -290,7 +288,7 @@ def run(p, engine, base, context):
         wait_path(page, "/installed?q=back")
         page.wait_for_timeout(500)
         got = page.evaluate(STATE)
-        check(page, got["value"] == "back" and got["caret"] == 4 and got["active"] == "f-q" and got["path"] == "/installed?q=back",
+        check(page, got["value"] == "back" and got["caret"] == 4 and got["active"] == "q" and got["path"] == "/installed?q=back",
               f"characters typed in flight are kept and applied (value {got['value']!r}, caret {got['caret']}, focus {got['active']!r}, {got['path']})")
         page.context.close()
 
@@ -375,17 +373,16 @@ def run(p, engine, base, context):
         # 12: the focused Installed row paints its focus ring.
         page = fresh()
         page.goto(base + PATH, wait_until="load")
-        page.click("#f-q")
-        if not check(page, tab_to(page, "a.row-link"), "Tab reaches a row link of Installed"):
+        page.click("[name=q]")
+        if not check(page, tab_to(page, "#list tbody tr a"), "Tab reaches the link of an app on Installed"):
             return False
         ring = page.evaluate("""() => {
-            const a = document.activeElement, tr = a.closest("tr");
-            const r = getComputedStyle(tr), l = getComputedStyle(a);
-            return {style: r.outlineStyle, width: parseFloat(r.outlineWidth), color: r.outlineColor,
-                    link: l.outlineStyle, rowFocus: tr.matches(":has(.row-link:focus-visible)")};
+            const a = document.activeElement;
+            return [a, a.closest("tr")].map((e) => { const c = getComputedStyle(e);
+                return [c.outlineStyle, parseFloat(c.outlineWidth), c.outlineColor]; });
         }""")
-        if not check(page, ring["rowFocus"] and ring["style"] == "solid" and ring["width"] >= 3 and ring["color"] not in ("transparent", "rgba(0, 0, 0, 0)") and ring["link"] == "none",
-                     f"the focused Installed row draws its ring ({ring['style']} {ring['width']}px {ring['color']}, :has {ring['rowFocus']}, link outline {ring['link']})"):
+        drawn = [r for r in ring if r[0] == "solid" and r[1] >= 2 and r[2] not in ("transparent", "rgba(0, 0, 0, 0)")]
+        if not check(page, len(drawn) > 0, f"the focused app draws a ring (link {ring[0]}, row {ring[1]})"):
             return False
         page.context.close()
 
@@ -406,32 +403,9 @@ def run(p, engine, base, context):
                      f"a Providers search with no count in its form announces nothing (note {note!r}; the events count {other!r} stays unannounced; forms count {none})"):
             return False
         page.context.close()
-
-        # 9: the provider badge on Installed.
-        ROW = 'tr:has(a[href="/instances/default/backup-provider"])'
-        if not provider_badge(browser, fresh, base, check, engine, ROW):
-            return False
     finally:
         browser.close()
     return ok
-
-
-# Where a box is on screen and whether every probe point of it hits the box itself, so that no element
-# of the table or the page clips or covers it.
-BOX = """(sel) => {
-    const box = document.querySelector(sel);
-    box.scrollIntoView({block: "nearest", inline: "nearest"}); // the page may scroll to a box below the fold
-    const r = box.getBoundingClientRect();
-    const probes = [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9], [0.5, 0.5]];
-    const hit = probes.every(([fx, fy]) => {
-        const el = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
-        return el && el.closest(".tipbox") === box;
-    });
-    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, hit,
-            vw: window.innerWidth, vh: window.innerHeight,
-            scroll: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
-            wrap: getComputedStyle(document.querySelector(".installed-wrap")).overflowX};
-}"""
 
 
 def tab_to(page, selector, limit=60):
@@ -441,146 +415,6 @@ def tab_to(page, selector, limit=60):
         if page.evaluate("(s) => document.activeElement && document.activeElement.matches(s)", selector):
             return True
     return False
-
-
-def provider_badge(browser, fresh, base, check, engine, ROW):
-    badge_sel = f"{ROW} .tip > button.tip-t"
-    box_sel = f"{ROW} .tipbox"
-
-    def inside(b):
-        # A pixel of slack: the page's scroll height is a whole number, so a box that ends at the page's
-        # bottom edge can sit a fraction of a pixel past the viewport after the page has scrolled to it.
-        return b["left"] >= 0 and b["right"] <= b["vw"] and b["top"] >= 0 and b["bottom"] <= b["vh"] + 1
-
-    # Keyboard on a wide viewport: the tooltip shows on Tab, opens past the row, is not clipped.
-    page = fresh()
-    page.goto(base + PATH, wait_until="load")
-    page.evaluate("document.fonts.ready.then(() => true)")
-    page.click("#f-q")
-    if not check(page, tab_to(page, ".tip-t"), "Tab reaches the provider badge"):
-        return False
-    badge, box = page.locator(badge_sel), page.locator(box_sel)
-    named = page.evaluate("() => document.activeElement.closest('tr').querySelector('a.row-link').getAttribute('href')")
-    if not check(page, named == "/instances/default/backup-provider" and box.is_visible(),
-                 f"focus on the badge of {named} shows its tooltip"):
-        return False
-    b = page.evaluate(BOX, box_sel)
-    if not check(page, inside(b) and b["hit"] and b["wrap"] == "visible",
-                 f"the tooltip lies inside the viewport ({b['left']:.0f} to {b['right']:.0f} of {b['vw']}) and nothing clips it (wrap overflow {b['wrap']!r}, hit {b['hit']})"):
-        return False
-    text = box.inner_text()
-    if not check(page, "default.backup-provider" in text and "accepted and active" in text, f"the tooltip names the registration and its standing: {text!r}"):
-        return False
-    page.keyboard.press("Escape")
-    on_badge = page.evaluate("document.activeElement.classList.contains('tip-t')")
-    if not check(page, not box.is_visible() and on_badge, f"Escape closes the tooltip with focus kept on the badge ({on_badge})"):
-        return False
-    page.context.close()
-
-    # A click on the badge does not navigate; the pointer reaches the open box; a click on the Owner cell opens the item.
-    page = fresh()
-    page.goto(base + PATH, wait_until="load")
-    badge, box = page.locator(badge_sel), page.locator(box_sel)
-    badge.click()
-    page.wait_for_timeout(400)
-    stayed = page.evaluate("location.pathname + location.search") == PATH
-    if not check(page, stayed, "a click on the badge does not navigate"):
-        return False
-    page.mouse.move(2, 790)
-    page.wait_for_timeout(100)
-    x, y = (lambda r: (r["x"] + r["width"] / 2, r["y"] + r["height"] / 2))(badge.bounding_box())
-    page.mouse.move(x, y)
-    shown = box.is_visible()
-    r = box.bounding_box()
-    page.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2, steps=12)
-    if not check(page, shown and box.is_visible(), f"the pointer moves from the badge onto the open box without closing it ({shown})"):
-        return False
-    # The row's own link overlays the cell, so a real pointer click at the cell's centre is the test, not a
-    # click that waits for the cell itself to receive it.
-    owner = page.locator('tr:has(a[href="/instances/default/podinfo"]) td[data-label="Owner"]')
-    owner.scroll_into_view_if_needed()
-    cell = owner.bounding_box()
-    page.mouse.click(cell["x"] + cell["width"] / 2, cell["y"] + cell["height"] / 2)
-    page.wait_for_function("() => location.pathname === '/instances/default/podinfo'", timeout=8000)
-    check(page, True, "a click on the Owner cell of default/podinfo opens /instances/default/podinfo")
-    page.context.close()
-
-    # The last row of the table: the box opens past the row and is not clipped.
-    page = fresh()
-    page.goto(base + PATH + "?q=backup-provider", wait_until="load")
-    page.evaluate("document.fonts.ready.then(() => true)")
-    rows = page.evaluate("document.querySelectorAll('#list tbody tr').length")
-    page.locator(badge_sel).focus()
-    b = page.evaluate(BOX, box_sel)
-    if not check(page, rows == 1 and inside(b) and b["hit"],
-                 f"on the last row ({rows} row) the tooltip lies inside the viewport ({b['bottom']:.0f} of {b['vh']}) and nothing clips it (hit {b['hit']})"):
-        return False
-    page.context.close()
-
-    # Between 761 and 1039 px the 940 px table scrolls inside its own wrap and the page does not (the
-    # web-ui requirement on page width): the page's scroll width is the viewport's, the wrap scrolls, and
-    # the tooltip opens in the cell's flow, inside the viewport and not clipped.
-    ctx = browser.new_context(viewport={"width": 900, "height": 800}, color_scheme="light")
-    page = ctx.new_page()
-    page.goto(base + PATH + "?q=backup-provider", wait_until="load")
-    page.evaluate("document.fonts.ready.then(() => true)")
-    page.locator(badge_sel).focus()
-    b = page.evaluate(BOX, box_sel)
-    wrap = page.evaluate("(() => { const w = document.querySelector('.installed-wrap'); return {scroll: w.scrollWidth, client: w.clientWidth, ox: getComputedStyle(w).overflowX}; })()")
-    if not check(page, b["scroll"] <= 900 and wrap["ox"] == "auto" and wrap["scroll"] > wrap["client"],
-                 f"at 900 px the page scrolls {b['scroll']} (at most 900) and the table scrolls inside its own wrap (overflow {wrap['ox']!r}, {wrap['scroll']} in {wrap['client']})"):
-        return False
-    if not check(page, inside(b) and b["hit"] and b["h"] > 0,
-                 f"at 900 px the tooltip lies inside the viewport ({b['left']:.0f} to {b['right']:.0f}) and nothing clips it (hit {b['hit']})"):
-        return False
-    page.context.close()
-
-    # A 360 px viewport (touch where the engine has it): a tap opens, a second tap closes, no navigation.
-    how = "tap"
-    try:
-        ctx = browser.new_context(viewport={"width": 360, "height": 700}, has_touch=True, color_scheme="light")
-        page = ctx.new_page()
-        page.goto(base + PATH + "?q=backup-provider", wait_until="load")
-        page.locator(badge_sel).tap()
-    except Exception as err:
-        how = f"click (touch emulation is not available: {str(err).splitlines()[0]})"
-        ctx = browser.new_context(viewport={"width": 360, "height": 700}, color_scheme="light")
-        page = ctx.new_page()
-        page.goto(base + PATH + "?q=backup-provider", wait_until="load")
-        page.locator(badge_sel).click()
-    print(f"{engine}: the touch checks run the {how} path")
-    badge, box = page.locator(badge_sel), page.locator(box_sel)
-    first = box.is_visible()
-
-    def activate():
-        if how == "tap":
-            badge.tap()
-        else:
-            badge.click()
-
-    if how == "tap":
-        b = page.evaluate(BOX, box_sel)
-        if not check(page, first and b["left"] >= 0 and b["right"] <= 360 and b["scroll"] <= 360 and b["hit"],
-                     f"a tap opens the tooltip ({first}); it spans {b['left']:.0f} to {b['right']:.0f} of 360, the page scrolls {b['scroll']}, hit {b['hit']}"):
-            return False
-        activate()
-        closed = not box.is_visible()
-        left = page.evaluate("location.pathname + location.search") == PATH + "?q=backup-provider"
-        if not check(page, closed and left, f"a second tap closes it ({closed}) and the page did not navigate ({left})"):
-            return False
-        activate()
-        b = page.evaluate(BOX, box_sel)
-        check(page, box.is_visible() and b["right"] <= 360, "the tooltip opens again and stays inside 360 px")
-    else:
-        activate()
-        second = box.is_visible()
-        b = page.evaluate(BOX, box_sel)
-        if not check(page, (not first) and second and b["left"] >= 0 and b["right"] <= 360 and b["hit"],
-                     f"the first click closes the hovered tooltip ({not first}), the next opens it ({second}) inside 360 px ({b['left']:.0f} to {b['right']:.0f}, hit {b['hit']})"):
-            return False
-    page.keyboard.press("Escape")
-    page.context.close()
-    return True
 
 
 def main() -> int:

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -442,6 +443,34 @@ func TestBrowserStale(t *testing.T) {
 	}
 }
 
+// loomState is the unchanged copy of Loom's script that draws the circles,
+// which installed.py runs beside the portal's.
+const loomState = "../../internal/ui/testdata/loom/state.js"
+
+// TestBrowserInstalled opens the frame with the side and the Installed page in
+// real browsers (task test:browser): the measured contrast in light and dark,
+// the widths of a phone, both menus with and without script, the choice of the
+// mode, the circles beside the ones of Loom's own script, a live refresh that
+// keeps the order, the moves between the two frames, and the line of a lost
+// stream. Run it after any change to portal.css, the layout or Installed.
+func TestBrowserInstalled(t *testing.T) {
+	script := browserScript(t, "installed.py")
+	loom, err := os.ReadFile(loomState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, browser := range []string{"chromium", "firefox", "webkit"} {
+		t.Run(browser, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+			defer cancel()
+			long := serveHandlerWith(t, apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, strings.Repeat("c", 90), strings.Repeat("e", 90)), nil, nil, nil)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t), long, string(loom)); err != nil {
+				t.Fatalf("the frame or Installed did not hold: %v", err)
+			}
+		})
+	}
+}
+
 // serveStaleSite serves the pages over the F1 capture with a stream and a
 // page fetch the script drives. GET /api/v1alpha1/clusters/default/stream
 // answers 503 while refusing, else opens a stream with a fresh id (retry
@@ -453,7 +482,9 @@ func TestBrowserStale(t *testing.T) {
 //	POST /ctl/send?frame=...   write one frame      POST /ctl/drop     end the connection
 //	POST /ctl/refuse?on=1|0    refuse connections   POST /ctl/fetch?mode=...
 //	POST /ctl/release          release one held fetch
-//	POST /ctl/render?mode=ok|broken   render the pages over F1 or the image-break capture
+//	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
+//	                           more (F1 and a package whose claim is refused), gone (F1 without
+//	                           default/backup-consumer)
 //	GET  /ctl/state            "<streams> <fetches>"
 func serveStaleSite(t *testing.T) string {
 	t.Helper()
@@ -468,15 +499,14 @@ func serveStaleSite(t *testing.T) string {
 		release = make(chan struct{}, 16)
 	)
 	mode.Store("ok")
-	var broken atomic.Bool
+	var shown atomic.Value
+	shown.Store("ok")
 	wrap := func(f1 http.Handler) http.Handler {
-		// The same pages over the image-break capture: what a cluster that changed
-		// would render. The stream stays the script's; only the page renders move.
-		altPages := imageBreakPages(t)
+		others := otherCaptures(t)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			pages := f1
-			if broken.Load() {
-				pages = altPages
+			if other, ok := others[shown.Load()]; ok {
+				pages = other
 			}
 			if r.Method != http.MethodGet || r.Header.Get("Accept") != "text/html" {
 				pages.ServeHTTP(w, r)
@@ -551,7 +581,7 @@ func serveStaleSite(t *testing.T) string {
 			mode.Store(r.URL.Query().Get("mode"))
 		})
 		mux.HandleFunc("POST /ctl/render", func(_ http.ResponseWriter, r *http.Request) {
-			broken.Store(r.URL.Query().Get("mode") == "broken")
+			shown.Store(r.URL.Query().Get("mode"))
 		})
 		mux.HandleFunc("POST /ctl/release", func(_ http.ResponseWriter, _ *http.Request) {
 			release <- struct{}{}
@@ -562,11 +592,25 @@ func serveStaleSite(t *testing.T) string {
 	})
 }
 
-// imageBreakPages are the pages over the image-break capture, on the clock of
-// the F1 pages.
-func imageBreakPages(t *testing.T) http.Handler {
+// otherCaptures are the same pages over other captures, by the word of
+// /ctl/render: what a cluster that changed would render. The stream stays the
+// script's; only the page renders move.
+func otherCaptures(t *testing.T) map[any]http.Handler {
 	t.Helper()
-	pages, err := ui.New(ui.Config{API: apitest.New(t, apitest.F1Broken(t), apitest.AllowAll), Now: func() time.Time { return apitest.Now }})
+	gone := slices.DeleteFunc(apitest.F1(t), func(o *unstructured.Unstructured) bool {
+		return o.GetKind() == "ModuleInstance" && o.GetNamespace() == "default" && o.GetName() == "backup-consumer"
+	})
+	return map[any]http.Handler{
+		"broken": pagesOver(t, apitest.F1Broken(t)),
+		"more":   pagesOver(t, apitest.F1PackageHolder(t)),
+		"gone":   pagesOver(t, gone),
+	}
+}
+
+// pagesOver are the pages over objs, on the clock of the F1 pages.
+func pagesOver(t *testing.T, objs []*unstructured.Unstructured) http.Handler {
+	t.Helper()
+	pages, err := ui.New(ui.Config{API: apitest.New(t, objs, apitest.AllowAll), Now: func() time.Time { return apitest.Now }})
 	if err != nil {
 		t.Fatal(err)
 	}
