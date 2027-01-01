@@ -287,7 +287,7 @@ func TestPruneIsExplained(t *testing.T) {
 				t.Fatalf("Prune is not a button with a description: %s", markup)
 			}
 			box := html.UnescapeString(between(markup, ` id="`+m[1]+`"`, "</span>"))
-			for _, want := range []string{"controller deletes", tc.noun + " is deleted", "new version no longer has", "dataPolicy is Delete", "Namespaces", "CRDs", "always stay"} {
+			for _, want := range []string{"controller deletes", tc.noun + " is deleted", "new version no longer has", "dataPolicy is Delete", "Namespaces", "CRDs", "marked opmodel.dev/keep", "always stay"} {
 				if !strings.Contains(box, want) {
 					t.Errorf("the explanation lacks %q: %s", want, box)
 				}

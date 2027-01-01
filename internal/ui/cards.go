@@ -752,7 +752,7 @@ type pruneFact struct {
 
 func newPruneFact(kind, namespace string, spec *bool, decided *v1.EffectivePrune) *pruneFact {
 	f := pruneFact{Tip: tipData{ID: "tip-prune", Trigger: "Prune", Text: "Whether the controller deletes this " + kind + "'s objects when the " + kind +
-		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces and CRDs always stay."}}
+		" is deleted, and those a new version no longer has. Volumes stay unless dataPolicy is Delete. Namespaces, CRDs and objects marked opmodel.dev/keep always stay."}}
 	f.Value, f.Note = pruneWords(kind, namespace, spec, decided)
 	if decided != nil {
 		f.Message = decided.Message

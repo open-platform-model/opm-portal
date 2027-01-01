@@ -934,7 +934,7 @@ components:
       required: [value, from]
       properties:
         value:
-          description: "true: the controller deletes the objects when the package or instance is deleted, and those a new version no longer has. Namespaces and CRDs always stay, and PersistentVolumeClaims unless spec.dataPolicy is Delete."
+          description: "true: the controller deletes the objects when the package or instance is deleted, and those a new version no longer has. Namespaces, CRDs and objects marked opmodel.dev/keep always stay, and PersistentVolumeClaims unless spec.dataPolicy is Delete."
           type: boolean
         from:
           description: "Spec: spec.prune. Namespace: the annotation opmodel.dev/prune on the object's own namespace. Default: the controller's own default."
