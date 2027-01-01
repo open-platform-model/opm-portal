@@ -162,7 +162,7 @@ func TestAppliedBlockMeaningIsOfTheDecidingCondition(t *testing.T) {
 }
 
 // TestAppliedBlockNoteKeepsTheStateAndNamesTheReason: a note changes neither
-// the word nor the colour, and one that the portal cannot explain still names
+// the word nor the color, and one that the portal cannot explain still names
 // its reason.
 func TestAppliedBlockNoteKeepsTheStateAndNamesTheReason(t *testing.T) {
 	v := ownerView{Package: podinfoPackage("1m"), Reconcile: v1.Reconcile{State: "Applied"}}

@@ -12,5 +12,5 @@ Evidence: none
 - [x] 1.7 `ROADMAP.md`: the change and "Last updated".
 - [x] 1.8 See each new reason on the page against a controller that reports it, and the page against controller 1.6.1.
 - [x] 1.11 `DriftCheckForbidden` as a note: tests in the three layers, then tone, note and sentence. See it on the page with the controller at `d8f68dba` and with 1.6.1.
-- [ ] 1.9 `task check`, `task api:breaking` and `task cite-lint` are green. `task test:browser` fails in no test that passes on `main`.
+- [x] 1.9 `task check`, `task api:breaking` and `task cite-lint` are green. `task test:browser` fails in no test that passes on `main`.
 - [ ] 1.10 See `NotTakenOver` on the page against a controller that reports it, and run `TestControllerReasonsMatchSource` against that controller.
