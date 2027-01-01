@@ -18,7 +18,7 @@ stylesheet SHALL name colours only by the variables of Loom's.
 
 ### Requirement: Every page has a side, and a bar on the phone
 A page SHALL show at its left a side with the portal's name, a menu for the cluster, the pages
-(Platform, Installed) with the open one marked, and a menu for the reader. Up to 820 px the side
+(Home, Installed, Providers, Catalogs) with the open one marked, and a menu for the reader. Up to 820 px the side
 SHALL be one row at the top, and the pages SHALL stand in a bar at the lower edge. The side SHALL
 stay in sight while a long page scrolls. Both menus SHALL open without script.
 
@@ -892,6 +892,212 @@ object's events could be read, and no number else. The other tabs of an app and 
 - **WHEN** the events of some objects could not be read
 - **THEN** the tab has no count, and the list says that some are left out
 
+### Requirement: Home is the first page
+`/` SHALL be Home, the first page of the side and of the bar on the phone. It SHALL show in this order: what is wrong, the number of apps in
+each group, the Platform, and below "Lately" what the controller recorded last. Beside its title it SHALL name the cluster and say "read
+live" while the stream is open, and "not live" at any other time and without script.
+
+#### Scenario: The F1 capture
+
+- **WHEN** a signed-in browser opens `/` on the F1 capture
+- **THEN** the page has the title "Home" and begins with what is wrong
+
+#### Scenario: The stream is lost
+
+- **WHEN** the connection of the open page is lost
+- **THEN** the words beside the title say "not live", and "read live" again once what the page shows was read again
+
+### Requirement: Home names everything that is wrong
+Home SHALL have one row for each app of the group "Something is wrong", in the order of Installed. Before them SHALL stand the Platform when
+its Controller state is Failed or Stuck, and after them each refused claim that no app holds. The heading SHALL say how many rows there
+are. Without a row it SHALL say that nothing is wrong, and when not everything could be read that this holds for what was read.
+
+#### Scenario: Four faults of different kinds
+
+- **WHEN** one app does not pull its image, one package has no source, one app holds a refused claim, and one app cannot be rendered
+- **THEN** the heading says "4 things are wrong", and each of them has a row
+
+#### Scenario: Nothing is wrong
+
+- **WHEN** every app is well, on its way or suspended
+- **THEN** the page says "Nothing is wrong" and has no row
+
+#### Scenario: A refused claim without an app
+
+- **WHEN** a signed-in browser opens `/` on the F1 capture
+- **THEN** `default.refused-claim-fixture` has a row that says that no app holds it, and its link leads to `/providers`
+
+#### Scenario: The Platform failed
+
+- **WHEN** the Platform's `Ready` is `False` with the reason `CoreMajorMismatch`
+- **THEN** its row stands first, and its link opens the conditions of the Platform on Home
+
+#### Scenario: Packages may not be read
+
+- **WHEN** the reader may list no ModulePackage, and no instance is wrong
+- **THEN** the heading says that nothing is wrong in what the reader may read, and a lock names the packages
+
+#### Scenario: The cluster does not answer
+
+- **WHEN** neither list can be read
+- **THEN** the heading says that what is wrong is not known, and never that nothing is wrong
+
+### Requirement: A row of Home tells one fault
+Each row SHALL show the sentence of the first trouble of the page of that app, the message of the cluster in one line, the app with its
+namespace, its states as on that page, and a link "Open" to the app. The time of the fault SHALL stand there where the cluster recorded one. All rows
+SHALL have the same height, also on the phone. An app whose document could not be read SHALL keep its row, with its states and without a cause.
+
+#### Scenario: The same sentence as on the page of the app
+
+- **WHEN** an app is Degraded because an image cannot be pulled
+- **THEN** its row on Home and the page of the app have the same sentence and the same message
+
+#### Scenario: More than one trouble
+
+- **WHEN** an app has two troubles
+- **THEN** its one row tells the first, and says "and 1 more"
+
+#### Scenario: A cause without a sentence
+
+- **WHEN** the portal has no sentence for the reason
+- **THEN** the row shows the reason as the cluster wrote it
+
+#### Scenario: Many faults
+
+- **WHEN** more than 50 apps are wrong
+- **THEN** each has a row, and the ones after the first 50 say that the cause stands on the page of the app
+
+### Requirement: Home counts the apps in groups
+Home SHALL show each group with its circle, its word and its number, in the order of Installed, "Not known" only when an app is in it. Each
+SHALL be a link to Installed with this group as the filter, whose list has as many rows as the number. When a list could not be read whole,
+the numbers SHALL stand for what the reader may read, and the page SHALL say so; no number SHALL stand there when neither list could be read.
+
+#### Scenario: A count hands off
+
+- **WHEN** the user presses "Something is wrong" on Home
+- **THEN** the browser opens `/installed?state=wrong`, and the list has as many rows as Home said
+
+#### Scenario: Instances may not be read
+
+- **WHEN** the reader may list ModulePackages and no ModuleInstance
+- **THEN** the numbers count the packages, and a lock says that the instances are not among them
+
+### Requirement: Home tells the state of the Platform
+Home SHALL show of the Platform its Controller state, its type, the versions of the controller and of Kubernetes, how many catalogs are in use, and how many claims are accepted, refused, waiting or blocked.
+The last two SHALL link to `/catalogs` and `/providers`. Its conditions and its events SHALL stand below, folded. What the reader may not read
+SHALL be locked, never zero.
+
+#### Scenario: The F1 capture
+
+- **WHEN** a signed-in browser opens `/` on the F1 capture
+- **THEN** the Platform is "Applied", has 2 catalogs in use, and its providers read "1 accepted, 1 refused"
+
+#### Scenario: The Platform may not be read
+
+- **WHEN** the reader may not read the Platform
+- **THEN** its part is locked, and the apps are still told
+
+#### Scenario: Claims may not be read
+
+- **WHEN** the reader may read the Platform and list no TransformerRegistration
+- **THEN** the line of the providers is locked, and no number of refused claims stands anywhere
+
+#### Scenario: There is no Platform
+
+- **WHEN** the cluster has no Platform
+- **THEN** its part says so in words, without an error
+
+### Requirement: Lately shows what the controller recorded
+Below "Lately" Home SHALL list the eight apps with the newest recorded time: when the app was last applied, or since when its Controller
+state is what it is, whichever is later. Each line SHALL have the circle and the word of that record, the app and the time, and lead to the app. An app without a recorded time
+SHALL not be listed. Health SHALL not be told there, because nobody records when it changed.
+
+#### Scenario: A run that failed after the last apply
+
+- **WHEN** an app was applied an hour ago and its Controller state is Failed since five minutes
+- **THEN** its line says "Failed, tries again" and five minutes
+
+#### Scenario: Nothing is recorded
+
+- **WHEN** no app has a recorded time
+- **THEN** the page says that the controller recorded nothing so far
+
+### Requirement: The events of the Platform stand on Home
+Home SHALL hold, folded, the events of the Platform and of each claim that may be read, newest first, in the form of the tab Events of
+an app, with the field Resource. The field SHALL be the parameter `eresource`, and an address that has it SHALL open the events. A feed
+that could not be read SHALL be named.
+
+#### Scenario: An old link to one claim
+
+- **WHEN** a browser opens `/?eresource=registration:default.refused-claim-fixture`
+- **THEN** the events are open and hold only the ones of this claim
+
+### Requirement: Old addresses of the Platform page lead on
+`/` with `tab=providers`, or without `tab` and with `pq`, `pstatus` or `provides`, SHALL answer with `308` to `/providers`, and with `tab=catalogs`, or
+with `cq`, `csource` or `claimed` alone, with `308` to `/catalogs`. The filters of the new page SHALL go along, and every other
+parameter SHALL be left out. Any other `tab` SHALL show Home.
+
+#### Scenario: Refused claims in an old link
+
+- **WHEN** a browser opens `/?tab=providers&pstatus=refused&cq=opm`
+- **THEN** it ends at `/providers?pstatus=refused`
+
+#### Scenario: An old tab Catalogs
+
+- **WHEN** a browser opens `/?tab=catalogs&csource=claim`
+- **THEN** it ends at `/catalogs?csource=claim`
+
+### Requirement: Home carries the number of faults in the side
+The entry Home of the side SHALL show how many things are wrong, the same number as the heading of Home, on every page, and a screen reader
+SHALL hear what the number means. It SHALL follow live. Without a fault, and when neither list could be read, no number SHALL stand there.
+
+#### Scenario: An app breaks while another page is open
+
+- **WHEN** an app breaks while the page of a catalog is open
+- **THEN** the number beside Home goes up without a reload
+
+### Requirement: Rows of Home stay where they are
+While Home is open a live update SHALL change the text, states and numbers of its rows and keep their order. An app that breaks SHALL get a row behind the
+ones that stand before it in the order of Installed, and one that is well again SHALL lose its row. The next load SHALL have the order of Installed again. What is folded open SHALL stay open.
+
+#### Scenario: A second app breaks
+
+- **WHEN** an app breaks while Home shows one fault
+- **THEN** the heading says "2 things are wrong", and the first row stays where it was
+
+### Requirement: Every filter field names its empty choice
+The first option of every select of a filter form SHALL name the empty choice in words, such as "Any state", "All
+namespaces" or "Either".
+
+#### Scenario: The fields of Installed
+
+- **WHEN** a signed-in browser opens `/installed` on the F1 capture
+- **THEN** the first option of State is "Any state", and the one of Namespace is "All namespaces"
+
+### Requirement: A list that may not be read has no count
+In a filter form an option whose rows come from a list that the reader may not read, or that failed, SHALL carry no
+count, never a zero. The field Namespace SHALL then stay one to type into, so that a reader who may list some
+namespaces can name one.
+
+#### Scenario: A reader of one namespace
+
+- **WHEN** the reader may list ModuleInstances and ModulePackages only in `default` and opens `/installed`
+- **THEN** both lists are locked, the field Namespace can be typed into, and no option has a count
+
+#### Scenario: Packages may not be read
+
+- **WHEN** the reader may list ModuleInstances and no ModulePackage and opens `/installed`
+- **THEN** the option "Package" of Kind has no count, and no option of State has one
+
+### Requirement: Only Installed remembers its filters
+The browser SHALL remember the filters of Installed and of no other page. `tab` and `focus` SHALL never be stored and
+SHALL not count as a filter in the address.
+
+#### Scenario: Filters that an earlier portal remembered
+
+- **WHEN** a browser that remembers `pstatus=refused` from an earlier version opens `/` or `/providers`
+- **THEN** the page opens without a filter
+
 ## MODIFIED Requirements
 
 ### Requirement: The theme is chosen per browser
@@ -988,7 +1194,7 @@ show its value, the head SHALL show the count, and "Clear" SHALL show when a fil
 
 ### Requirement: A filter's new count is announced once
 
-On the Platform page, the Installed list and the Catalog page, when a filter change (a field, a
+On Home, Installed and the page of a catalog, when a filter change (a field, a
 chip's remove link, "Clear" or "Clear all") has applied, the page SHALL announce the new count once, in the
 words that the page shows for it, through the live mark's polite status region. A live refresh, a change of the
 stream's state and a move to another page SHALL NOT announce it again. No other live region SHALL
@@ -1215,6 +1421,83 @@ the controller reported, because the read API does not serve them. Source: owner
 - **WHEN** backup-provider's page is rendered over an in-cluster read API
 - **THEN** its recorded runs keep their outcomes, the conditions of its registration show type, status,
   reason and meaning, and no message text the controller wrote appears
+
+### Requirement: Filter forms offer the values present
+
+Each filter form SHALL draw its fields in the order of its page. A filter whose values are facts of the listed rows, as
+the namespace, the contracts and the module on Installed, SHALL be a select of the values present in the rows that the
+caller may read. Source: portal:D14:R1/R2, portal:D19.
+
+#### Scenario: Namespace choices with counts
+
+- **WHEN** a signed-in browser opens `/installed` on the F1 capture
+- **THEN** the Namespace filter offers `cert-manager (1)`, `default (3)`, `pkg (1)` and
+  `web (1)` after "All namespaces"
+
+### Requirement: Filter counts cover only what the caller may list
+
+In every filter form an option with a count SHALL count the rows before filtering. A select SHALL offer as choices, and
+count, only values found in rows the caller may list, the Uses options included. Source: portal:D14:R7, portal:D7:R2.
+
+#### Scenario: A reader who may list one namespace sees that namespace only
+
+- **WHEN** the caller may list ModuleInstances and ModulePackages only in namespace `default` and
+  opens `/installed?namespace=default` on the F1 capture
+- **THEN** every option count, the Uses counts included, counts rows in `default` only, the Uses
+  options hold no contract that only rows in `cert-manager` or `web` use (such as `crds`), and the
+  namespace choices hold `default` only
+
+### Requirement: Filter forms keep the URL as their source
+
+In every filter form the URL query SHALL stay the filters' source of truth. Without script the Apply button SHALL show
+and every filter SHALL work as a plain `GET`. Source: portal:D14:R1/R3.
+
+#### Scenario: Without script
+
+- **WHEN** a browser with script disabled submits Installed's filter form with search `backup`
+- **THEN** the Apply button is visible and the page shows `/installed?q=backup`
+
+### Requirement: Filter forms apply as the user types
+
+On every page, with script, a search or text field of a `data-filters` form SHALL apply after a short pause in typing,
+with the user's focus, caret and any text typed meanwhile kept, and that form's Apply button SHALL be hidden until it
+takes keyboard focus. Source: portal:D14:R1/R2, portal:D19.
+
+#### Scenario: A text field applies when the user tabs out of it
+
+- **WHEN** a browser with script types `BackOff` into a text field that is not a search, in a
+  `data-filters` form whose Apply button has a stable id, and presses Tab
+- **THEN** focus is on that form's Apply button, the list applies, and focus is on the new Apply
+  button after the swap, because the button has a stable id
+
+#### Scenario: Typing applies the search
+
+- **WHEN** a browser with script types `backup` into Installed's search field and stops typing
+- **THEN** the page shows `/installed?q=backup` listing `default/backup-provider` and
+  `default/backup-consumer`, with focus and caret still in the search field, and no Apply button
+  is visible
+
+### Requirement: List filters read the URL query
+
+Installed, Providers, Catalogs, the contents and the users of a catalog, the events, and the tree of an app SHALL filter
+from their URL query, server-side, so a filtered view is a plain link that works without script. Source:
+portal:D14:R1/R2/R3, portal:D16:R2.
+
+#### Scenario: Without script
+
+- **WHEN** a browser with script disabled opens `/installed?kind=package`
+- **THEN** the list holds only packages
+
+### Requirement: A tab holds one stream across navigation
+
+A tab SHALL hold one `EventSource` on the read API's stream across navigation, and each page SHALL
+add the topics it needs and remove the ones it no longer needs through the topic-change request.
+
+#### Scenario: Navigating keeps the stream
+
+- **WHEN** the user moves from `/` to `/instances/default/podinfo`
+- **THEN** the same stream adds `instance:default/podinfo` and `events:instance:default/podinfo`, and drops
+  the topics of `/` that the new page does not follow
 
 ## REMOVED Requirements
 
@@ -1719,3 +2002,88 @@ their place.
 
 **Reason**: The contents of the catalogs of OPM come with the portal.
 **Migration**: "The page of a catalog shows what it holds", "A catalog that the portal does not know says so".
+
+### Requirement: The Platform page opens on an identity card
+
+**Reason**: Home takes its place.
+**Migration**: "Home is the first page" and "Home tells the state of the Platform".
+
+### Requirement: The status block shows the applied state of Ready
+
+**Reason**: Home takes its place.
+**Migration**: "Home tells the state of the Platform".
+
+### Requirement: The status block counts refusals and removal blocks by reason
+
+**Reason**: Home names each refused claim.
+**Migration**: "Home names everything that is wrong" and "Home tells the state of the Platform".
+
+### Requirement: The Installed card counts by health and applied state
+
+**Reason**: The apps are counted once, in groups.
+**Migration**: "Home counts the apps in groups".
+
+### Requirement: The Installed card counts providers
+
+**Reason**: The claims are counted with the Platform.
+**Migration**: "Home tells the state of the Platform".
+
+### Requirement: The Providers tab shows each registration's standing
+
+**Reason**: Providers is a page of its own.
+**Migration**: "Providers is a page of its own".
+
+### Requirement: A removal-blocked registration is not shown as refused
+
+**Reason**: Providers is a page of its own, with one word for each standing.
+**Migration**: "The tab Provider tells what the app brings" and "Providers is a page of its own".
+
+### Requirement: The Catalogs tab shows each catalog's source and claimants
+
+**Reason**: Catalogs is a page of its own.
+**Migration**: "Catalogs is a page of its own".
+
+### Requirement: The Platform events merge the Platform's and its registrations' events
+
+**Reason**: They stand on Home.
+**Migration**: "The events of the Platform stand on Home".
+
+### Requirement: The Platform page says what the caller could not read
+
+**Reason**: Home says it in each of its parts.
+**Migration**: "Home counts the apps in groups" and "Home tells the state of the Platform".
+
+### Requirement: Filter selects name their empty choice
+
+**Reason**: Its scenario was about a tab that is gone.
+**Migration**: "Every filter field names its empty choice".
+
+### Requirement: A list the caller may not read gives no count
+
+**Reason**: Its scenarios were about tabs that are gone.
+**Migration**: "A list that may not be read has no count".
+
+### Requirement: Only the list views remember their filters
+
+**Reason**: Providers and Catalogs remember none.
+**Migration**: "Only Installed remembers its filters".
+
+### Requirement: Summary rows share their width
+
+**Reason**: No page has summary cards any more.
+**Migration**: The pages of this change.
+
+### Requirement: Summary cards share one state block
+
+**Reason**: A state is a circle with a word.
+**Migration**: "A state is a circle with a word".
+
+### Requirement: A state block carries its notes, reasons and links
+
+**Reason**: A state is a circle with a word.
+**Migration**: "What is wrong is told in a sentence".
+
+### Requirement: A state block never reads a missing source as a state
+
+**Reason**: A state is a circle with a word.
+**Migration**: "A state is a circle with a word".

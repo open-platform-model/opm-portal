@@ -193,7 +193,7 @@ workflows of this repository may not open one, and a secret that could belongs t
 ### Where the old tabs lead
 
 `tab=resources` and `tab=yaml` answer with `308` before anything is read, because the address alone says where they go.
-`object` becomes the `node` of this object. `tab=conditions` is new. `/` with its tabs stays as it is until Home takes its place.
+`object` becomes the `node` of this object. `tab=conditions` is new.
 
 ### A filter on the tree
 
@@ -227,6 +227,43 @@ once for a page. Where that list is not whole there is no count anywhere.
 
 `troubles(app)` in `internal/ui` gives, for one app, what is wrong: the sentence or the reason, the
 message, and the object to show. The page of the app shows all of them, and Home shows the first.
+
+### Home reads the lists, then each app that is wrong
+
+Home takes the two lists and the document of the Platform, as Installed and Providers do. The lists say which app is wrong, and the cause
+stands only in the document of the app. So Home reads that document for each app that is wrong, for at most 50, eight at a time, and asks
+`troubles` for the sentence: the same function as the page of the app, so the two cannot differ. Later ones have a row without a cause.
+When the document says that the app is well by now, because it is newer than the list, the row stays until the next update and tells the state of the
+list. Alternative: a cause in the lists of the read API. Every reader of the lists would then pay for it.
+
+### What counts as a thing that is wrong
+
+A row is an app of the group `wrong`, the Platform when its Controller state is Failed or Stalled, or a refused claim that no app
+holds. The number in the heading counts the rows, and the number of the group "Something is wrong" counts apps, because it has to be as long as
+the list that it opens. So the two can differ by the rows that are no app, and the page names those in words: their row says "the Platform" or "no app holds this claim".
+
+### The number in the side
+
+Every page draws it, so every page reads the two lists, and follows their topics for that one region. The reads are made by the same
+function as the heading of Home. Alternative: the number on Home only. Somebody who looks at another page would not see that something broke.
+
+### Old addresses
+
+The redirect is decided from the address alone, before anything is read. A browser that remembers filters of the old tabs keeps them unused,
+because the page no longer names these views.
+
+### Names in the markup of section 5
+
+- Home: `header.head` with `h1` "Home" and `#read-live`, which holds the name of the cluster, and `[data-live-word]` with "read live" or "not live".
+- `section#wrong[data-count]` with its heading `h2` and the list `[data-keep-order]` of `.need[data-key]`. The key is `platform`,
+  `instance/<namespace>/<name>`, `package/<namespace>/<name>` or `claim/<registration>`. A row has `h3` for the sentence, `p.context` for the message,
+  `small` for whose it is, a `.standing[data-axis]` for each state, and `a.button` "Open".
+- `section#groups` with `a.tally[data-group]` for each group, whose number stands in `b`, and a link "All <n>" to Installed.
+- `section#platform` with the facts as `dl.facts`, each `dd[data-fact]`: `state`, `type`, `controller`, `kubernetes`, `catalogs`, `providers`.
+  Below it `details#platform-conditions` with the table of the tab Conditions, and `details#platform-events` with the table of the tab Events and the field
+  `eresource`. The parameter `open=conditions` opens the first one.
+- `section#lately` with `li[data-key]`, each an `a.event` with the circle, the name, and a `small` with the word and the time.
+- The side: `#nav-home` and `#bar-home`; `#nav-pages` holds `#nav-home .count` and follows the lists. What is locked has `.locked` with a lock, as on Installed.
 
 ## Research & Decisions
 
