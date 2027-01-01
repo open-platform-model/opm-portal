@@ -219,6 +219,12 @@ func TestExplain_TextHoldsInEveryCase(t *testing.T) {
 			[]string{"at its next check"}, nil},
 		{"an object can be refused or deleted again", "Drifted", "DriftUndoGivenUp",
 			[]string{"refused", "deleted"}, nil},
+		{"an object that could not be compared was not changed by anybody", "Drifted", "DriftUndoGivenUp",
+			[]string{"not compared", "Forbidden", "Invalid"}, []string{"stopped putting that object back"}},
+		{"an edit since the last check is not seen yet", "Drifted", "WatchForbidden",
+			[]string{"at the last check", "not seen yet"}, []string{"differs now"}},
+		{"the package waited for can be missing", "Reconciling", "DependencyNotHealthy",
+			[]string{"not found", "spec.dependsOn"}, []string{"What is already installed"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e, _ := Explain(c.typ, c.reason)

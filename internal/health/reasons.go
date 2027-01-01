@@ -54,15 +54,15 @@ var reasonExplanations = map[string]Explanation{
 		NextStep: "Read the message: it names the objects and, with newer controllers, the field and the program that changed it. With newer controllers, spec.rollout.driftCorrection decides whether a change goes back: with Undo it does, within seconds, and what is named here could not be put back yet. With Report, or without the setting, it stays at least until the next apply. When the message also says that the rights list and watch are missing, give them: until then a change is found only at the regular check.",
 	},
 	"DriftUndoGivenUp": {
-		Meaning:  "An object was changed again after each undo, or the API server refused each undo, so the controller stopped putting that object back. It still puts the others back.",
-		NextStep: "Read the message. When it names a field, decide who sets it: stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. When it says that the undo was refused, or that the object was deleted, remove the cause of that. To make the controller try again, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
+		Meaning:  "The controller tried several times to put an object back, without success: the object was changed again after each undo, or the API server refused the undo or the comparison before it. The controller still puts the others back.",
+		NextStep: "Read the message. When it names a field, decide who sets it: stop the program that changes it, or name the field in the annotation opmodel.dev/unmanaged-fields of that object. When it says not compared or not put back, remove what refused it: with Forbidden, give the account that applies the objects the right to change them, and with Invalid, look at the object and at the admission policies. When it says deleted, stop what deletes the object. If the report stays after that, set the annotation opmodel.dev/reconcile-requested-at of this instance or package to a new value.",
 	},
 	"InSync": {
 		Meaning:  "No object differs from what the module describes, apart from the fields that the annotation opmodel.dev/unmanaged-fields leaves alone.",
 		NextStep: "Nothing to do, unless the message names a line of opmodel.dev/unmanaged-fields that matches no field: correct that line on the object.",
 	},
 	"WatchForbidden": {
-		Meaning:  "No object differs now, but the controller may not watch the objects. It finds a change made by hand only at its regular check, not within seconds.",
+		Meaning:  "No object differed at the last check, but the controller may not watch the objects. A change made by hand since then is not seen yet: the controller finds it only at its next regular check.",
 		NextStep: "Give the account that the message names, a ServiceAccount or the controller itself, the rights list and watch on the kinds it names. This report then goes away by itself.",
 	},
 
@@ -212,8 +212,8 @@ var reasonExplanations = map[string]Explanation{
 		NextStep: "Look at the packages in spec.dependsOn.",
 	},
 	"DependencyNotHealthy": {
-		Meaning:  "This package, or its new version, waits until a package in spec.dependsOn is healthy. What is already installed keeps running.",
-		NextStep: "Look at the package that the message names. This one goes on by itself when that one is healthy.",
+		Meaning:  "This package, or its new version, waits until a package in spec.dependsOn is healthy. Anything installed already keeps running.",
+		NextStep: "Look at the package that the message names. When it was not found, correct its name in spec.dependsOn or install it. This one goes on by itself when that one is healthy.",
 	},
 
 	// Platform.
