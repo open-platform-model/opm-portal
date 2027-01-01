@@ -21,8 +21,8 @@ type claimsView struct {
 	Locked  bool
 	Problem *v1.Problem
 	Claims  []claimCard
-	// Users are the apps that use what the claims provide, nil where that is
-	// not known.
+	// Users are the apps that use what the claims name, nil where no claim is
+	// known to name anything that is its own.
 	Users *usersView
 }
 
@@ -64,9 +64,17 @@ func (h *Handler) claimsOf(r *http.Request, v *ownerView, q url.Values) *claimsV
 	in := catalogsInUse(p)
 	uses := h.readUses(r, appendUnique(holderNamespaces(p), v.Namespace))
 	var all []string
+	unknown := false
 	for _, c := range v.ProviderOf {
 		reg := v.plat.registration(c.Registration)
 		card := claimCardOf(v, c, reg)
+		switch s := claimStanding(c); {
+		case c.Access != v1.AccessOK || s == standingUnknown || reg == nil:
+			unknown = true
+		case s == standingInactive:
+			// It brings nothing now, and who uses it waits for it.
+			all = appendUnique(all, reg.Provides...)
+		}
 		if reg != nil && card.Nothing == "" {
 			for _, full := range reg.Provides {
 				all = appendUnique(all, full)
@@ -78,12 +86,11 @@ func (h *Handler) claimsOf(r *http.Request, v *ownerView, q url.Values) *claimsV
 		}
 		out.Claims = append(out.Claims, card)
 	}
-	if v.plat.Read {
-		if len(all) == 0 {
-			// Nobody can use what is not provided.
-			uses = usesRead{whole: true, topics: uses.topics}
-		}
+	if v.plat.Read && len(all) > 0 {
 		users := usersOf(&uses, all, in, "what it provides", v.Base, q)
+		if unknown && !users.Partial {
+			users.Partial, users.Missing = true, "what one of the claims provides is not known"
+		}
 		out.Users = &users
 	}
 	return out

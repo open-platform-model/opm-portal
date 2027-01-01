@@ -82,7 +82,7 @@
   {{else if .Partial}}<div class="empty"><b>No app that you may read uses it</b></div>
   {{else}}<div class="empty"><b>No app uses it yet</b></div>{{end}}
   {{end}}
-  <p class="note users-note">Packages, and apps that the CLI applies, do not record what they use, so they cannot stand here.{{if and .Partial (not .Locked) (not .Problem)}} The list may be incomplete: you may not list the module instances of every namespace.{{end}}</p>
+  <p class="note users-note">Packages, and apps that the CLI applies, do not record what they use, so they cannot stand here.{{if and .Partial (not .Locked) (not .Problem)}} The list may be incomplete: {{.Missing}}.{{end}}</p>
 </section>
 {{- end}}
 

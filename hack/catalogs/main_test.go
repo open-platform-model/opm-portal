@@ -97,6 +97,14 @@ func TestTheDataAreWritten(t *testing.T) {
 // file is as it was.
 func TestWhatCannotBeReadChangesNothing(t *testing.T) {
 	good := bundle(schema, "4.11.0")
+	// with is the version 5.0.0 with one thing in it that is not as it should be.
+	with := func(right, wrong string) string {
+		doc := bundle(schema, "5.0.0")
+		if !strings.Contains(doc, right) {
+			t.Fatalf("the data hold no %s", right)
+		}
+		return strings.ReplaceAll(doc, right, wrong)
+	}
 	for name, tc := range map[string]struct {
 		data map[string]string
 		says string
@@ -105,6 +113,11 @@ func TestWhatCannotBeReadChangesNothing(t *testing.T) {
 		"no schema":           {map[string]string{"4.11": good, "5.0": bundle("", "5.0.0")}, "5.0"},
 		"no JSON":             {map[string]string{"4.11": good, "5.0": "<html>"}, "5.0"},
 		"no member":           {map[string]string{"4.11": good, "5.0": `{"schema":"` + schema + `","modulePath":"opmodel.dev/catalogs/opm@v5","version":"5.0.0","members":[]}`}, "5.0"},
+		"a page elsewhere":    {map[string]string{"4.11": good, "5.0": with(`"page":"traits/backup"`, `"page":"//example.com/backup"`)}, "//example.com/backup"},
+		"a page above":        {map[string]string{"4.11": good, "5.0": with(`"page":"traits/backup"`, `"page":"../../backup"`)}, "../../backup"},
+		"another kind":        {map[string]string{"4.11": good, "5.0": with(`"kind":"trait"`, `"kind":"policy"`)}, "policy"},
+		"no sentence":         {map[string]string{"4.11": good, "5.0": with("The backup of 5.0.0", " ")}, "traits/backup"},
+		"brought by nobody":   {map[string]string{"4.11": good, "5.0": with(`"provider"`, `"nobody"`)}, "nobody"},
 		"another minor in it": {map[string]string{"4.11": good, "5.0": bundle(schema, "5.1.0")}, "5.0"},
 		"only the main build": {map[string]string{"edge": good}, ""},
 		"nothing pulled":      {nil, ""},

@@ -56,7 +56,7 @@
 {{- end}}
 
 {{define "app-fact" -}}
-{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
+{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
 {{- end}}
 
 {{define "named-icon" -}}
@@ -173,7 +173,7 @@
       <span class="row with-script"><button type="button" class="button quiet small" data-log-before aria-pressed="false">Before the restart</button><button type="button" class="button quiet small" data-log-wrap aria-pressed="false">Wrap lines</button></span></header>
     <pre class="code log-lines" tabindex="0" role="region" aria-label="Log of {{.Pane.Container}} in {{.Pane.Pod}}"></pre>
   </div>
-{{else if $.Health.Partial}}<div class="notice" data-locked="pods">{{template "icon/lock" 18}}<p><b>No Pod that you may read.</b> Logs come from Pods, and some objects of this app could not be read.</p></div>
+{{else if $.Health.Partial}}<div class="notice" data-locked="pods">{{template "icon/lock" 18}}<p><b>No Pod could be read.</b> Logs come from Pods, and some objects of this app could not be read.</p></div>
 {{else}}<div class="empty"><b>No Pod{{if $.NothingYet}} yet{{end}}</b>Logs come from Pods, and {{if $.NothingYet}}nothing is applied so far{{else}}this app runs none{{end}}.</div>{{end}}{{end}}
 </section>
 {{- end}}

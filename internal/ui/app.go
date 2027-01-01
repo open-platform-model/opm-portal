@@ -387,7 +387,9 @@ func usedContracts(uses []string, plat *platformRead) []usedContract {
 	return out
 }
 
-// broughtBy are the apps whose claim provides a contract now.
+// broughtBy are the apps whose claim provides a contract now. A claim stands
+// by its own name where the reader sees no app that holds it, because it
+// provides the contract all the same.
 func broughtBy(p *v1.Platform, full string) []link {
 	var out []link
 	for i := range p.Registrations {
@@ -397,6 +399,9 @@ func broughtBy(p *v1.Platform, full string) []link {
 		}
 		for _, ref := range reg.HeldBy {
 			out = append(out, link{Text: ref.Name, Href: holderOf(ref).Href})
+		}
+		if len(reg.HeldBy) == 0 {
+			out = append(out, link{Text: reg.Name})
 		}
 	}
 	return out

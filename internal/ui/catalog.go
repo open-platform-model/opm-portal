@@ -256,9 +256,12 @@ type contentsView struct {
 	Groups     []memberGroup
 	// Total counts what the catalog holds.
 	Total int
-	// Locked says that what the apps use cannot be told.
-	Locked bool
-	About  catalogAbout
+	// Locked says that what the apps use cannot be told, Problem that the
+	// cluster did not answer, and Missing either of them in words.
+	Locked  bool
+	Problem *v1.Problem
+	Missing string
+	About   catalogAbout
 }
 
 // Count says how many members the page shows.
@@ -277,7 +280,9 @@ func (v *contentsView) Count() string {
 type memberGroup struct {
 	// Kind is resource, trait or blueprint, empty for what is not grouped.
 	Kind, Heading, Note string
-	Members             []memberLine
+	// Partial: there may be more members than the reader may know.
+	Partial bool
+	Members []memberLine
 }
 
 // memberLine is one member of a catalog.
@@ -307,12 +312,15 @@ var contentsFilters = filterView{Key: "contents", Path: "/catalog", Params: []fi
 
 func (c *catalogRead) contents() *contentsView {
 	v := &contentsView{Known: c.known, Overview: catalogs.Overview(c.row.Path), About: c.about()}
-	v.Own = v.Overview != ""
+	v.Own, v.Missing = v.Overview != "", "you may not list every module instance"
+	if c.uses.problem != nil {
+		v.Missing = "the cluster did not answer when the module instances were read"
+	}
 	if !c.known {
-		v.Locked = v.Own && !c.uses.whole
 		g := memberGroup{Heading: "What it provides"}
 		if v.Own {
-			g.Heading = "What the apps here use from it"
+			g.Heading, g.Partial = "What the apps here use from it", !c.uses.whole
+			v.Locked, v.Problem = !c.uses.whole, c.uses.problem
 		}
 		for _, full := range c.all {
 			m := memberLine{contract: contractOf(full, c.in)}

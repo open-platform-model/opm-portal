@@ -100,11 +100,13 @@ func dnsLabel(s string) bool {
 	return true
 }
 
-func appendUnique(list []string, s string) []string {
-	if s == "" || slices.Contains(list, s) {
-		return list
+func appendUnique(list []string, more ...string) []string {
+	for _, s := range more {
+		if s != "" && !slices.Contains(list, s) {
+			list = append(list, s)
+		}
 	}
-	return append(list, s)
+	return list
 }
 
 // --- Owner pages ---

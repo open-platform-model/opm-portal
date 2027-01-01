@@ -12,7 +12,8 @@ contrast    Every text has 4.5 to 1, in light and in dark, on each of the tabs a
 log         The log of the first container follows by itself. Its lines come in with their numbers, as text
             also where they look like markup, and the state reads "Live". Who reads the end stays at the end;
             who scrolled up stays there. A live change of the page leaves the log, its place and the focus
-            alone. Lines that are left out are named, and the end of the log takes "Live" away.
+            alone. Lines that are left out are named. The end of the log takes "Live" away, and the word
+            says why it ended: "Ended" stands only where the container is done.
 buttons     "Before the restart" follows the other log and back, and the wrap breaks long lines. Each says
             whether it is pressed, and works with the keyboard.
 container   Another container in the field is another log, without a reload, and the first is let go.
@@ -258,6 +259,18 @@ class Run:
         page.wait_for_timeout(300)
         after = page.evaluate(SHOWN)
         self.check(kept(after) and after["word"] == "Live", f"a change of the page leaves the log, its place and the focus alone ({after and after['word']})")
+        # A second Pod, whose name comes first, is no reason to call the first one gone.
+        try:
+            self.ctl("render", mode="scaled")
+            self.changed()
+            self.until(lambda: page.locator("#logs select[name=log] option").count() > options, "the second Pod in the field")
+            page.wait_for_timeout(300)
+            after = page.evaluate(SHOWN)
+            self.check(kept(after) and after["word"] == "Live", f"one more Pod is offered, and the log of the first stays and says {after and after['word']!r}")
+        finally:
+            self.ctl("render", mode="ok")
+        self.changed()
+        self.until(lambda: page.locator("#logs select[name=log] option").count() == options, "the field without the second Pod")
         # The sample of the broken rollout has other Pods only.
         try:
             self.ctl("render", mode="broken")
@@ -274,9 +287,12 @@ class Run:
         self.until(lambda: "37" in page.locator(LINES).text_content(), "the words for the lines that were left out")
         got = page.evaluate(SHOWN)
         self.check(len(got["texts"]) == 123 and got["texts"][-1] == "after the change", "lines that were left out are named, and that is no line of the log")
-        self.ctl("send", frame="event: logend\ndata: " + json.dumps({"topic": topic, "item": {"type": "end", "reason": "container gone"}}))
-        self.until(lambda: page.evaluate(SHOWN)["word"] not in ("", "Live"), "another word at the end of the log")
-        self.check(page.evaluate(SHOWN)["circle"] != "", f"at its end the state reads {page.evaluate(SHOWN)['word']!r}")
+        # Why a read ended decides the word: a log whose connection broke has not ended.
+        for reason, word in (("container_stopped", "Ended"), ("upstream_closed", "Not live"), ("completed", "Ended"), ("unavailable", "Not live"),
+                             ("pod_not_found", "The Pod is gone"), ("container_waiting", "No log"), ("container_not_found", "The Pod is gone"), ("no_previous", "No log")):
+            self.ctl("send", frame="event: logend\ndata: " + json.dumps({"topic": topic, "item": {"type": "end", "reason": reason}}))
+            self.until(lambda: page.evaluate(SHOWN)["word"] == word, f"the word {word!r} for the end {reason}")  # noqa: B023 - asked at once
+            self.check(page.evaluate(SHOWN)["circle"] != "", f"a read that ended with {reason} reads {word!r}")
 
     def buttons(self):
         topic, held = self.log_at(PATH + "?tab=logs")

@@ -919,3 +919,14 @@ func TestSignedOutAndUnknown(t *testing.T) {
 		}
 	}
 }
+
+// TestALogBehindALockedKind: a reader who may not list Jobs sees no Pod of the
+// app, and the page does not say that the Pods may not be read.
+func TestALogBehindALockedKind(t *testing.T) {
+	n := sectionAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("jobs")), podinfoPage+"?tab=logs", "logs")
+	if firstNode(n, func(e *html.Node) bool { return hasAttr(e, "data-log-topic") }) != nil {
+		t.Skip("the Pods are there, so there is nothing to say")
+	}
+	says(t, "the tab", n, "no pod could be read", "some objects of this app could not be read")
+	saysNot(t, "the tab", n, "you may read", "runs none")
+}

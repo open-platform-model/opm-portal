@@ -173,7 +173,7 @@ func openIDs(g *v1.Graph, pods bool) []string {
 func madeBy(g *v1.Graph) map[string]string {
 	out := map[string]string{}
 	for i := range g.Edges {
-		if e := &g.Edges[i]; e.Kind == edgeOwns || e.Kind == "controls" {
+		if e := &g.Edges[i]; e.Kind == edgeOwns || e.Kind == edgeControls {
 			out[e.To] = e.From
 		}
 	}

@@ -579,7 +579,7 @@ func TestTheHeadHasOneWordForEachClaim(t *testing.T) {
 		word    string   // "" is any word that does not say Accepted
 	}{
 		"accepted":        {claim(verdictAccepted, true), []string{"done"}, "Accepted"},
-		"not active":      {claim(verdictAccepted, false), []string{"done", "stopped", "work"}, "Accepted, not active"},
+		"not active":      {claim(verdictAccepted, false), []string{"work"}, "Accepted, not active"},
 		"refused":         {claim(verdictRefused, false), []string{"error"}, "Refused"},
 		"waiting":         {claim(verdictPending, false), []string{"work"}, "Waiting"},
 		"removal blocked": {claim(verdictRemovalBlocked, true), []string{"work"}, "Removal blocked"},
