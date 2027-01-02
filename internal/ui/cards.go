@@ -157,17 +157,30 @@ func reconcilingCondition(conds []v1.Condition) *v1.Condition {
 }
 
 // reasonMeaning is the portal's explanation of the Reconcile reason, from the
-// condition that carries it.
+// condition that decided the state. Another condition can carry the same
+// reason and mean something else by it.
 func reasonMeaning(conds []v1.Condition, reason string) string {
 	if reason == "" {
 		return ""
 	}
 	for i := range conds {
-		if conds[i].Reason == reason && conds[i].Meaning != "" {
-			return conds[i].Meaning
+		switch conds[i].Type {
+		case "Ready", "Stalled", stateReconciling: // the last has the name of its state
+			if conds[i].Reason == reason && conds[i].Meaning != "" {
+				return conds[i].Meaning
+			}
 		}
 	}
 	return ""
+}
+
+// noteText is a note of the applied state: its condition, reason and meaning.
+func noteText(c *v1.Condition) string {
+	text := c.Type + ": " + c.Reason
+	if c.Meaning != "" {
+		text += ". " + c.Meaning
+	}
+	return text
 }
 
 // failedRun is the trailing run of failed attempts: History is newest first,
@@ -347,6 +360,9 @@ func (h *Handler) appliedBlock(v *ownerView) stateBlock {
 	}
 	if reconciling != nil && word != stateReconciling {
 		b.Notes = append(b.Notes, sbNote{Text: h.reconcilingText(reconciling), Class: "reconciling"})
+	}
+	for i := range r.Notes {
+		b.Notes = append(b.Notes, sbNote{Text: noteText(&r.Notes[i])})
 	}
 	if v.Events.Problem != nil {
 		b.None = "Events could not be read"

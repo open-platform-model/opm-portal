@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
@@ -53,6 +55,111 @@ func TestPackageCardsOnF1(t *testing.T) {
 		if d[1] != "dot-failed" {
 			t.Errorf("dot %s; want failed", d[1])
 		}
+	}
+}
+
+// f1Conditions is F1 with the conditions of one object replaced, each given as
+// type, status and reason.
+func f1Conditions(t *testing.T, kind, name string, conds ...[3]string) []*unstructured.Unstructured {
+	t.Helper()
+	objs := apitest.F1(t)
+	raw := make([]any, 0, len(conds))
+	for _, c := range conds {
+		raw = append(raw, map[string]any{"type": c[0], "status": c[1], "reason": c[2], "message": "says " + c[0],
+			"lastTransitionTime": "2026-10-21T16:05:00Z", "observedGeneration": int64(1)})
+	}
+	for _, o := range objs {
+		if o.GetKind() == kind && o.GetName() == name {
+			if err := unstructured.SetNestedSlice(o.Object, raw, "status", "conditions"); err != nil {
+				t.Fatal(err)
+			}
+			return objs
+		}
+	}
+	t.Fatalf("the F1 capture has no %s %s", kind, name)
+	return nil
+}
+
+// conditionItem returns the entry of one condition in the list of an owner
+// page.
+func conditionItem(t *testing.T, main, typ string) string {
+	t.Helper()
+	for _, li := range strings.Split(between(main, `<ol class="conditions">`, "</ol>"), "<li ")[1:] {
+		if strings.Contains(li, `<span class="cond-type">`+typ+`</span>`) {
+			return li
+		}
+	}
+	t.Fatalf("the page lists no condition %s", typ)
+	return ""
+}
+
+// TestPackageThatWaitsExplainsEachCondition: one reason at two conditions
+// reads differently at each, and the Applied card takes the sentence of the
+// wait.
+func TestPackageThatWaitsExplainsEachCondition(t *testing.T) {
+	// Scenario: One reason at two conditions
+	// Fails when: Drifted and Reconciling do not each show a meaning of their own and a next step, or the
+	// Applied card shows another meaning than the one of Reconciling.
+	objs := f1Conditions(t, "ModulePackage", "podinfo", [3]string{"Drifted", "Unknown", "DependencyNotHealthy"},
+		[3]string{"Ready", "True", "ReconciliationSucceeded"}, [3]string{"Reconciling", "True", "DependencyNotHealthy"})
+	main := mainOf(newSite(t, objs, apitest.AllowAll).get(t, "/packages/pkg/podinfo").body)
+	meaning := func(typ string) string {
+		li := conditionItem(t, main, typ)
+		if !strings.Contains(li, `<p class="cond-next">`) {
+			t.Errorf("%s shows no next step:\n%s", typ, li)
+		}
+		return strings.TrimPrefix(between(li, `<p class="cond-meaning">`, "</p>"), `<p class="cond-meaning">`)
+	}
+	waits, compares := meaning("Reconciling"), meaning("Drifted")
+	if waits == "" || compares == "" || waits == compares {
+		t.Fatalf("want a meaning of its own at each condition:\nReconciling: %q\nDrifted:     %q", waits, compares)
+	}
+	applied := between(main, `id="applied-card"`, "</section>")
+	if !strings.Contains(applied, `<span class="sb-word">Reconciling</span>`) {
+		t.Errorf("the Applied card does not read Reconciling:\n%s", applied)
+	}
+	if !strings.Contains(applied, `<p class="sb-note">`+waits+`</p>`) || strings.Contains(applied, compares) {
+		t.Errorf("the Applied card does not show the meaning of Reconciling alone:\n%s", applied)
+	}
+}
+
+// TestInstanceShowsAMissingRightAsInformation: a controller that may not watch
+// does not read like one that found nothing, and the instance stays Applied.
+func TestInstanceShowsAMissingRightAsInformation(t *testing.T) {
+	for _, c := range []struct {
+		status, reason, tone string
+		noted                bool
+	}{
+		{"False", "WatchForbidden", "tone-informational", true},
+		{"Unknown", "DriftCheckForbidden", "tone-informational", true},
+		{"True", "DriftDetected", "tone-informational", true},
+		{"True", "DriftUndoGivenUp", "tone-informational", true},
+		{"False", "InSync", "tone-normal", false},
+	} {
+		t.Run(c.reason, func(t *testing.T) {
+			objs := f1Conditions(t, "ModuleInstance", "podinfo",
+				[3]string{"Ready", "True", "ReconciliationSucceeded"}, [3]string{"Drifted", c.status, c.reason})
+			main := mainOf(newSite(t, objs, apitest.AllowAll).get(t, "/instances/default/podinfo").body)
+			li := conditionItem(t, main, "Drifted")
+			if !strings.Contains(li, c.tone) {
+				t.Errorf("want %s:\n%s", c.tone, li)
+			}
+			if !strings.Contains(li, `<p class="cond-meaning">`) || !strings.Contains(li, `<p class="cond-next">`) {
+				t.Errorf("no meaning or no next step:\n%s", li)
+			}
+			applied := between(main, `id="applied-card"`, "</section>")
+			if !strings.Contains(applied, `<span class="sb-word">Applied</span>`) {
+				t.Errorf("the Applied card does not read Applied:\n%s", applied)
+			}
+			// Scenarios: The controller may not watch the objects; The account may not do the comparison; An object was
+			// changed by hand; Nothing to note
+			// Fails when: the card has no line with the reason and its meaning, or has one for InSync.
+			meaning := strings.TrimPrefix(between(li, `<p class="cond-meaning">`, "</p>"), `<p class="cond-meaning">`)
+			line := `<p class="sb-note">Drifted: ` + c.reason + ". " + meaning + "</p>"
+			if strings.Contains(applied, line) != c.noted || strings.Contains(applied, "Drifted: ") != c.noted {
+				t.Errorf("want a note of %s on the Applied card = %v:\n%s", c.reason, c.noted, applied)
+			}
+		})
 	}
 }
 

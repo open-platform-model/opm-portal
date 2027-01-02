@@ -14,9 +14,9 @@ import (
 )
 
 // controllerConditionReasons is a copy of the reasons opm-controller writes into
-// conditions, from internal/status/conditions.go (constants ending in Reason)
-// at opm-controller main addab6af. The controller keeps them in an internal
-// package, so they cannot be imported. Update this list with the table.
+// conditions, from internal/status (constants ending in Reason) at
+// opm-controller b3fbce38. The controller keeps them in an internal package, so
+// they cannot be imported. Update this list with the table.
 var controllerConditionReasons = []string{
 	"Suspended", "ResolutionFailed", "RenderFailed", "SkewRefused", "DuplicateIdentities",
 	"ApplyFailed", "PruneFailed", "ImpersonationFailed", "DeletionSAMissing",
@@ -30,7 +30,18 @@ var controllerConditionReasons = []string{
 	"ProviderInventoryPending", "BuildIncompatible", "ProviderReady", "ProviderNotReady",
 	"ContractSubscribed", "ContractClaimed", "DuplicateClaim", "DependentsRemain",
 	"ClaimConflict", "ReconcilePanic", "RenderTimedOut", "DriftCheckForbidden",
-	"RolledOut", "NotRolledOut", "ProgressDeadlineExceeded", "HealthUnknown",
+	"RolledOut", "NotRolledOut", "ProgressDeadlineExceeded", "HealthUnknown", "JobFailed",
+	"DriftUndoGivenUp", "InSync", "WatchForbidden", "DependencyNotHealthy",
+	"DiskRefused", "WaitingForRender", "ProviderUpgradeRefused", "ProviderUpgradePending",
+	"IdentityChangeUnsettled", "ApplyRefused", "DuplicateOwner", "DeletionInProgress", "DeletionBlocked",
+	"NotTakenOver",
+}
+
+// controllerConditionTypes are the condition types the controller writes, and
+// one that it does not.
+var controllerConditionTypes = []string{
+	"Ready", "Reconciling", "Stalled", "ModuleResolved", "Drifted", "Healthy", "Active",
+	"ContractsFulfilled", "ProviderClaimAccepted", "SomethingNew",
 }
 
 // controllerLiteralReasons are condition reasons the controller writes as string
@@ -44,7 +55,12 @@ var controllerLiteralReasons = []string{"Progressing", "ModuleResolved"}
 // emitted as an event when a deletion orphans its objects. ClaimsKept is the
 // event of a prune or a deletion cleanup that left PersistentVolumeClaims in
 // the cluster because spec.dataPolicy is not Delete.
-var controllerEventOnlyReasons = []string{"Applied", "Pruned", "Resumed", "NoOp", "RenderWarning", "OrphanedOnDeletion", "ClaimsKept"}
+var controllerEventOnlyReasons = []string{
+	"Applied", "Pruned", "Resumed", "NoOp", "RenderWarning", "OrphanedOnDeletion", "ClaimsKept",
+	"DriftUndone", "UnmanagedFieldNotFound", "ProviderForceDeleted", "LeftBehind", "SecretKeysRemoved",
+	"FieldsTakenBack", "TaskReplaced", "AdoptedElsewhere", "DeletionUnconfirmed",
+	"InvalidNamespaceMark", "InvalidMark",
+}
 
 func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 	// Scenario: Controller adds a reason
@@ -52,7 +68,7 @@ func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 	want := map[string]bool{}
 	for _, r := range append(append([]string{}, controllerConditionReasons...), controllerLiteralReasons...) {
 		want[r] = true
-		e, ok := Explain(r)
+		e, ok := Explain("Ready", r)
 		if !ok {
 			t.Errorf("controller reason %q has no explanation", r)
 			continue
@@ -71,7 +87,7 @@ func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 func TestExplain_CoreMajorMismatch(t *testing.T) {
 	// Scenario: Platform refused for a core major mismatch
 	// Fails when: Explain has no row for CoreMajorMismatch, or its row has an empty meaning or an empty next step.
-	e, ok := Explain("CoreMajorMismatch")
+	e, ok := Explain("Ready", "CoreMajorMismatch")
 	if !ok {
 		t.Fatal("CoreMajorMismatch has no explanation")
 	}
@@ -85,20 +101,176 @@ func TestExplain_CoreMajorMismatch(t *testing.T) {
 
 func TestExplain_TextCitesNoEnhancement(t *testing.T) {
 	citation := regexp.MustCompile(`\b\d{4}:D\d+|\bD\d+\b|enhancement`)
-	for r, e := range reasonExplanations {
-		if citation.MatchString(e.Meaning) || citation.MatchString(e.NextStep) {
-			t.Errorf("explanation for %q cites an enhancement", r)
+	for r := range reasonExplanations {
+		for _, typ := range controllerConditionTypes {
+			e, _ := Explain(typ, r)
+			if citation.MatchString(e.Meaning) || citation.MatchString(e.NextStep) {
+				t.Errorf("explanation for %q at %s cites an enhancement", r, typ)
+			}
 		}
 	}
 }
 
 func TestExplain_KnownAndUnknown(t *testing.T) {
-	e, ok := Explain("ProvidesMismatch")
+	e, ok := Explain("Ready", "ProvidesMismatch")
 	if !ok || e.Meaning == "" || e.NextStep == "" {
 		t.Fatalf("ProvidesMismatch: %+v %v", e, ok)
 	}
-	if _, ok := Explain("SomethingTheControllerNeverWrites"); ok {
-		t.Fatal("unknown reason explained")
+	for _, typ := range controllerConditionTypes {
+		for _, reason := range []string{"SomethingTheControllerNeverWrites", ""} {
+			if e, ok := Explain(typ, reason); ok || e != (Explanation{}) {
+				t.Errorf("unknown reason %q at %s explained: %+v", reason, typ, e)
+			}
+		}
+	}
+}
+
+func TestExplain_UndoingAndWaiting(t *testing.T) {
+	// Scenario: Reasons of undoing and waiting
+	// Fails when: one of the reasons has no meaning or no next step at the condition that carries it.
+	for _, c := range []struct{ typ, reason string }{
+		{"Healthy", "JobFailed"},
+		{"Drifted", "DriftUndoGivenUp"},
+		{"Drifted", "InSync"},
+		{"Drifted", "WatchForbidden"},
+		{"Ready", "NotTakenOver"},
+	} {
+		t.Run(c.reason, func(t *testing.T) {
+			e, ok := Explain(c.typ, c.reason)
+			if !ok || e.Meaning == "" || e.NextStep == "" {
+				t.Errorf("%s at %s: %+v, known %v; want a meaning and a next step", c.reason, c.typ, e, ok)
+			}
+		})
+	}
+}
+
+func TestExplain_RefusalsHaveANextStep(t *testing.T) {
+	// Fails when: a reason after which a person has to act says only what happened.
+	for _, reason := range []string{"ApplyRefused", "DuplicateOwner", "DiskRefused", "IdentityChangeUnsettled",
+		"DeletionBlocked", "ProviderUpgradeRefused", "ProviderUpgradePending"} {
+		if e, _ := Explain("Ready", reason); e.NextStep == "" {
+			t.Errorf("%s has no next step", reason)
+		}
+	}
+}
+
+func TestExplain_InSyncNextStepIsAboutUnmanagedFields(t *testing.T) {
+	// Fails when: the next step of InSync asks for something else than a look at the
+	// annotation lines that name no field. When nothing differs there is nothing else to do.
+	e, _ := Explain("Drifted", "InSync")
+	if !strings.Contains(e.NextStep, "opmodel.dev/unmanaged-fields") {
+		t.Errorf("the next step of InSync does not name opmodel.dev/unmanaged-fields: %q", e.NextStep)
+	}
+}
+
+func TestExplain_DependencyNotHealthyPerCondition(t *testing.T) {
+	// Scenario: A package waits for a healthy dependency
+	// Fails when: Reconciling and Ready do not both say that the package waits, or Drifted does not say, in a
+	// sentence of its own, that nothing is looked for until the new version is applied.
+	at := map[string]Explanation{}
+	for _, typ := range []string{"Reconciling", "Ready", "Drifted"} {
+		e, ok := Explain(typ, "DependencyNotHealthy")
+		if !ok || e.Meaning == "" || e.NextStep == "" {
+			t.Errorf("DependencyNotHealthy at %s: %+v, known %v; want a meaning and a next step", typ, e, ok)
+		}
+		at[typ] = e
+	}
+	if at["Reconciling"].Meaning != at["Ready"].Meaning {
+		t.Errorf("two meanings for one wait:\nReconciling: %q\nReady:       %q", at["Reconciling"].Meaning, at["Ready"].Meaning)
+	}
+	if !strings.Contains(at["Reconciling"].Meaning, "wait") {
+		t.Errorf("the meaning at Reconciling does not say that the package waits: %q", at["Reconciling"].Meaning)
+	}
+	if at["Drifted"].Meaning == at["Reconciling"].Meaning {
+		t.Errorf("Drifted has the meaning of Reconciling: %q", at["Drifted"].Meaning)
+	}
+	if !strings.Contains(at["Drifted"].Meaning, "until the new version is applied") {
+		t.Errorf("the meaning at Drifted does not say until when nothing is looked for: %q", at["Drifted"].Meaning)
+	}
+}
+
+func TestExplain_DriftIsNotUndoneByItself(t *testing.T) {
+	// Scenario: Drift is not undone by itself
+	// Fails when: the next step of DriftDetected does not name the setting that decides and the message that
+	// names what changed, or still promises that the next reconcile puts the change back.
+	e, ok := Explain("Drifted", "DriftDetected")
+	if !ok {
+		t.Fatal("DriftDetected has no explanation")
+	}
+	for _, want := range []string{"spec.rollout.driftCorrection", "message"} {
+		if !strings.Contains(e.NextStep, want) {
+			t.Errorf("the next step lacks %q: %q", want, e.NextStep)
+		}
+	}
+	if strings.Contains(e.NextStep, "next reconcile reapplies") {
+		t.Errorf("the next step promises an undo: %q", e.NextStep)
+	}
+}
+
+func TestExplain_TextHoldsInEveryCase(t *testing.T) {
+	// Fails when: a text leads to harm, or claims a cause, a setting or an account that is not there in every
+	// case in which the controller writes the reason.
+	for _, c := range []struct {
+		name, typ, reason string
+		want, not         []string
+	}{
+		{"a CLI instance loses its objects with opm instance delete", "Ready", "DuplicateOwner",
+			[]string{"message", "not with opm instance delete"}, []string{"set its spec.prune"}},
+		{"a restart is only one cause", "Drifted", "DependencyNotHealthy",
+			[]string{"for example"}, []string{"was restarted meanwhile"}},
+		{"controller 1.6 has no driftCorrection", "Drifted", "DriftDetected",
+			[]string{"With newer controllers, spec.rollout.driftCorrection"}, nil},
+		{"a right can be missing while an object differs", "Drifted", "DriftDetected",
+			[]string{"list and watch"}, nil},
+		{"the controller itself can lack the right", "Drifted", "WatchForbidden",
+			[]string{"ServiceAccount", "the controller itself"}, nil},
+		{"the Job is not back at once", "Healthy", "JobFailed",
+			[]string{"at its next check"}, nil},
+		{"an object can be refused or deleted again", "Drifted", "DriftUndoGivenUp",
+			[]string{"refused", "deleted"}, nil},
+		{"an object that could not be compared was not changed by anybody", "Drifted", "DriftUndoGivenUp",
+			[]string{"not compared", "Forbidden", "Invalid"}, []string{"stopped putting that object back"}},
+		{"an edit since the last check is not seen yet", "Drifted", "WatchForbidden",
+			[]string{"at the last check", "not seen yet"}, []string{"differs now"}},
+		{"the card shows only the meaning, so it says what to do", "Drifted", "DriftCheckForbidden",
+			[]string{"Give it that right", "admission"}, nil},
+		{"Undo puts back and Report does not", "Drifted", "DriftDetected",
+			[]string{"with Undo it does", "With Report, or without the setting, it stays"}, nil},
+		{"a Job that Kubernetes removes is not created again", "Healthy", "JobFailed",
+			[]string{"A Job ended in failure", "ttlSecondsAfterFinished is not created again"}, nil},
+		{"the instance can go on or go back", "Ready", "NotTakenOver",
+			[]string{"Give the ServiceAccount the right", "spec.owner to cli"}, nil},
+		{"the rights to give", "Drifted", "WatchForbidden",
+			[]string{"the rights list and watch"}, nil},
+		{"how to make the controller try again", "Drifted", "DriftUndoGivenUp",
+			[]string{"opmodel.dev/reconcile-requested-at"}, nil},
+		{"most often there is nothing to do", "Drifted", "InSync",
+			[]string{"Nothing to do, unless"}, nil},
+		{"a suspended app gets no change back", "Drifted", "DriftDetected",
+			[]string{"While the app is suspended, nothing goes back"}, nil},
+		{"a suspended app gets no other change back either", "Drifted", "DriftUndoGivenUp",
+			[]string{"unless the app is suspended"}, nil},
+		{"what a suspension stops, and how it ends", "Ready", "Suspended",
+			[]string{"applies nothing", "puts no change made by hand back", "looks for none", "spec.suspend", "opmodel.dev/suspend"}, nil},
+		{"a suspended package holds the one that waits", "Reconciling", "DependencyNotHealthy",
+			[]string{"neither of them is suspended"}, nil},
+		{"the package waited for can be missing", "Reconciling", "DependencyNotHealthy",
+			[]string{"not found", "spec.dependsOn"}, []string{"What is already installed"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, _ := Explain(c.typ, c.reason)
+			text := e.Meaning + " " + e.NextStep
+			for _, want := range c.want {
+				if !strings.Contains(text, want) {
+					t.Errorf("%s at %s lacks %q: %q", c.reason, c.typ, want, text)
+				}
+			}
+			for _, not := range c.not {
+				if strings.Contains(text, not) {
+					t.Errorf("%s at %s still says %q: %q", c.reason, c.typ, not, text)
+				}
+			}
+		})
 	}
 }
 
@@ -110,12 +282,36 @@ func TestControllerReasonsMatchSource(t *testing.T) {
 	if root == "" {
 		t.Skip("set OPM_CONTROLLER_SRC to an opm-controller checkout to compare reason constants")
 	}
-	path := filepath.Join(root, "internal", "status", "conditions.go")
+	paths, err := filepath.Glob(filepath.Join(root, "internal", "status", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source []string
+	for _, path := range paths {
+		if !strings.HasSuffix(path, "_test.go") {
+			source = append(source, reasonConstants(t, path)...)
+		}
+	}
+	if len(source) == 0 {
+		t.Fatalf("no reason constants under %s", root)
+	}
+	copied := append(append([]string{}, controllerConditionReasons...), controllerEventOnlyReasons...)
+	sort.Strings(source)
+	sort.Strings(copied)
+	if strings.Join(source, ",") != strings.Join(copied, ",") {
+		t.Fatalf("reason constants differ from the copy\nsource: %v\ncopy:   %v", source, copied)
+	}
+}
+
+// reasonConstants returns the values of the string constants of a Go file
+// whose names end in Reason.
+func reasonConstants(t *testing.T, path string) []string {
+	t.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
 		t.Fatalf("parsing %s: %v", path, err)
 	}
-	var source []string
+	var out []string
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
 		if !ok || gen.Tok != token.CONST {
@@ -138,14 +334,9 @@ func TestControllerReasonsMatchSource(t *testing.T) {
 				if err != nil {
 					t.Fatalf("unquoting %s: %v", name.Name, err)
 				}
-				source = append(source, v)
+				out = append(out, v)
 			}
 		}
 	}
-	copied := append(append([]string{}, controllerConditionReasons...), controllerEventOnlyReasons...)
-	sort.Strings(source)
-	sort.Strings(copied)
-	if strings.Join(source, ",") != strings.Join(copied, ",") {
-		t.Fatalf("reason constants differ from the copy\nsource: %v\ncopy:   %v", source, copied)
-	}
+	return out
 }

@@ -94,8 +94,8 @@ from the inventory the CLI wrote.
 _Avoid_: unmanaged, orphaned
 
 **Tone**:
-How a condition reads, given its type and status: normal, abnormal, progressing, informational or
-unknown.
+How a condition reads, given its type and status, and at `Drifted` its reason: normal, abnormal,
+progressing, informational or unknown.
 _Avoid_: severity, level, color
 
 ### Providers and registrations

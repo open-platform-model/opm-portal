@@ -139,6 +139,44 @@ func TestAppliedBlockNotes(t *testing.T) {
 	}
 }
 
+// TestAppliedBlockMeaningIsOfTheDecidingCondition: with one reason at two
+// conditions, the card shows the meaning of the one that decides the applied
+// state, wherever it stands in the list, and never the one of Drifted.
+func TestAppliedBlockMeaningIsOfTheDecidingCondition(t *testing.T) {
+	const reason = "DependencyNotHealthy"
+	drifted := v1.Condition{Type: "Drifted", Status: "Unknown", Reason: reason, Meaning: "Nothing is compared."}
+	for _, typ := range []string{"Ready", "Stalled", "Reconciling"} {
+		deciding := v1.Condition{Type: typ, Reason: reason, Meaning: "The package waits."}
+		for _, conds := range [][]v1.Condition{{drifted, deciding}, {deciding, drifted}} {
+			v := ownerView{Package: podinfoPackage("1m"), Reconcile: v1.Reconcile{State: "Reconciling", Reason: reason}, Conditions: conds}
+			if b := cardsHandler().appliedBlock(&v); len(b.Notes) != 1 || b.Notes[0].Text != "The package waits." {
+				t.Errorf("%s, first %s: notes %+v; want its meaning alone", typ, conds[0].Type, b.Notes)
+			}
+		}
+	}
+	// A reason that only Drifted explains gives the card no sentence.
+	v := ownerView{Package: podinfoPackage("1m"), Reconcile: v1.Reconcile{State: "Reconciling", Reason: reason}, Conditions: []v1.Condition{drifted}}
+	if b := cardsHandler().appliedBlock(&v); len(b.Notes) != 0 {
+		t.Errorf("Drifted alone: notes %+v; want none", b.Notes)
+	}
+}
+
+// TestAppliedBlockNoteKeepsTheStateAndNamesTheReason: a note changes neither
+// the word nor the color, and one that the portal cannot explain still names
+// its reason.
+func TestAppliedBlockNoteKeepsTheStateAndNamesTheReason(t *testing.T) {
+	v := ownerView{Package: podinfoPackage("1m"), Reconcile: v1.Reconcile{State: "Applied"}}
+	plain := cardsHandler().appliedBlock(&v)
+	v.Reconcile.Notes = []v1.Condition{{Type: "Drifted", Status: "True", Reason: "SomethingNew"}}
+	b := cardsHandler().appliedBlock(&v)
+	if b.Hue != plain.Hue || b.State != plain.State {
+		t.Errorf("hue %q word %q; want %q %q as without a note", b.Hue, b.State, plain.Hue, plain.State)
+	}
+	if len(b.Notes) != 1 || b.Notes[0].Text != "Drifted: SomethingNew" {
+		t.Errorf("notes %+v; want the condition and its reason", b.Notes)
+	}
+}
+
 // TestWarningCountsAreTheOwnersOwn: of a merged feed, only the Warning events
 // regarding the owner are counted, count first, folded by reason.
 func TestWarningCountsAreTheOwnersOwn(t *testing.T) {

@@ -38,7 +38,7 @@ func condition(c health.Condition) v1.Condition {
 		ObservedGeneration: c.ObservedGeneration,
 		Tone:               string(health.ConditionTone(c)),
 	}
-	if e, ok := health.Explain(c.Reason); ok {
+	if e, ok := health.Explain(c.Type, c.Reason); ok {
 		out.Meaning, out.NextStep = e.Meaning, e.NextStep
 	}
 	return out
