@@ -67,6 +67,7 @@ cluster state; F1 holds an accepted, active registration on a released controlle
 | 93 | Reason row for `CoreMajorMismatch` (`portal-major-reason`): the Platform page and the read API explain the controller's refusal of a platform built on another `opmodel.dev/core` major, with a next step; the web-ui list of Platform `Ready` reasons gains `CoreMajorMismatch` |
 | 96 | Prune decision of a package and an instance (`show-effective-prune`): the read API serves the controller's `status.prune` as `effectivePrune`, and both pages show the value that counts, what decided it and the controller's message about a wrong value of the annotation. Left open: a new F1 capture with controller 1.8.0, the first that writes `status.prune` |
 | 98 | Reasons of undoing and waiting (`explain-drift-and-wait-reasons`): `JobFailed`, `DriftUndoGivenUp`, `InSync`, `WatchForbidden`, `DependencyNotHealthy`, `DriftCheckForbidden` as a note, `NotTakenOver` and nine older reasons get a meaning; the Applied card shows the notes of the applied state, among them a missing right to watch. To follow: a capture of these conditions, once a released controller writes them |
+| 95 | Settings of earlier versions hidden (`hide-earlier-values`): the YAML view, the read API, the capture and the failure dump leave out `status.revisions[].values` of an instance or package (portal:D8:R7), before a controller writes that list |
 
 
 ### Next in V1

@@ -166,6 +166,17 @@ func F1WithHugeApp(t testing.TB) []*unstructured.Unstructured {
 // BoxOfHugeApp is a Pod of the last component of F1WithHugeApp.
 const BoxOfHugeApp = "obj:_/Pod/commerce/commerce-c109-7d9f8b6c5-x2kqp"
 
+// EarlierSetting starts every setting in F1WithRevisions.
+const EarlierSetting = readmodeltest.EarlierSetting
+
+// F1WithRevisions is F1 with earlier versions and their settings recorded on
+// default/podinfo, and a package pkg/installer whose inventory holds that
+// instance, as readmodeltest.WithRevisions constructs them (not captured).
+func F1WithRevisions(t testing.TB) []*unstructured.Unstructured {
+	t.Helper()
+	return readmodeltest.WithRevisions(t, F1(t))
+}
+
 // New serves the read API in local mode over objs. Reviews for Caller
 // follow rule; the reader may read everything. A request is Caller's when
 // it carries SessionCookie with SessionValue.

@@ -16,8 +16,9 @@ info:
     fields they do not know and treat every enumerated string (x-extensible-enum) as open,
     showing an unknown value as unknown.
 
-    Never served: an instance's or package's spec.values, Secret data, and the
-    kubectl.kubernetes.io/last-applied-configuration annotation. Values rendered into
+    Never served: an instance's or package's spec.values, the values of its earlier versions in
+    status.revisions, Secret data, and the kubectl.kubernetes.io/last-applied-configuration
+    annotation. Values rendered into
     non-Secret objects, such as a ConfigMap or a container's environment, stay readable to
     anyone who may read those objects, here as in kubectl.
 
@@ -150,10 +151,10 @@ paths:
         The object named by the query parameters, which must be the instance itself, in its inventory
         or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
-        or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
-        object: get on the instance, then get on the object. Any object no inventory reaches, a
-        kind the cluster does not serve, and every core Secret are refused with the forbidden
-        problem.
+        or, on a ModuleInstance or ModulePackage, spec.values and the values of each entry of
+        status.revisions. Authorized like the events of one object: get on the instance, then get
+        on the object. Any object no inventory reaches, a kind the cluster does not serve, and
+        every core Secret are refused with the forbidden problem.
       parameters:
         - $ref: '#/components/parameters/cluster'
         - $ref: '#/components/parameters/namespace'
@@ -262,10 +263,10 @@ paths:
         The object named by the query parameters, which must be the package itself, in its inventory
         or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
-        or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
-        object: get on the package, then get on the object. Any object no inventory reaches, a
-        kind the cluster does not serve, and every core Secret are refused with the forbidden
-        problem.
+        or, on a ModuleInstance or ModulePackage, spec.values and the values of each entry of
+        status.revisions. Authorized like the events of one object: get on the package, then get
+        on the object. Any object no inventory reaches, a kind the cluster does not serve, and
+        every core Secret are refused with the forbidden problem.
       parameters:
         - $ref: '#/components/parameters/cluster'
         - $ref: '#/components/parameters/namespace'
@@ -1661,7 +1662,7 @@ components:
           $ref: '#/components/schemas/ObjectRef'
     Object:
       type: object
-      description: One object an inventory reaches, stripped of managed fields, the last-applied annotation and spec.values.
+      description: One object an inventory reaches, stripped of managed fields, the last-applied annotation, spec.values and the values of earlier versions in status.revisions.
       required: [apiVersion, kind, ref, object]
       properties:
         apiVersion:
