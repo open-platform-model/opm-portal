@@ -29,7 +29,10 @@ const kustomizationFile = "kustomization.yaml"
 var shippedArgs = []string{"serve", "--addr", "127.0.0.1:8090"}
 
 // portalSubject is the only subject the binding may name.
-var portalSubject = rbacv1.Subject{Kind: "ServiceAccount", Name: "opm-portal", Namespace: "opm-portal"}
+var portalSubject = rbacv1.Subject{Kind: "ServiceAccount", Name: portalName, Namespace: portalName}
+
+// portalName is the name of the portal's ServiceAccount and of its namespace.
+const portalName = "opm-portal"
 
 // object is one YAML document of the manifest.
 type object struct {
@@ -271,7 +274,13 @@ func checkDeployment(d *appsv1.Deployment) error {
 	if d.Spec.Replicas == nil || *d.Spec.Replicas != 1 {
 		errs = append(errs, errors.New("the Deployment must run exactly one replica: the launch link and session live in one process"))
 	}
+	if d.Namespace != portalName {
+		errs = append(errs, fmt.Errorf("the Deployment stands in namespace %q; want %q", d.Namespace, portalName))
+	}
 	pod := &d.Spec.Template.Spec
+	if pod.ServiceAccountName != portalName {
+		errs = append(errs, fmt.Errorf("the Pod runs as ServiceAccount %q; want %q", pod.ServiceAccountName, portalName))
+	}
 	if pod.HostNetwork || pod.HostPID || pod.HostIPC {
 		errs = append(errs, errors.New("the Pod shares a host namespace (hostNetwork, hostPID or hostIPC)"))
 	}
