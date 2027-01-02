@@ -93,7 +93,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 // standings are the two states of the app itself, and the one of anything else.
 func (d *detailsView) standings(v *ownerView, n *v1.GraphNode) []standing {
 	if d.Root {
-		return []standing{controllerStanding(v.Reconcile), healthStanding(v.Health)}
+		return v.standings()
 	}
 	if s := nodeStanding(n); s != nil {
 		return []standing{*s}

@@ -44,6 +44,8 @@ type treeRow struct {
 	Icon  string
 	// Kind is the kind in words, empty where the name says it.
 	Kind, Name, Small string
+	// Keep: OPM never deletes the object.
+	Keep bool
 	// Component: the line is one, which only its icon says.
 	Component bool
 	// Locked says why the object may not be read; it has no state then.
@@ -187,7 +189,7 @@ func complete(g *v1.Graph, v *ownerView, wanted wantedObject) {
 			add(g.Root, edgeHasComponent, v1.GraphNode{ID: comp, Kind: kindComponent, Label: firstOf(c.Name, "(no component)"), Health: &v1.GraphHealth{State: c.Health.State, Partial: c.Health.Partial}})
 			add(comp, edgeOwns, v1.GraphNode{
 				ID: objectNodeID(o.Ref), Kind: kindObject, Label: o.Ref.Name, Ref: &o.Ref, Access: o.Access, Missing: o.Health.State == healthMissing,
-				Health: graphHealthOf(o.Health), ChildrenUnread: o.ChildrenUnread,
+				Health: graphHealthOf(o.Health), ChildrenUnread: o.ChildrenUnread, Keep: o.Keep,
 			})
 			for _, k := range below {
 				add(objectNodeID(k.Owner), edgeControls, v1.GraphNode{
@@ -363,7 +365,7 @@ func (l *treeRow) tell(n *v1.GraphNode) {
 	if n.Health != nil && n.Health.Partial {
 		l.Small = strings.TrimPrefix(l.Small+", partial", ", ")
 	}
-	l.State = nodeStanding(n)
+	l.State, l.Keep = nodeStanding(n), n.Keep
 }
 
 // folds makes the line one that opens in place. In a filtered tree nothing

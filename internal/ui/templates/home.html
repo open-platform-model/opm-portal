@@ -23,7 +23,7 @@
 {{with .Groups}}
 <section class="sheet" id="groups" aria-labelledby="groups-h" data-follow="{{.Follow}}">
   <h2 class="heading" id="groups-h">Installed {{if .Known}}<a class="link" href="/installed" data-filters-explicit>All {{.Total}}</a>{{end}}</h2>
-  {{if .Known}}{{range .Tallies}}<a class="tally" data-group="{{.Group}}" href="{{.Href}}">{{template "circle" circle .Circle 18 true}}<span>{{.Word}}</span><b>{{.N}}</b></a>
+  {{if .Known}}{{range .Tallies}}<a class="tally" data-group="{{.Group}}" href="{{.Href}}">{{if .Circle}}{{template "circle" circle .Circle 18 true}}{{else}}{{template "icon/pencil" 18}}{{end}}<span>{{.Word}}</span><b>{{.N}}</b></a>
   {{end}}{{end}}{{template "unread-lists" .Unread}}{{if .Unread.BothLocked}}<p class="locked"><a class="link" href="/installed">Name one namespace on Installed</a></p>{{end}}
 </section>
 {{end}}

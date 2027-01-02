@@ -37,12 +37,15 @@ const (
 )
 
 // troubles lists what is wrong with an app: what the controller could not do,
-// then what does not run, then each claim that was refused. It is empty for an
+// what it could not put back, then what does not run, then each claim that was refused. It is empty for an
 // app that is fine, on its way or not known.
 func troubles(v *ownerView, g *v1.Graph, ln appLinks) []trouble {
 	var out []trouble
 	if r := v.Reconcile; r.State == stateFailed || r.State == stateStalled {
 		out = append(out, controllerTrouble(v, g, ln))
+	}
+	if givenUp(v.Reconcile) {
+		out = append(out, undoTrouble(v, ln))
 	}
 	if v.Health.State == healthDegraded || v.Health.State == healthMissing {
 		if t, ok := healthTrouble(v, ln); ok {
@@ -90,6 +93,15 @@ func controllerTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 		t.Show = link{Text: "Show the " + src.Ref.Kind, Href: ln.node(src.ID)}
 	}
 	return t
+}
+
+// undoTrouble tells of a change by hand that the controller could not put back.
+func undoTrouble(v *ownerView, ln appLinks) trouble {
+	c := driftOf(v.Reconcile)
+	return trouble{
+		By: "controller", Title: c.Title, Reason: c.Reason, Next: c.NextStep, Message: c.Message, Since: c.LastTransitionTime,
+		Show: shownObject(v, c.Message, ln),
+	}
 }
 
 // decides says that the state of the controller comes from conditions of this

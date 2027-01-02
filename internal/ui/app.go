@@ -23,6 +23,7 @@ type appView struct {
 	// Standings are Controller, Health and the claims the app holds.
 	Standings []standing
 	Troubles  []trouble
+	Notices   []notice
 	Tree      treeView
 	Graph     graphView
 	// Keep is what a live update of the tree asks for.
@@ -31,10 +32,12 @@ type appView struct {
 	Runs    []run
 	Details *detailsView
 	// Of each other tab only the one that is open is set.
-	Lines  *eventList
-	Logs   *logsTab
-	Tables []conditionTable
-	Claims *claimsView
+	Lines *eventList
+	Logs  *logsTab
+	// Versions is the tab Versions.
+	Versions *versionsTab
+	Tables   []conditionTable
+	Claims   *claimsView
 }
 
 // KindLine says what the app is and where, such as "Instance in default".
@@ -84,7 +87,7 @@ func (h *Handler) appPage(r *http.Request, v *ownerView) *appView {
 	if len(v.ProviderOf) > 0 || v.Tab == tabOverview {
 		v.plat = h.readPlatform(r)
 	}
-	a.Standings = append(a.Standings, controllerStanding(v.Reconcile), healthStanding(v.Health))
+	a.Standings = v.standings()
 	for _, c := range v.ProviderOf {
 		a.Standings = append(a.Standings, claimNamed(c))
 	}
@@ -93,6 +96,8 @@ func (h *Handler) appPage(r *http.Request, v *ownerView) *appView {
 		a.Lines = eventLinesOf(v, q)
 	case tabLogs:
 		a.Logs = logsOf(v, q)
+	case tabVersions:
+		a.Versions = versionsOf(v)
 	case tabConditions:
 		a.Tables = conditionsOf(v)
 	case tabProvider:
@@ -122,7 +127,7 @@ func (h *Handler) objects(r *http.Request, a *appView, q url.Values) {
 	if v.Tab == tabGraph {
 		a.Graph = graphOf(v, &g, ln, q, a.Keep)
 	} else {
-		a.Troubles = troubles(v, &g, ln)
+		a.Troubles, a.Notices = troubles(v, &g, ln), notices(v, ln)
 		if reason == "" {
 			a.Tree = treeOf(&g, ln)
 		} else {

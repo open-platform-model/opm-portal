@@ -145,8 +145,8 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
 ### Requirement: Every app is in one group
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or Stuck, Health is Degraded
 or Missing, or a claim is refused. Not known: a state or a claim is not known, or an object that counts could not be read. On its way:
-Applying, Progressing, or a claim that waits, is not active yet or cannot be removed. Then "Changed by hand" (see "An app that somebody
-changed has a group"), Suspended, and All is well for everything else.
+Applying (also a first apply, whose Health nobody can know), Progressing, or a claim that waits, is not active or cannot be removed. Then "Changed by hand",
+Suspended, and All is well for everything else.
 
 #### Scenario: A suspended app that is healthy
 
@@ -162,6 +162,11 @@ changed has a group"), Suspended, and All is well for everything else.
 
 - **WHEN** an instance is owned by the CLI and its health is Unknown
 - **THEN** it is in the group "Not known"
+
+#### Scenario: A package that waits before its first install
+
+- **WHEN** a package waits for another one, and nothing of it was applied so far
+- **THEN** it is in the group "On its way", although its Health is not known
 
 #### Scenario: An object that the reader may not read
 

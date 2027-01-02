@@ -13,6 +13,7 @@ const (
 	groupWrong     group = "wrong"
 	groupUnknown   group = "unknown"
 	groupWorking   group = "working"
+	groupChanged   group = "changed"
 	groupSuspended group = "suspended"
 	groupFine      group = "fine"
 )
@@ -23,11 +24,15 @@ type groupWord struct {
 	Word  string
 }
 
+// changedWord is what an app is called that somebody changed.
+const changedWord = "Changed by hand"
+
 // groupWords are the groups in the order of the pages, what is wrong first.
 var groupWords = []groupWord{
 	{groupWrong, "Something is wrong"},
 	{groupUnknown, notKnown},
 	{groupWorking, "On its way"},
+	{groupChanged, changedWord},
 	{groupSuspended, "Suspended"},
 	{groupFine, "All is well"},
 }
@@ -45,14 +50,17 @@ func (g group) rank() int {
 // groupOf decides the group of an app from what the controller says, what the
 // portal sees running, and the claims the app holds. It is the one place that
 // decides it: the order of Installed and its filter both ask here.
-func groupOf(r v1.Reconcile, h v1.Health, claims []v1.ProviderClaim) group {
-	controller, _ := wordOf(controllerWords, r.State)
-	health, _ := wordOf(healthWords, h.State)
-	signs := append(make([]string, 0, 2+len(claims)), controller.Circle, health.Circle)
-	for _, c := range claims {
+func groupOf(a *installedRow) group {
+	health, _ := wordOf(healthWords, a.Health.State)
+	signs := append(make([]string, 0, 2+len(a.ProviderOf)), controllerStanding(a.Reconcile, a.Suspended).Circle)
+	// Before the first apply there is nothing whose health could be known.
+	if !a.firstRun() || health.Circle != circleUnknown {
+		signs = append(signs, health.Circle)
+	}
+	for _, c := range a.ProviderOf {
 		signs = append(signs, claimState(c).Circle)
 	}
-	if leftOut(h.Counts) {
+	if leftOut(a.Health.Counts) {
 		signs = append(signs, circleUnknown)
 	}
 	switch {
@@ -62,6 +70,8 @@ func groupOf(r v1.Reconcile, h v1.Health, claims []v1.ProviderClaim) group {
 		return groupUnknown
 	case slices.Contains(signs, circleWork):
 		return groupWorking
+	case changedByHand(a.Reconcile):
+		return groupChanged
 	case slices.Contains(signs, circleStopped):
 		return groupSuspended
 	}

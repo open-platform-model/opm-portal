@@ -39,6 +39,11 @@ type nodePanel struct {
 	Message string
 	// Root is true for the node of the app itself.
 	Root bool
+	// Keep: OPM never deletes the object.
+	Keep bool
+	// Prunes says what the value of "Prunes" means for the app, empty without
+	// one.
+	Prunes string
 	// Component is true for a component, which is no object of Kubernetes;
 	// Renders names what it renders.
 	Component bool
@@ -104,14 +109,14 @@ func (h *Handler) panel(r *http.Request, g *v1.Graph, id string, ctx panelContex
 	if n.Health != nil {
 		p.Message, p.Bad = n.Health.Message, badHealth(n.Health.State)
 	}
-	p.Component = n.Kind == kindComponent
+	p.Keep, p.Component = n.Keep, n.Kind == kindComponent
 	if p.Component {
 		p.Renders = rendersOf(g, n.ID)
 	}
 	p.Root = isOwnerNode(n, ctx)
 	switch {
 	case p.Root:
-		p.Facts = ownerFacts(ctx.self)
+		p.Facts, p.Prunes = ownerFacts(ctx.self), prunesMeaning(ctx.self)
 	case !ctx.bare:
 		p.Facts, p.FactsUnread = h.objectFacts(r, n, ctx)
 	}
@@ -176,6 +181,41 @@ func ownerFacts(v *ownerView) []fact {
 	out = append(out, fact{Label: "Managed by", Value: managed, Mono: true})
 	return append(out, fact{Label: "Applied as", Value: firstOf(account, ownAccount), Mono: account != ""})
 }
+
+// prunesMeaning says what the value of "Prunes" means: whether the objects are
+// deleted with the app, and what stays in any case. The mark that keeps one
+// object is known only to a controller that reports its decision.
+func prunesMeaning(v *ownerView) string {
+	if v == nil {
+		return ""
+	}
+	var spec *bool
+	var decided *v1.EffectivePrune
+	switch {
+	case v.Instance != nil:
+		decided = v.Instance.EffectivePrune
+	case v.Package != nil:
+		spec, decided = v.Package.Prune, v.Package.EffectivePrune
+	}
+	if decided != nil {
+		spec = &decided.Value
+	}
+	if spec == nil {
+		return ""
+	}
+	out := "Prunes is no: when the app is deleted, its objects stay, and so do those that a new version no longer has."
+	if *spec {
+		out = "Prunes is yes: OPM deletes the objects of the app with it, and those that a new version no longer has."
+	}
+	out += " Volumes stay unless spec.dataPolicy is Delete. Namespaces and CRDs always stay"
+	if decided != nil {
+		out += ", and so does an object with the annotation " + keepAnnotation
+	}
+	return out + "."
+}
+
+// keepAnnotation marks an object that OPM never deletes.
+const keepAnnotation = "opmodel.dev/keep"
 
 // ownAccount stands for an app that names no ServiceAccount.
 const ownAccount = "the controller's own ServiceAccount"

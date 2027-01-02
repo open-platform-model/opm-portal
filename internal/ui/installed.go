@@ -42,6 +42,8 @@ type installedRow struct {
 	// LastApplied is when the controller last applied it; nil when nothing
 	// recorded a time.
 	LastApplied *time.Time
+	// Suspended: the app itself asks for it.
+	Suspended bool
 	// Owner is controller or cli: an instance's is the read API's owner
 	// value, and a package's is the controller.
 	Owner      string
@@ -65,7 +67,16 @@ func (r *installedRow) KindWord() string {
 
 // Standings are the two states of the row, never made into one (portal:D3).
 func (r *installedRow) Standings() []standing {
-	return []standing{controllerStanding(r.Reconcile), healthStanding(r.Health)}
+	return []standing{controllerStanding(r.Reconcile, r.Suspended), healthStanding(r.Health)}
+}
+
+// Changed says that somebody changed an object of the app by hand.
+func (r *installedRow) Changed() bool { return changedByHand(r.Reconcile) }
+
+// firstRun says that the controller works on the app and has applied nothing of
+// it so far.
+func (r *installedRow) firstRun() bool {
+	return r.Reconcile.State == stateReconciling && r.Objects == 0 && r.LastApplied == nil
 }
 
 // Claims are the standings of the registrations the row holds.
@@ -139,9 +150,8 @@ type installedView struct {
 	// Scope says what the total counts when it is not every row: "in
 	// default", "you may read".
 	Scope string
-	// Topic is the stream topic the list follows, which the count follows
-	// too.
-	Topic string
+	// Follow are the stream topics of the list and of its count.
+	Follow string
 	// input is what the page supplies to its filter form: the choices and
 	// the counts of the rows the caller may read.
 	input formInput
@@ -207,6 +217,8 @@ type installedReads struct {
 	packages  v1.PackageList
 	instProb  *v1.Problem
 	pkgProb   *v1.Problem
+	// only is the namespace that the rows are kept to when scoped.
+	only string
 	// wide: both lists were read for every namespace. scoped: at least one
 	// kind was read in the filtered namespace instead.
 	wide, scoped bool
@@ -227,14 +239,34 @@ func (h *Handler) readInstalled(r *http.Request, ns string) installedReads {
 		return rd
 	}
 	if listForbidden(rd.instProb, rd.instances.Access) {
-		rd.instances, rd.scoped = v1.InstanceList{}, true
+		rd.instances, rd.only, rd.scoped = v1.InstanceList{}, ns, true
 		rd.instProb = h.fetch(r, "/instances", nsQuery(ns), &rd.instances)
 	}
 	if listForbidden(rd.pkgProb, rd.packages.Access) {
-		rd.packages, rd.scoped = v1.PackageList{}, true
+		rd.packages, rd.only, rd.scoped = v1.PackageList{}, ns, true
 		rd.pkgProb = h.fetch(r, "/packages", nsQuery(ns), &rd.packages)
 	}
 	return rd
+}
+
+// listTopics are the stream topics of the two lists, of the one namespace when
+// the rows are kept to it. A list that the reader may not read has none, because
+// the stream refuses it.
+func (rd *installedReads) listTopics() []string {
+	var out []string
+	add := func(topic string) {
+		if rd.scoped {
+			topic += ":" + rd.only
+		}
+		out = append(out, topic)
+	}
+	if !listForbidden(rd.instProb, rd.instances.Access) {
+		add(topicInstances)
+	}
+	if !listForbidden(rd.pkgProb, rd.packages.Access) {
+		add(topicPackages)
+	}
+	return out
 }
 
 // rows returns every row the caller may read: what is wrong first, each group
@@ -301,19 +333,14 @@ func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
 		wide:      rd.wide,
 	})
 
-	// The topic names the namespace only for a kind read in it, so a
-	// malformed one never reaches the stream.
-	topic := topicInstances
-	if rd.scoped {
-		topic += ":" + ns
-	}
-	v.Topic = topic
+	topics := rd.listTopics()
+	v.Follow = strings.Join(topics, " ")
 	status := max(problemStatus(v.InstancesProblem), problemStatus(v.PackagesProblem))
 	if rd.scoped {
 		// The side counts every namespace, and these lists hold one.
 		o = nil
 	}
-	h.render(w, r, status, "installed", page{Title: "Installed", Nav: "installed", Topics: []string{topic}, Main: &v, read: o})
+	h.render(w, r, status, "installed", page{Title: "Installed", Nav: "installed", Topics: topics, Main: &v, read: o})
 }
 
 // scope says what the total counts when it is not every row (installed-23):
@@ -453,24 +480,26 @@ func installedInput(rows []installedRow, rd installedReadable) formInput {
 }
 
 func instanceRow(it *v1.InstanceSummary) installedRow {
-	return installedRow{
+	row := installedRow{
 		Kind: instanceKind.Topic, Href: instanceKind.base(it.Ref.Namespace, it.Ref.Name),
 		Namespace: it.Ref.Namespace, Name: it.Ref.Name, Module: it.Module,
 		Reconcile: it.Reconcile, Health: it.Health, Objects: it.InventoryCount, LastApplied: it.LastAppliedAt, Owner: it.Owner,
-		Group:      groupOf(it.Reconcile, it.Health, it.ProviderOf),
-		ProviderOf: it.ProviderOf, RenderContracts: it.RenderContracts,
+		Suspended: it.Suspended, ProviderOf: it.ProviderOf, RenderContracts: it.RenderContracts,
 	}
+	row.Group = groupOf(&row)
+	return row
 }
 
 func packageRow(it *v1.PackageSummary) installedRow {
-	return installedRow{
+	row := installedRow{
 		Kind: packageKind.Topic, Href: packageKind.base(it.Ref.Namespace, it.Ref.Name),
 		Namespace: it.Ref.Namespace, Name: it.Ref.Name, Source: packageSource(it), Path: it.Path,
 		SourceArtifact: it.SourceArtifact,
 		Reconcile:      it.Reconcile, Health: it.Health, Objects: it.InventoryCount, LastApplied: it.LastAppliedAt, Owner: ownerController,
-		Group:      groupOf(it.Reconcile, it.Health, it.ProviderOf),
-		ProviderOf: it.ProviderOf,
+		Suspended: it.Suspended, ProviderOf: it.ProviderOf,
 	}
+	row.Group = groupOf(&row)
+	return row
 }
 
 // packageSource is a package's source as "<Kind> <namespace>/<name>", the
@@ -488,7 +517,7 @@ func packageSource(it *v1.PackageSummary) string {
 func (r *installedRow) stateValues() [3]string {
 	return [3]string{
 		string(r.Group),
-		"controller:" + knownValue(controllerWords, r.Reconcile.State),
+		"controller:" + knownValue(controllerWords, controllerSays(r.Reconcile, r.Suspended)),
 		"health:" + knownValue(healthWords, r.Health.State),
 	}
 }

@@ -49,7 +49,7 @@
 
 {{/* app-cell is the name of an app in a list. Its link covers the whole row. */}}
 {{define "app-cell" -}}
-<th scope="row"><span class="named"><span class="type" title="{{.KindWord}}">{{if eq .Kind "package"}}{{template "icon/package" 18}}{{else}}{{template "icon/box" 18}}{{end}}</span><span class="said">{{.KindWord}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="{{.Key}}">{{.Name}}</a><small>{{.Namespace}}{{range .Claims}} <span class="claim" data-axis="claim" data-state="{{.Circle}}" title="{{.Title}}">{{.Word}}</span>{{end}}</small></span></span></th>
+<th scope="row"><span class="named"><span class="type" title="{{.KindWord}}">{{if eq .Kind "package"}}{{template "icon/package" 18}}{{else}}{{template "icon/box" 18}}{{end}}</span><span class="said">{{.KindWord}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="{{.Key}}">{{.Name}}</a><small>{{.Namespace}}{{range .Claims}} <span class="claim" data-axis="claim" data-state="{{.Circle}}" title="{{.Title}}">{{.Word}}</span>{{end}}{{if .Changed}} <span class="by-hand" data-mark="changed">{{template "icon/pencil" 13}}Changed by hand</span>{{end}}</small></span></span></th>
 {{- end}}
 
 {{/* contract is the short name of a contract, with its documentation where the
@@ -146,4 +146,24 @@
   </div>
   <div class="row">{{if .Show.Text}}<a class="button clear" href="{{.Show.Href}}" data-then="details">{{.Show.Text}}</a>{{end}}<a class="button quiet" href="{{.Events}}">Events</a></div>
 </article>
+{{- end}}
+
+{{/* notice is a calm part of the Overview: no fault, so nothing in it is red. */}}
+{{define "notice" -}}
+<article class="calm" data-notice="{{.About}}">
+  {{if .Circle}}{{template "circle" circle .Circle 24 true}}{{else if eq .About "changed"}}{{template "icon/pencil" 22}}{{else}}{{template "icon/hourglass" 22}}{{end}}
+  <div class="grow">
+    <h2>{{.Title}}</h2>
+    {{with .Message}}<p class="whole">{{.}}</p>{{end}}
+    {{with .Says}}<p>{{.}}</p>{{end}}
+    {{if or .Reason .Since}}<p class="note">{{with .Reason}}<span class="mono">{{.}}</span>{{end}}{{if .Since}}{{if .Reason}} · {{end}}Since {{template "time" .Since}}.{{end}}</p>{{end}}
+    {{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}
+  </div>
+  <div class="row">{{if .Show.Text}}<a class="button clear" href="{{.Show.Href}}"{{if eq .About "changed"}} data-then="details"{{end}}>{{.Show.Text}}</a>{{end}}<a class="button quiet" href="{{.Events}}">Events</a></div>
+</article>
+{{- end}}
+
+{{/* pin marks an object that OPM never deletes. */}}
+{{define "pin" -}}
+<span class="pin" data-mark="keep" title="OPM never deletes it">{{template "icon/pin" 14}}stays</span>
 {{- end}}

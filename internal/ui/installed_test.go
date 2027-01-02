@@ -93,6 +93,11 @@ func waitsFor(reason string) func(*v1.PackageSummary) {
 	return func(it *v1.PackageSummary) { it.Reconcile.Reason = reason }
 }
 
+// notInstalled is a package of which nothing was applied so far.
+func notInstalled(it *v1.PackageSummary) {
+	it.InventoryCount, it.LastAppliedAt, it.Health.Counts = 0, nil, v1.HealthCounts{}
+}
+
 // answering serves docs, by their path below the cluster, before api.
 func answering(t *testing.T, api http.Handler, docs map[string]any) http.Handler {
 	t.Helper()
@@ -715,6 +720,10 @@ var groupCases = []struct {
 	{app("a", "changed-and-applying", "Reconciling", "Healthy", drifts("True", "DriftDetected")), "working"},
 	{pkg("a", "waits-until-ready", "Reconciling", "Healthy", waitsFor("DependenciesNotReady")), "working"},
 	{pkg("a", "waits-until-healthy", "Reconciling", "Healthy", waitsFor("DependencyNotHealthy")), "working"},
+	// Nothing of it is there yet, so nobody misses its health.
+	{pkg("a", "waits-before-the-first-install", "Reconciling", "Unknown", waitsFor("DependencyNotHealthy"), notInstalled), "working"},
+	{pkg("a", "first-install", "Reconciling", "Unknown", notInstalled), "working"},
+	{pkg("a", "nothing-said-yet", "Unknown", "Unknown", notInstalled), "unknown"},
 	{app("a", "changed", "Applied", "Healthy", drifts("True", "DriftDetected")), "changed"},
 	{app("a", "changed-and-suspended", "Suspended", "Healthy", bySpec, drifts("True", "DriftDetected")), "changed"},
 	{pkg("a", "package-changed", "Applied", "Healthy", func(it *v1.PackageSummary) {
@@ -727,6 +736,9 @@ var groupCases = []struct {
 	{app("a", "pods-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2})), "fine"},
 	{app("a", "with-a-secret", "Applied", "Healthy", func(it *v1.InstanceSummary) { it.Health.Counts.Withheld = 1 }), "fine"},
 	{app("a", "cli-well", "ManagedExternally", "Healthy", byCLI), "fine"},
+	// The CLI took them over, so an old word of the controller does not hold.
+	{app("a", "cli-changed-before", "ManagedExternally", "Healthy", byCLI, drifts("True", "DriftDetected")), "fine"},
+	{app("a", "cli-given-up-before", "ManagedExternally", "Healthy", byCLI, drifts("True", "DriftUndoGivenUp")), "fine"},
 	{pkg("a", "package-well", "Applied", "Healthy"), "fine"},
 	// A change was not found, late or not at all.
 	{app("a", "in-sync", "Applied", "Healthy", drifts("False", "InSync")), "fine"},

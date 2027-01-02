@@ -108,9 +108,12 @@ var (
 	controllerWords = []axisWord{
 		{stateFailed, stateFailed, circleError},
 		{stateStalled, "Stuck", circleError},
+		{saysUndoFailed, "Undo failed", circleError},
 		{wordUnknown, notKnown, circleUnknown},
 		{stateReconciling, "Applying", circleWork},
+		{saysWaiting, "Waiting", circleWork},
 		{stateSuspended, stateSuspended, circleStopped},
+		{saysByNamespace, "Suspended by the namespace", circleStopped},
 		{stateManaged, "By the CLI", circleDone},
 		{stateApplied, stateApplied, circleDone},
 	}
@@ -122,6 +125,30 @@ var (
 		{healthHealthy, healthHealthy, circleDone},
 	}
 )
+
+// What the controller says where its state alone would hide the cause. The
+// pages have a word for each, and the read API has none of these values.
+const (
+	saysUndoFailed  = "UndoFailed"
+	saysWaiting     = "Waiting"
+	saysByNamespace = "SuspendedByNamespace"
+)
+
+// controllerSays is the value of controllerWords for a state. asked says that
+// the object itself asks for its suspension: without that its namespace does.
+func controllerSays(r v1.Reconcile, asked bool) string {
+	switch {
+	case r.State == stateFailed || r.State == stateStalled:
+		return r.State
+	case givenUp(r):
+		return saysUndoFailed
+	case waits(r):
+		return saysWaiting
+	case r.State == stateSuspended && !asked:
+		return saysByNamespace
+	}
+	return r.State
+}
 
 // wordOf is the word of value, or "Not known" with the value in its title.
 func wordOf(words []axisWord, value string) (w axisWord, title string) {
@@ -137,14 +164,25 @@ func wordOf(words []axisWord, value string) (w axisWord, title string) {
 	return axisWord{Value: value, Word: notKnown, Circle: circleUnknown}, title
 }
 
-// controllerStanding is what the controller says it did.
-func controllerStanding(r v1.Reconcile) standing {
-	w, title := wordOf(controllerWords, r.State)
-	if r.State == stateFailed && r.Retrying {
+// controllerStanding is what the controller says it did with an app. asked is
+// as for controllerSays.
+func controllerStanding(r v1.Reconcile, asked bool) standing {
+	says := controllerSays(r, asked)
+	w, title := wordOf(controllerWords, says)
+	switch {
+	case says == saysUndoFailed:
+		title = r.State + ", " + reasonUndoGivenUp
+	case says != r.State:
+		title = strings.TrimSuffix(r.State+", "+r.Reason, ", ")
+	case r.State == stateFailed && r.Retrying:
 		w.Word = "Failed, tries again"
 	}
 	return standing{Axis: "controller", Name: "Controller", Circle: w.Circle, Word: w.Word, Title: title}
 }
+
+// platformStanding is what the controller says it did with the Platform. That
+// is in no namespace, so only itself can suspend it.
+func platformStanding(r v1.Reconcile) standing { return controllerStanding(r, true) }
 
 // healthStanding is what the portal sees running.
 func healthStanding(h v1.Health) standing {

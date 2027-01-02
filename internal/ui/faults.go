@@ -54,10 +54,7 @@ func (o *homeReads) known() bool { return o.instancesRead() || o.packagesRead() 
 // topics are the stream topics of what was read. What the reader may not read
 // has none, because the stream refuses it.
 func (o *homeReads) topics() []string {
-	var out []string
-	if !listForbidden(o.instProb, o.instances.Access) || !listForbidden(o.pkgProb, o.packages.Access) {
-		out = append(out, topicInstances)
-	}
+	out := o.listTopics()
 	if !o.plat.Locked {
 		out = append(out, platformTopic)
 	}
@@ -133,7 +130,7 @@ func platformFault(p *v1.Platform) faultRow {
 		t.Said = "The Platform could not be applied"
 	}
 	f := faultRow{
-		Key: "platform", Whose: "the Platform", Standings: []standing{controllerStanding(p.Reconcile)},
+		Key: "platform", Whose: "the Platform", Standings: []standing{platformStanding(p.Reconcile)},
 		Href: "/?open=conditions#platform-conditions", What: "the conditions of the Platform",
 	}
 	f.tell(&t)
@@ -172,6 +169,9 @@ func appFault(a *installedRow) faultRow {
 	switch {
 	case r.State == stateFailed || r.State == stateStalled:
 		f.Title, f.Raw, f.Since = firstOf(r.Reason, controllerCouldNot), r.Reason != "", r.Since
+	case givenUp(r):
+		c := driftOf(r)
+		f.Title, f.Raw, f.Since = firstOf(c.Title, c.Reason), c.Title == "", c.LastTransitionTime
 	case badHealth(a.Health.State):
 		f.Title = "Health is " + a.Health.State
 	default:

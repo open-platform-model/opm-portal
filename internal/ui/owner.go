@@ -16,6 +16,7 @@ import (
 const (
 	tabOverview   = "overview"
 	tabGraph      = "graph"
+	tabVersions   = "versions"
 	tabEvents     = "events"
 	tabLogs       = "logs"
 	tabConditions = "conditions"
@@ -30,12 +31,14 @@ const (
 // ownerTab is one tab of an app.
 type ownerTab struct{ Name, Label string }
 
-// ownerTabsFor is the tabs in order. Only an app that holds a claim has the
-// tab Provider.
-func ownerTabsFor(provider bool) []ownerTab {
-	out := []ownerTab{
-		{tabOverview, "Overview"}, {tabGraph, "Graph"}, {tabEvents, "Events"}, {tabLogs, "Logs"}, {tabConditions, "Conditions"},
+// ownerTabsFor is the tabs in order. Only an app that records earlier versions
+// has the tab Versions, and only one that holds a claim the tab Provider.
+func ownerTabsFor(versions, provider bool) []ownerTab {
+	out := []ownerTab{{tabOverview, "Overview"}, {tabGraph, "Graph"}}
+	if versions {
+		out = append(out, ownerTab{tabVersions, "Versions"})
 	}
+	out = append(out, ownerTab{tabEvents, "Events"}, ownerTab{tabLogs, "Logs"}, ownerTab{tabConditions, "Conditions"})
 	if provider {
 		out = append(out, ownerTab{tabProvider, "Provider"})
 	}
@@ -151,6 +154,9 @@ const platformTopic = "platform"
 // namespace, of the ones in it.
 const topicInstances = "instances"
 
+// topicPackages is the same for the packages.
+const topicPackages = "packages"
+
 // setCount sets the count of the tab called name. The strip keeps its links;
 // only the count is a followed region. A tab with no count set keeps an empty
 // span, so a refresh that finds the source unreadable removes the old number.
@@ -180,6 +186,8 @@ type ownerView struct {
 	History    []v1.HistoryEntry
 	ProviderOf []v1.ProviderClaim
 	Components []v1.Component
+	// Suspended: the app itself asks for it.
+	Suspended bool
 
 	Tab  string
 	Tabs []tabLink
@@ -226,14 +234,14 @@ func (h *Handler) loadOwner(r *http.Request, k ownerKind, ns, name string) owner
 	if k == instanceKind {
 		var doc v1.Instance
 		if v.Problem = h.fetch(r, v.Base, nil, &doc); v.Problem == nil {
-			v.Instance = &doc
+			v.Instance, v.Suspended = &doc, doc.Suspended
 			v.Reconcile, v.Health, v.Conditions, v.History = doc.Reconcile, doc.Health, doc.Conditions, doc.History
 			v.ProviderOf, v.Components = doc.ProviderOf, doc.Components
 		}
 	} else {
 		var doc v1.Package
 		if v.Problem = h.fetch(r, v.Base, nil, &doc); v.Problem == nil {
-			v.Package = &doc
+			v.Package, v.Suspended = &doc, doc.Suspended
 			v.Reconcile, v.Health, v.Conditions, v.History = doc.Reconcile, doc.Health, doc.Conditions, doc.History
 			v.ProviderOf, v.Components = doc.ProviderOf, doc.Components
 		}
@@ -257,7 +265,8 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 			h.signIn(w, r)
 			return
 		}
-		tabs := ownerTabsFor(len(v.ProviderOf) > 0)
+		versions := v.versions()
+		tabs := ownerTabsFor(versions > 0, len(v.ProviderOf) > 0)
 		for _, t := range tabs {
 			if q.Get("tab") == t.Name {
 				v.Tab = t.Name
@@ -265,8 +274,11 @@ func (h *Handler) ownerPage(k ownerKind) http.HandlerFunc {
 		}
 		for _, t := range tabs {
 			tab := tabLink{Name: t.Name, Label: t.Label, Href: tabHref(v.Base, q, t.Name), Current: t.Name == v.Tab}
-			if t.Name == tabEvents {
+			switch t.Name {
+			case tabEvents:
 				tab.Follow = v.countFollow()
+			case tabVersions:
+				tab.Follow, tab.Count = v.Topic, &versions
 			}
 			v.Tabs = append(v.Tabs, tab)
 		}
@@ -308,8 +320,22 @@ func (v *ownerView) nothingApplied() (empty, fetched bool) {
 	return false, true
 }
 
-// countFollow is the topics a tab count follows: the owner's own and its events.
-func (v *ownerView) countFollow() string { return v.Topic + " events:" + v.Topic }
+// versions is how many versions the app records, this one among them.
+func (v *ownerView) versions() int {
+	if v.Instance == nil {
+		return 0
+	}
+	return len(v.Instance.Revisions)
+}
+
+// countFollow is the topics of the events of an app: its own, and the one that
+// carries the events of every object below it.
+func (v *ownerView) countFollow() string { return v.Topic + " activity:" + v.Topic }
+
+// standings are the two states of the app.
+func (v *ownerView) standings() []standing {
+	return []standing{controllerStanding(v.Reconcile, v.Suspended), healthStanding(v.Health)}
+}
 
 // countEvents counts the Events tab: the folded lines of the feed it opens
 // with, and no count when that feed is a problem or left objects out, because

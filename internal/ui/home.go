@@ -104,7 +104,8 @@ func movedPlatformTab(q url.Values) string {
 
 // tally is one group with its number.
 type tally struct {
-	Group  group
+	Group group
+	// Circle is empty for the group that has a pencil.
 	Circle string
 	Word   string
 	N      int
@@ -122,7 +123,8 @@ type groupsView struct {
 	Follow string
 }
 
-// groupCircles are the circles of the groups.
+// groupCircles are the circles of the groups. "Changed by hand" is no state, so
+// it has a pencil instead.
 var groupCircles = map[group]string{
 	groupWrong: circleError, groupUnknown: circleUnknown, groupWorking: circleWork, groupSuspended: circleStopped, groupFine: circleDone,
 }
@@ -168,7 +170,7 @@ func (o *homeReads) platformPart(kubernetes string) platformPart {
 	if !o.plat.Read {
 		return v
 	}
-	v.State, v.Type, v.Controller = controllerStanding(p.Reconcile), p.Type, p.ControllerVersion
+	v.State, v.Type, v.Controller = platformStanding(p.Reconcile), p.Type, p.ControllerVersion
 	v.Catalogs = fmt.Sprintf("%d in use", len(catalogsInUse(p)))
 	v.ClaimsLocked = p.RegistrationsAccess != v1.AccessOK
 	if !v.ClaimsLocked {
@@ -230,7 +232,12 @@ func latest(a *installedRow) (latelyLine, bool) {
 	since, applied := a.Reconcile.Since, a.LastApplied
 	switch {
 	case since != nil && (applied == nil || !since.Before(*applied)):
-		s := controllerStanding(a.Reconcile)
+		r := a.Reconcile
+		if givenUp(r) {
+			// The time is the one of the state, and not of the failed undo.
+			r.Notes = nil
+		}
+		s := controllerStanding(r, a.Suspended)
 		l.Circle, l.Word, l.At = s.Circle, s.Word, *since
 	case applied != nil:
 		l.Circle, l.Word, l.At = circleDone, "Applied", *applied

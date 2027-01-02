@@ -1,8 +1,8 @@
 {{define "content"}}{{$p := .}}{{with .Main}}{{$v := .}}
-<header class="head"><h1>Installed</h1><span class="shown" id="shown" data-follow="{{.Topic}}">{{.Count}}</span></header>
+<header class="head"><h1>Installed</h1><span class="shown" id="shown" data-follow="{{.Follow}}">{{.Count}}</span></header>
 <div class="stack">
 {{template "filters" .Form}}
-<section class="stack" id="list" aria-label="Installed" data-follow="{{.Topic}}">
+<section class="stack" id="list" aria-label="Installed" data-follow="{{.Follow}}">
   {{if .UsesSet}}<p class="notice">Packages are not included, and neither are apps that the CLI applies: they do not record what they use.</p>{{end}}
   {{with .InstancesProblem}}{{template "could-not-read" .}}{{end}}
   {{if .InstancesLocked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Module instances are locked.</b> You may not list them in {{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}</p></div>{{end}}

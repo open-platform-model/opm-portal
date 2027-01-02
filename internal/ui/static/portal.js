@@ -703,7 +703,7 @@
   // and each heartbeat tries again. The events are left out, because
   // their part of the page says by itself that they could not be read.
   function noAnswer(topic) {
-    if (!resyncing && !expired && !/^events:/.test(topic)) {
+    if (!resyncing && !expired && !/^(events|activity):/.test(topic)) {
       beginResync();
     }
   }

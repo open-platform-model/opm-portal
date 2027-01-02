@@ -10,12 +10,14 @@
 {{if eq .Tab "graph"}}{{template "graph" .}}
 {{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}</section>
 {{else if .Logs}}{{template "logs" .}}
+{{else if .Versions}}{{template "versions" .}}
 {{else if .Tables}}{{template "app-conditions" .}}
 {{else if .Claims}}{{template "provider" .}}
 {{else}}
 <div class="stack" id="trouble" data-follow="{{.HeadFollow}}">
   {{range .Troubles}}{{template "trouble" .}}{{end}}
 </div>
+<div class="stack" id="notices" data-follow="{{.Topic}}">{{range .Notices}}{{template "notice" .}}{{end}}</div>
 <div class="wide-left">
   <section class="sheet" id="tree" aria-labelledby="tree-h" data-follow="{{.Topic}}"{{with .Keep}} data-keep="{{.}}"{{end}}{{if .Tree.Reason}} data-filtered{{end}}>
     <h2 class="heading" id="tree-h">What it is made of</h2>
@@ -52,7 +54,7 @@
 {{- end}}
 
 {{define "tree-line" -}}
-<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{end}}{{end}}</a></li>
+<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{if .Keep}} {{template "pin"}}{{end}}{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{end}}{{end}}</a></li>
 {{- end}}
 
 {{define "app-fact" -}}
@@ -66,7 +68,7 @@
 {{/* details is the panel at the right. */}}
 {{define "details" -}}
 <aside class="panel" id="details" data-node="{{.ID}}" data-focus-key="details" tabindex="-1" aria-label="Details" data-follow="{{.Follow}}">
-  <div class="panel-head">{{template "named-icon" .Icon}}<div class="grow">{{with .KindWord}}<p class="note">{{.}}</p>{{end}}<h2>{{if .Title}}{{template "breakable" .Title}}{{else}}Details{{end}}</h2></div><a class="button bare only" id="details-close" href="{{.Close}}" aria-label="Close the details" title="Close, or press Esc" data-then="{{.After}}">{{template "icon/x" 18}}</a></div>
+  <div class="panel-head">{{template "named-icon" .Icon}}<div class="grow">{{with .KindWord}}<p class="note">{{.}}</p>{{end}}<h2>{{if .Title}}{{template "breakable" .Title}}{{else}}Details{{end}}{{if .Keep}} {{template "pin"}}{{end}}</h2></div><a class="button bare only" id="details-close" href="{{.Close}}" aria-label="Close the details" title="Close, or press Esc" data-then="{{.After}}">{{template "icon/x" 18}}</a></div>
   {{if .Problem}}{{template "could-not-read" .Problem}}
   {{else if .OldRevision}}<div class="empty"><b>It is an old revision</b>The Deployment keeps it at zero Pods for a rollback, so it has no box.</div>
   {{else if .LeftOut}}<div class="empty"><b>It is not among the boxes</b>The app has more of them than the portal shows at once. Fold some components to see it.</div>
@@ -84,6 +86,7 @@
 {{- end}}
 
 {{define "details-about" -}}
+{{if .Keep}}<p class="note">OPM never deletes this object, also not with the app: it has the annotation <span class="mono">opmodel.dev/keep</span>.</p>{{end}}
 {{if .Component}}<p class="note">A component is a part of the module and no object of Kubernetes, so it has no events and no YAML.</p>{{end}}
 {{with .Message}}<p class="notice whole"{{if $.Bad}} data-by="error"{{end}}>{{.}}</p>{{end}}
 <dl class="facts">
@@ -102,6 +105,7 @@
 </dl>
 {{with .Src}}{{with .Sentence}}<p class="note">{{.}}</p>{{end}}{{end}}
 {{with .Reg}}<p class="note">{{.Role}}{{with .ProviderRef}} {{.}}{{end}}</p>{{end}}
+{{with .Prunes}}<p class="note">{{.}}</p>{{end}}
 {{if .FactsUnread}}<p class="note">More about the object could not be read.</p>{{end}}
 {{- end}}
 
@@ -180,6 +184,28 @@
 
 {{define "log-standing" -}}
 <span class="standing" data-is="{{.Is}}">{{template "circle" circle .Circle 18 true}}<span>{{.Word}}</span></span>
+{{- end}}
+
+{{/* versions is the tab Versions. It never shows the settings of a version. */}}
+{{define "versions" -}}
+<section class="stack" id="versions" aria-label="Versions" data-follow="{{.Topic}}">
+{{with .Versions}}<div class="sheet table told">
+<table>
+  <thead><tr><th scope="col">Version</th><th scope="col">Module</th><th scope="col">Applied</th><th scope="col">Health</th><th scope="col">Going back to it</th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr data-revision="{{.Revision.Revision}}">
+    <td><b>{{.Revision.Revision}}</b>{{with .RestoredFrom}} <small class="muted">from version {{.}}</small>{{end}}</td>
+    <td data-label="Module"><span class="mono">{{template "breakable" .Module.Version}}</span></td>
+    <td class="muted" data-label="Applied">{{if .AppliedAt}}{{template "time" .AppliedAt}}{{else}}not recorded{{end}}</td>
+    <td><span class="standing">{{if .HealthyAt}}{{template "circle" circle "done" 18 true}}<span>Was healthy</span>{{else}}{{template "circle" circle "unknown" 18 true}}<span>Never seen healthy</span>{{end}}</span></td>
+    <td class="says"{{if not .Runs}} data-label="Going back to it"{{end}}>{{if .Runs}}<span class="muted">It runs now</span>{{else}}{{with .Back}}{{.Word}}{{with .Why}}: {{.}}{{end}}{{range .Fields}}<span class="line mono">{{.}}</span>{{end}}{{end}}{{end}}</td>
+  </tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{with .Command}}<p class="note" id="rollback">To go back to the last version that was healthy: <code>{{.}}</code></p>{{end}}
+<p class="note">The settings of a version are not shown here, because they can hold passwords.</p>{{end}}
+</section>
 {{- end}}
 
 {{define "app-conditions" -}}
