@@ -612,7 +612,8 @@ components:
           description: >-
             How the condition reads for its type, which its status alone does not say:
             Stalled=True is abnormal, Reconciling=True progressing, ContractsFulfilled=False
-            informational. unknown for an Unknown status or a type the portal does not know.
+            informational. At Drifted the reason counts too: WatchForbidden and DriftCheckForbidden are
+            informational. unknown for every other Unknown status or a type the portal does not know.
           type: string
           x-extensible-enum: [normal, abnormal, progressing, informational, unknown]
         title:

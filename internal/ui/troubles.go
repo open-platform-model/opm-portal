@@ -65,7 +65,7 @@ func controllerTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 	r := v.Reconcile
 	t := trouble{By: "controller", Reason: r.Reason, Message: r.Message, Since: r.Since}
 	for i := range v.Conditions {
-		if c := &v.Conditions[i]; r.Reason != "" && c.Reason == r.Reason && c.Title != "" {
+		if c := &v.Conditions[i]; r.Reason != "" && decides(c.Type) && c.Reason == r.Reason && c.Title != "" {
 			t.Title, t.Next = c.Title, c.NextStep
 			break
 		}
@@ -90,6 +90,12 @@ func controllerTrouble(v *ownerView, g *v1.Graph, ln appLinks) trouble {
 		t.Show = link{Text: "Show the " + src.Ref.Kind, Href: ln.node(src.ID)}
 	}
 	return t
+}
+
+// decides says that the state of the controller comes from conditions of this
+// type. Another one can have the same reason and mean something else by it.
+func decides(conditionType string) bool {
+	return conditionType == "Ready" || conditionType == stateStalled || conditionType == stateReconciling
 }
 
 // reasonSourceNotReady is the reason of a package whose source has nothing.

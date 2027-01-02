@@ -18,8 +18,9 @@ const (
 	ToneProgressing Tone = "progressing"
 	// ToneInformational: worth knowing, never a failure.
 	ToneInformational Tone = "informational"
-	// ToneUnknown: the status is Unknown, or the portal does not know the
-	// condition type, so it does not guess its polarity.
+	// ToneUnknown: the status is Unknown for another cause than a missing
+	// right at Drifted, or the portal does not know the condition type, so it
+	// does not guess its polarity.
 	ToneUnknown Tone = "unknown"
 )
 
@@ -39,6 +40,9 @@ var conditionTones = map[string][2]Tone{
 
 // ConditionTone returns how the condition c reads.
 func ConditionTone(c Condition) Tone {
+	if driftRightMissing(c) {
+		return ToneInformational
+	}
 	t, ok := conditionTones[c.Type]
 	if !ok {
 		return ToneUnknown
