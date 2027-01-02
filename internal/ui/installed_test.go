@@ -731,6 +731,7 @@ var groupCases = []struct {
 	}), "changed"},
 	{app("a", "suspended", "Suspended", "Healthy", bySpec), "suspended"},
 	{app("a", "suspended-by-namespace", "Suspended", "Healthy"), "suspended"},
+	{pkg("a", "suspended-before-the-first-install", "Suspended", "Unknown", notInstalled), "suspended"},
 	{app("a", "well", "Applied", "Healthy"), "fine"},
 	// Its Pods were not read, and its Deployment says itself that it runs.
 	{app("a", "pods-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2})), "fine"},

@@ -54,7 +54,7 @@ func groupOf(a *installedRow) group {
 	health, _ := wordOf(healthWords, a.Health.State)
 	signs := append(make([]string, 0, 2+len(a.ProviderOf)), controllerStanding(a.Reconcile, a.Suspended).Circle)
 	// Before the first apply there is nothing whose health could be known.
-	if !a.firstRun() || health.Circle != circleUnknown {
+	if !a.nothingYet() || health.Circle != circleUnknown {
 		signs = append(signs, health.Circle)
 	}
 	for _, c := range a.ProviderOf {

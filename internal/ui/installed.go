@@ -73,10 +73,11 @@ func (r *installedRow) Standings() []standing {
 // Changed says that somebody changed an object of the app by hand.
 func (r *installedRow) Changed() bool { return changedByHand(r.Reconcile) }
 
-// firstRun says that the controller works on the app and has applied nothing of
-// it so far.
-func (r *installedRow) firstRun() bool {
-	return r.Reconcile.State == stateReconciling && r.Objects == 0 && r.LastApplied == nil
+// nothingYet says that nothing of the app was applied so far, because the
+// controller still works on its first run or because the app is suspended.
+func (r *installedRow) nothingYet() bool {
+	waits := r.Reconcile.State == stateReconciling || r.Reconcile.State == stateSuspended
+	return waits && r.Objects == 0 && r.LastApplied == nil
 }
 
 // Claims are the standings of the registrations the row holds.
