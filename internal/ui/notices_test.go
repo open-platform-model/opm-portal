@@ -460,4 +460,23 @@ func TestAnAppThatIsBeingDeleted(t *testing.T) {
 	if row := rowOf(t, s, podinfoKey); row.group != "working" {
 		t.Errorf("the app is in the group %q, want \"On its way\"", row.group)
 	}
+
+	// The controller deletes a suspended app all the same.
+	s = newSite(t, specOf(t, objs, "ModuleInstance", "suspend", true), apitest.AllowAll)
+	o = overviewAt(t, s, podinfoPage)
+	checkState(t, shownState(o.head, "controller"), "Controller", "work", "Being deleted", "")
+	checkCalm(t, onlyNotice(t, o, "goes-away"), podinfoPage, "This app is being deleted", message)
+	saysNot(t, "a suspended app that is being deleted", o.main, "to resume", "goes on running")
+	if got := o.by(); len(got) != 0 {
+		t.Errorf("a suspended app that is being deleted is told as something wrong: %q", got)
+	}
+	blocked := withCondition(t, specOf(t, objs, "ModuleInstance", "suspend", true), "ModuleInstance", "Ready", "False", "DeletionBlocked", "blocked")
+	blocked = withCondition(t, blocked, "ModuleInstance", "Stalled", "True", "DeletionBlocked", "blocked")
+	s = newSite(t, blocked, apitest.AllowAll)
+	o = overviewAt(t, s, podinfoPage)
+	checkState(t, shownState(o.head, "controller"), "Controller", "error", "Stuck", "")
+	says(t, "a suspended app that cannot be deleted", o.main, "The app cannot be deleted completely")
+	if row := rowOf(t, s, podinfoKey); row.group != "wrong" {
+		t.Errorf("a suspended app that cannot be deleted is in the group %q", row.group)
+	}
 }

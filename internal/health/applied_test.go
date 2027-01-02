@@ -297,7 +297,9 @@ func TestReadApplied_OnlyAWaitIsOnItsWay(t *testing.T) {
 		want AppliedState
 	}{
 		{"suspended while it waits", controllerObject("ModulePackage", suspend, cond("Ready", "False", "DependenciesNotReady")), AppliedStateSuspended},
-		{"suspended while it goes away", controllerObject("ModuleInstance", suspend, cond("Ready", "False", "DeletionInProgress"), cond("Reconciling", "True", "DeletionInProgress")), AppliedStateSuspended},
+		{"suspended, and deleted since", controllerObject("ModuleInstance", suspend, cond("Ready", "False", "DeletionInProgress"), cond("Reconciling", "True", "DeletionInProgress")), AppliedStateReconciling},
+		{"suspended, and its deletion does not end", controllerObject("ModuleInstance", suspend, cond("Ready", "False", "DeletionBlocked"), cond("Stalled", "True", "DeletionBlocked")), AppliedStateStalled},
+		{"suspended, and its deletion lacks the account", controllerObject("ModulePackage", suspend, cond("Ready", "False", "DeletionSAMissing"), cond("Stalled", "True", "DeletionSAMissing")), AppliedStateStalled},
 		{"the cli owns it", controllerObject("ModuleInstance", map[string]any{"owner": "cli"}, cond("Ready", "False", "DeletionInProgress")), AppliedStateManagedExternally},
 		{"stalled while it waits", controllerObject("ModulePackage", nil, cond("Ready", "False", "DependenciesNotReady"), cond("Stalled", "True", "DependenciesNotReady")), AppliedStateStalled},
 		{"a deletion that does not end", controllerObject("ModuleInstance", nil, cond("Ready", "False", "DeletionBlocked"), cond("Stalled", "True", "DeletionBlocked")), AppliedStateStalled},

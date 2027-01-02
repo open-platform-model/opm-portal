@@ -48,6 +48,8 @@ const (
 	reasonCheckForbidden    = "DriftCheckForbidden"
 	reasonDependencies      = "DependenciesNotReady"
 	reasonDeleting          = "DeletionInProgress"
+	reasonDeletionBlocked   = "DeletionBlocked"
+	reasonDeletionNoAccount = "DeletionSAMissing"
 
 	controllerGroup = "opmodel.dev"
 )
@@ -94,7 +96,8 @@ type Applied struct {
 
 // ReadApplied reads the applied state of a ModuleInstance, ModulePackage,
 // Platform or TransformerRegistration from its conditions and spec. The
-// first match wins: a CLI owner, suspension, Stalled, a Ready=False that only
+// first match wins: a CLI owner, suspension (except while the object is being
+// deleted), Stalled, a Ready=False that only
 // waits (Reconciling), any other Ready=False, Reconciling or Ready=Unknown, a Ready=True written for an older generation
 // (Reconciling), Ready=True. Failure counters are never read: the drift
 // counter climbs on healthy instances.
@@ -158,11 +161,14 @@ func readyAlone(u *unstructured.Unstructured, ready Condition, notes []Condition
 // deliberateState reports a state a person chose: the CLI owns the object,
 // or it is suspended. Both are neutral and win over every condition. A word
 // about a suspension that is older than the spec does not count: whoever takes
-// spec.suspend away would read that the namespace suspends the object.
+// spec.suspend away would read that the namespace suspends the object. Nor does
+// a suspension hold up a deletion: the controller looks at the deletion first.
 func deliberateState(u *unstructured.Unstructured, ready Condition) (AppliedState, bool) {
 	switch {
 	case stringAt(u.Object, "spec", "owner") == "cli" || ready.Reason == reasonManagedExternally:
 		return AppliedStateManagedExternally, true
+	case ready.Reason == reasonDeleting || ready.Reason == reasonDeletionBlocked || ready.Reason == reasonDeletionNoAccount:
+		return "", false
 	case boolAt(u.Object, "spec", "suspend") || ready.Reason == reasonSuspended && !older(u, ready):
 		return AppliedStateSuspended, true
 	default:

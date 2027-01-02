@@ -2,8 +2,8 @@
 
 ### Requirement: Applied state, first four matches
 The portal SHALL read the applied state of a ModuleInstance, ModulePackage, Platform or TransformerRegistration
-as exactly one of Applied, Reconciling, Failed, Stalled, Suspended, ManagedExternally or Unknown, by the first match of: a CLI owner or
-`ManagedExternally` reason is ManagedExternally; suspension is Suspended; `Stalled=True` is Stalled; `Ready=False` is Failed, marked as
+as one of Applied, Reconciling, Failed, Stalled, Suspended, ManagedExternally or Unknown, by the first match of: a CLI owner or
+`ManagedExternally` reason is ManagedExternally; suspension without a deletion is Suspended; `Stalled=True` is Stalled; `Ready=False` is Failed, marked as
 retrying while `Reconciling=True`, except for what waits or goes away. Source: portal:D3:R1/R6/R7/R8.
 
 #### Scenario: CLI-owned instance
@@ -28,7 +28,7 @@ retrying while `Reconciling=True`, except for what waits or goes away. Source: p
 
 ### Requirement: A container that crashes again and again stays broken
 A Pod with a container or init container that was started again at least twice, and whose last run ended in a crash after less than ten minutes, SHALL be
-Degraded with the reason `CrashLoopBackOff` and a message with the number of restarts and the exit code, whatever its state is now, until the container has run
+Degraded with the reason `CrashLoopBackOff` whatever its state is now, until the container has run
 for ten minutes. An end with exit code 0 SHALL count for a container that is always restarted. Its workload SHALL be Degraded as by the Pod rule. Source: portal:D3:R2.
 
 #### Scenario: Between two crashes
@@ -45,6 +45,16 @@ for ten minutes. An end with exit code 0 SHALL count for a container that is alw
 
 - **WHEN** a container ran for a day, ended with an error, and runs again
 - **THEN** the Pod is not Degraded for that
+
+### Requirement: What crashes again and again is flapping
+The health of an object with the reason `CrashLoopBackOff` SHALL say that it is flapping, and its message how often the container was
+started again, its exit code and since when it runs. So SHALL the health of each component and app
+that counts such an object say that it is flapping, and no other health. Source: portal:D3:R2.
+
+#### Scenario: One Pod of an app
+
+- **WHEN** one Pod of an app is in a crash loop, and another component of the app is well
+- **THEN** the Pod, its workload, its component and the app are flapping, and the other component is not
 
 ### Requirement: A Pod that no node takes degrades its workload
 A Pod with `PodScheduled=False/Unschedulable` that is at least 15 seconds old SHALL be Degraded with the reason `Unschedulable` and the message of the scheduler,
@@ -80,8 +90,8 @@ A state that no condition records yet SHALL have no `since`: one that is not rec
 
 ### Requirement: What waits or goes away is on its way
 `Ready=False` with the reason `DependenciesNotReady` or `DeletionInProgress` SHALL read Reconciling and not Failed, because a package
-that waits for another one in its namespace, and an object whose deletion goes on, have no fault of their own. Suspension, a CLI owner and
-`Stalled=True` SHALL still come first.
+that waits for another one in its namespace, and an object whose deletion goes on, have no fault of their own. A CLI owner,
+`Stalled=True` and, except for a deletion, suspension SHALL still come first.
 
 #### Scenario: A package that waits for another one
 
@@ -97,6 +107,12 @@ that waits for another one in its namespace, and an object whose deletion goes o
 
 - **WHEN** an instance has `Ready=False/DeletionInProgress` and `Reconciling=True/DeletionInProgress`
 - **THEN** its applied state is Reconciling
+
+#### Scenario: A suspended app that is being deleted
+
+- **WHEN** an instance with `spec.suspend: true` has `Ready=False` with the reason `DeletionInProgress`, `DeletionBlocked` or
+  `DeletionSAMissing`
+- **THEN** its applied state is the one of the deletion and not Suspended, because the controller deletes it all the same
 
 #### Scenario: A deletion that does not end
 
