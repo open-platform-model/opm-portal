@@ -37,7 +37,7 @@ The look is Loom's design system in the theme Graphite (`docs/DESIGN.md`, D19). 
 
 ## Pages and goldens
 
-Each page has a golden file of its `<main>` (or of a fragment) in `internal/ui/testdata/golden/`. Update with `go test ./internal/ui -update`, then read the diff before you commit.
+Each page has a golden file of its `<main>` in `internal/ui/testdata/golden/`. Update with `go test ./internal/ui -update`, then read the diff before you commit.
 
 ## Look at the pages without a cluster
 
@@ -50,6 +50,7 @@ This serves the pages over the F1 capture at `127.0.0.1:18080`; set `UI_DEV_ADDR
 - `OPM_PORTAL_UI_DEV_BROKEN=1`: the image-break sample.
 - `OPM_PORTAL_UI_DEV_DENY=<resource>`: show that resource locked.
 - `OPM_PORTAL_UI_DEV_HOLDER`: add the package that holds a refused claim.
+- `OPM_PORTAL_UI_DEV_APP=commerce`, or `rollout`: add the large app, for the second in the middle of a rollout.
 - `OPM_PORTAL_UI_DEV_FOR`: how long it serves (default 10 minutes).
 
 ## Browser tests (`test/browser/`, build tag `browser`)

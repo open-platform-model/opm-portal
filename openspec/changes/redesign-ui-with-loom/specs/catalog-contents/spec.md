@@ -1,3 +1,7 @@
+## Purpose
+Defines what the portal knows about the contents of OPM's own catalogs: for which versions, where it comes from, and what
+the portal says about a catalog or a version that it does not know.
+
 ## ADDED Requirements
 
 ### Requirement: The portal knows the contents of OPM's catalogs

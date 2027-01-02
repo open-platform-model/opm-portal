@@ -26,6 +26,35 @@ retrying while `Reconciling=True`, except for what waits or goes away. Source: p
 
 ## ADDED Requirements
 
+### Requirement: A container that crashes again and again stays broken
+A Pod with a container or init container that was started again at least twice, and whose last run ended in a crash after less than ten minutes, SHALL be
+Degraded with the reason `CrashLoopBackOff` and a message with the number of restarts and the exit code, whatever its state is now, until the container has run
+for ten minutes. An end with exit code 0 SHALL count for a container that is always restarted. Its workload SHALL be Degraded as by the Pod rule. Source: portal:D3:R2.
+
+#### Scenario: Between two crashes
+
+- **WHEN** a container was started again 4 times, ended with exit code 3 after 12 seconds, and runs since 3 seconds
+- **THEN** the Pod, its workload, its component and its app are Degraded with the reason `CrashLoopBackOff`
+
+#### Scenario: It runs again for good
+
+- **WHEN** the same container has run for ten minutes
+- **THEN** the Pod is Healthy
+
+#### Scenario: One crash after a long run
+
+- **WHEN** a container ran for a day, ended with an error, and runs again
+- **THEN** the Pod is not Degraded for that
+
+### Requirement: A Pod that no node takes degrades its workload
+A Pod with `PodScheduled=False/Unschedulable` that is at least 15 seconds old SHALL be Degraded with the reason `Unschedulable` and the message of the scheduler,
+and so SHALL be its workload, as by the Pod rule. Source: portal:D3:R2.
+
+#### Scenario: No node has the label
+
+- **WHEN** the only Pod of a Deployment asks for a node that does not exist, for a minute
+- **THEN** the Deployment and the app are Degraded, and the message is the one of the scheduler
+
 ### Requirement: A suspension that is over
 `Ready=False/Suspended` of an older generation than the object's SHALL NOT read Suspended where `spec.suspend` is not true. It SHALL read
 Reconciling, with a message that names both generations, because the controller has not looked since the spec changed.
@@ -39,6 +68,15 @@ Reconciling, with a message that names both generations, because the controller 
 
 - **WHEN** the same condition is of generation 7
 - **THEN** its applied state is Suspended
+
+### Requirement: A state has only a time of its own
+A state that no condition records yet SHALL have no `since`: one that is not reconciled yet, and Suspended or ManagedExternally while the condition
+`Ready` has another reason. Its time would be the one of the state before. Source: portal:D19:R5.
+
+#### Scenario: Somebody just suspended the app
+
+- **WHEN** `spec.suspend` is true, and `Ready` still has the reason `ReconciliationSucceeded`
+- **THEN** the applied state is Suspended, without a time
 
 ### Requirement: What waits or goes away is on its way
 `Ready=False` with the reason `DependenciesNotReady` or `DeletionInProgress` SHALL read Reconciling and not Failed, because a package

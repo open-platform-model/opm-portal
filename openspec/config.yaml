@@ -129,7 +129,7 @@ context: |
   See [AGENTS.md](../AGENTS.md) for full details.
   - Go (the version in `go.mod`), standard library HTTP server and `html/template`.
   - client-go for cluster reads; the controller's API types for OPM kinds.
-  - htmx and its SSE extension, vendored and embedded; hand-written CSS, no build step.
+  - htmx and its SSE extension, vendored and embedded; the stylesheet, letters and icons copied from Loom, and a little CSS of the portal beside them, no build step.
 
   ## Code Style
 

@@ -111,6 +111,17 @@ left out, because the controller wrote these names. A list item SHALL carry neit
 
 ## MODIFIED Requirements
 
+### Requirement: Each topic carries the document its GET returns, rendered for the subscriber
+Each topic of the `stream` resource SHALL carry exactly one document, the one its `GET` returns:
+`platform` the `Platform`, `instances` the `InstanceList` and `packages` the `PackageList`, each alone or with
+`:<ns>`, `instance:` the `Instance`, `package:` the `Package`, and `events:` and `activity:` an `EventList`. Snapshot and
+upsert messages SHALL carry that document rendered for the subscriber. Source: portal:D2:R5.
+
+#### Scenario: A topic's document
+
+- **WHEN** a client follows `instance:default/podinfo`
+- **THEN** each snapshot and upsert message carries the `Instance` document, rendered for the subscriber
+
 ### Requirement: A kind the cluster does not serve and an object no inventory reaches are refused
 A kind the cluster does not serve, and an object that is neither the owner nor reached by the owner's
 inventory, SHALL each be refused `403` with code `forbidden` by an `object` read. The owner itself SHALL be

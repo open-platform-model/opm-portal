@@ -339,7 +339,9 @@ rolled up worst-of through components to the instance, with unreadable objects e
 result marked partial. The Pod rule exists because an image-pull failure stays invisible to both
 the controller and kstatus for the whole progress deadline: a container waiting with `ErrImagePull`,
 `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks
-the Pod's owning workload Degraded. A CLI-owned instance shows its applied state as "By the CLI",
+the Pod's owning workload Degraded. So does one that crashes again and again, also between two
+crashes: the kubelet says `CrashLoopBackOff` only for a part of that time, and while the container runs for a few seconds
+everything looks well. And so does a Pod that no node takes. A CLI-owned instance shows its applied state as "By the CLI",
 without an error style, and its health is still computed from the inventory the CLI wrote.
 The controller's failure counters and drift flag are diagnostics, never health. On the pages the two
 are named **Controller** and **Health**, each a circle with a word.
@@ -350,7 +352,9 @@ are named **Controller** and **Health**, each a circle with a word.
   is derived from the other, and a `Ready=True` instance is never labelled healthy.
 - R2: A Pod whose container waits with an image-pull, crash-loop, container-config or invalid-image
   reason marks its owning workload, and so its component and instance, Degraded, even while the
-  workload's own conditions report it available.
+  workload's own conditions report it available. The same holds for a container that was started again
+  at least twice and whose last run ended in a crash after less than ten minutes, until it has run for ten
+  minutes, and for a Pod that has been unschedulable for 15 seconds.
 - R3: In the scripted image break (the instance's image set to a tag that does not exist, so the
   new Pod cannot pull while the old replicas keep serving), the instance's health is Degraded within
   seconds of the new Pod reporting its waiting reason, while its applied state stays Applied.
@@ -366,6 +370,8 @@ are named **Controller** and **Health**, each a circle with a word.
   failure.
 - R9: An instance page and its graph are answered from state the portal already holds; their
   response time does not grow with one Kubernetes read per inventory object.
+- R10: The watches hold only objects with the label of an instance. An object that they do not hold is
+  read by its name before it counts as missing; when it is there, it is shown as not live.
 
 **Alternatives considered:**
 
@@ -378,6 +384,9 @@ are named **Controller** and **Health**, each a circle with a word.
   controller's drift check ignores the instance's ServiceAccount (opm-controller issue 209).
 - **Wait for a controller `Healthy` condition.** No health wait exists or is planned (enhancement 0015: readiness means apply success), and
   health in the controller is OQ3, not a V1 prerequisite.
+- **Wait for `CrashLoopBackOff` alone** (this decision until 2027-01-02). On Kubernetes 1.36 a container that
+  exits after twelve seconds stood as "Error" for most of the pause: the app came and went on Home, and
+  counted as well while the container ran.
 - **Health computed per request** (one read per inventory object). Measured at 7.4 to 9.4 s for
   cert-manager's graph at client-go's default rate limit.
 - **No runtime health for configuration objects** (the canvas's "configuration has no runtime
@@ -395,7 +404,7 @@ unfulfilled contract is reported, never refused), which R8 follows. Owner decisi
 capture a CLI-owned instance on the throwaway cluster. Configuration objects keep kstatus health on
 the graph and in group roll-ups: supervisor ruling 2026-10-06, pending the owner. On instance and
 package graphs a TransformerRegistration node's fill and outline carry the claim's standing rather
-than its kstatus health, which its card and panel still show as a badge; the applied square stays
+than its kstatus health, which its details still show in words; the applied square stays
 the node's only applied mark, so R1 holds (planner, 2026-10-06, OpenSpec change `align-graph`,
 pending the supervisor and the owner).
 
@@ -432,7 +441,8 @@ component folds too. What is broken stands open. Any number may be open at once.
 - R2: Where two sources for the same relation disagree (a registration's provider reference and the
   provider's inventory), the graph shows the disagreement instead of picking one.
 - R3: V1 shows no edge from an instance to a contract; the contracts an instance's render used are
-  listed on the instance as plain text, labelled as the render's contracts, not its provider demand.
+  listed on the instance, each a link to its documentation where that is known (D21), labelled as the
+  render's contracts, not its provider demand.
 - R4: A registration shows whether it was accepted and whether it is active as two separate states,
   taken from its `status.accepted` and `status.active`; a refused registration shows its refusal
   reason and message.
@@ -514,7 +524,8 @@ reviews are the only objects local mode creates; the API server evaluates them a
 - R4: A request whose `Host` header names anything other than the loopback address and port is
   refused.
 - R5: A user who cannot list the OPM kinds cluster-wide can still use the portal on the namespaces
-  they can read.
+  they can read. Started with `--namespaces`, Home and Installed read the apps of each of these, and say that
+  they cover only them.
 - R6: In local mode the only create requests the portal sends are `selfsubjectaccessreviews` and
   `selfsubjectreviews`; it sends no other create, update, patch or delete.
 - R7: In local mode every read is preceded by an allowed SelfSubjectAccessReview for the
@@ -744,7 +755,7 @@ diagnostics and carry the remediation users need.
 
 **Kind:** contract
 
-**Decision:** Status badges and the durable part of the timeline come from conditions and
+**Decision:** The states and the durable part of the timeline come from conditions and
 `status.history`. Kubernetes events are a recent-activity feed with the API server's roughly
 one-hour lifetime, labelled as such, and no displayed state is inferred from them. The portal
 deduplicates events itself: the recorder folds a repeat into `series` only when it regards the same
@@ -1353,7 +1364,7 @@ controller watches it and re-reconciles the package, which refreshes the package
 
 **Alternatives considered:**
 
-- **Show the controller's reason only** (`SourceNotReady`). It is already on the Applied card and
+- **Show the controller's reason only** (`SourceNotReady`). It is already on the page of the app and
   says nothing about the source object; on F1 the only sign that Flux is missing was the
   controller's message.
 - **Read whatever kind `spec.sourceRef` names.** A spec field would steer which objects the portal
@@ -1429,7 +1440,7 @@ catalog and link to its documentation, in the version that is used. It answers O
 **Depends:** D3, D8, D17
 
 **Decision:** The controller reports more than whether an app was applied: that somebody changed an
-object by hand, that the app or its namespace is suspended, that a package waits for another one,
+object by hand, that the app or its namespace is suspended, that a package waits for another one, that an app is being deleted,
 which objects stay when the app goes, whether the app prunes, and which versions ran before. None
 of these is a fault, so none is red. An app that was changed by hand is in a group of its own, "Changed by
 hand", on Home and in Installed, behind everything that is wrong or on its way. The page of the app
@@ -1453,6 +1464,8 @@ it, because it writes nothing (D1).
   command only for a version that was healthy and that can be built again, and not for the one that
   runs or one that somebody went back from, as far as the list shows that. `opm` also compares the
   settings, which the portal never reads, so in rare lists the two name different versions.
+- R7: An app whose deletion goes on counts as on its way and has no fault, whatever is missing of it.
+  A deletion that is blocked is a fault.
 
 **Alternatives considered:**
 

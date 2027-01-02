@@ -1,5 +1,15 @@
 ## ADDED Requirements
 
+### Requirement: An object is read by its name before it counts as missing
+The watches hold only objects with the label of an instance. An inventory object that they do not hold SHALL be read once by its name, and then as an object that
+cannot be watched. When it is there, it SHALL have its health and be marked as not live. When it is not, it SHALL be Missing and live, because
+the watch tells of it as soon as it is made. Source: portal:D3:R10.
+
+#### Scenario: Somebody took the label off
+
+- **WHEN** the Deployment of podinfo runs and has no label `module-instance.opmodel.dev/uuid`
+- **THEN** it is Healthy and not live, and the app is not Missing
+
 ### Requirement: An inventory object carries the keep mark
 An inventory object that the caller may read SHALL say whether it has the annotation `opmodel.dev/keep` with the value `true`, by
 which OPM never deletes it. Any other value, and an object that could not be read, SHALL NOT say so. No other annotation SHALL be carried.

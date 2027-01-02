@@ -21,9 +21,9 @@ The portal's contract is a versioned read API under `/api/v1alpha1`: JSON docume
 
 Each instance and package, an app for short, carries two values side by side, and the portal never merges them. Each is a circle with a word, so you can read it without its colour.
 
-**Controller** is what the controller's conditions say. The controller sets `Ready=True` when every object of the render was applied; it does not wait for the workloads to come up. The portal therefore shows `Ready=True` as Applied, never as healthy. The other words are Applying, Waiting, Suspended, Stuck, "Failed, tries again", Failed and Undo failed. An instance the `opm` CLI owns reads By the CLI, because the controller leaves it alone; that is not a fault.
+**Controller** is what the controller's conditions say. The controller sets `Ready=True` when every object of the render was applied; it does not wait for the workloads to come up. The portal therefore shows `Ready=True` as Applied, never as healthy. The other words are Applying, Waiting, Being deleted, Suspended, Suspended by the namespace, Stuck, "Failed, tries again", Failed, Undo failed and, for a state that the portal cannot read or does not know, Not known. An instance the `opm` CLI owns reads By the CLI, because the controller leaves it alone; that is not a fault.
 
-**Health** is the portal's own computation from live objects. Each object in the inventory is judged by the standard Kubernetes status rules, the ones `kstatus` implements. One rule is added: a Pod whose container is waiting with `ErrImagePull`, `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks the workload that owns it Degraded. The results roll up worst first, from objects to components to the instance, as Healthy, Progressing, Degraded, Missing or Not known.
+**Health** is the portal's own computation from live objects. Each object in the inventory is judged by the standard Kubernetes status rules, the ones `kstatus` implements. One rule is added: a Pod whose container is waiting with `ErrImagePull`, `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks the workload that owns it Degraded. So does a container that crashes again and again: one that was started again at least twice, and whose last run ended in a crash after less than ten minutes. It counts as well again once it has run for ten minutes. And so does a Pod that no node has room for. The results roll up worst first, from objects to components to the instance, as Healthy, Progressing, Degraded, Missing or Not known.
 
 ### Home begins with what is wrong
 
@@ -46,6 +46,7 @@ The page opens on **Overview**. When something is wrong, it comes first, in a se
 - An object was changed by hand. The sentence says what to do to keep the change. When the controller gave up putting it back, it counts as wrong.
 - The app is suspended, and by whom: by itself, by its namespace, or by both.
 - A package waits for another one, with a button that opens the other one.
+- The app is being deleted. Its objects go one after the other, so what is missing then is no fault.
 
 **What it is made of** is a tree of the components, the objects the app applied, and what the cluster made of them. A pin with the word "stays" marks an object with the annotation `opmodel.dev/keep`, which OPM never deletes. **About** tells the module, the source, who manages the app, what it uses, and whether it prunes and who decided that. **History** lists the last runs of the controller.
 
@@ -68,7 +69,7 @@ Each instance and package page draws a graph, from left to right: the app, its c
 
 ### The graph folds what is large
 
-Components that hold only RBAC rules, CustomResourceDefinitions or webhook configurations fold into one box per kind family, so the workloads stay readable. In an app of more than 40 boxes each component folds too, and its box says how many objects and Pods it holds and the worst state among them. A component that is broken stands open. A press opens or folds a box where it stands, and several can be open at once. **Open all** and **Fold all** do so for the whole graph. What is open stands in the address and is open in the tree of the Overview too.
+An app of up to 40 boxes stands open. In a larger one each component folds into one box, which says how many objects and Pods it holds and the worst state among them. Components that hold only configuration, such as RBAC rules, CustomResourceDefinitions or webhooks, fold into one box per kind family, so the workloads stay readable. A component that is broken stands open. A press opens or folds a box where it stands, and several can be open at once. **Open all** and **Fold all** do so for the whole graph. What is open stands in the address and is open in the tree of the Overview too.
 
 A press on any other box opens its details, as in the tree. A red border marks what is broken, a dashed one what the cluster made, and the key below the graph says who applied the rest.
 
@@ -78,7 +79,7 @@ On a package graph a box beside the package shows the source its `spec.sourceRef
 
 ### The page follows the cluster, and says when it does not
 
-The words "read live" in the head of Home say that the page follows changes. Times on a page, such as "4m ago", keep counting without a reload; hold the pointer over one for the exact time in UTC. A request that takes longer than a second draws a thin line along the upper edge. When the stream drops, or the cluster does not answer, a red line stands above the page: "Showing data read 20s ago. Reconnecting." It stays until the page has read the cluster again, not only until the stream is back. When the session expires or you are signed out, the line says so and offers **Reload**, which opens the page with a new stream.
+The words "read live" in the head of Home say that the page follows changes. Times on a page, such as "4m ago", keep counting without a reload; hold the pointer over one for the exact time in UTC. A request that takes longer than a second draws a thin line along the upper edge. When the stream drops, or the cluster does not answer, a red line stands above the page: "Showing data read 20s ago. Reconnecting." It stays until the page has read the cluster again, not only until the stream is back. When the session expires, the line says so and offers **Reload**, which opens the page with a new stream. When the portal was started again, it knows no earlier session, and the line asks you to open the newest link that `opm-portal serve` printed. When the app of an open page is deleted, the line says that it is not there any more, and the page keeps what it showed last.
 
 A change moves as little as possible. The rows of a list keep their place while the page is open, an open component stays open, and the graph keeps its place and its zoom.
 
@@ -98,7 +99,7 @@ Standalone Kubernetes UIs tend to be abandoned when their UI is the only interfa
 
 ### Why the portal keeps a watched view
 
-Answering one instance page by reading each inventory object on request took seven to nine seconds for an instance with about forty objects. The portal therefore watches the four OPM kinds, and the kinds an inventory names while a page needs them, and answers from that view. A kind your identity may get but not list and watch is polled instead, and the page says how old the answer is.
+Answering one instance page by reading each inventory object on request took seven to nine seconds for an instance with about forty objects. The portal therefore watches the four OPM kinds, and the kinds an inventory names while a page needs them, and answers from that view. A kind your identity may get but not list and watch is polled instead, and the page says how old the answer is. So is an object that lost the label `module-instance.opmodel.dev/uuid`, which the portal needs to follow it live.
 
 ## Common mistakes
 

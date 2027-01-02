@@ -43,7 +43,7 @@ State and the counts of Home.
 | --- | --- |
 | wrong | Controller is Failed or Stalled, Health is Degraded or Missing, a claim is refused, or the controller gave up undoing a change by hand |
 | unknown | Controller or Health is unknown, an object that counts for Health could not be read, or a claim that the reader may not read or whose verdict is unknown |
-| working | Controller is Reconciling, Health is Progressing, a claim is pending, or it waits for another package |
+| working | Controller is Reconciling, Health is Progressing, a claim is pending, it waits for another package, or it is being deleted |
 | changed | somebody changed an object by hand |
 | suspended | Controller is Suspended |
 | fine | everything else |

@@ -81,15 +81,7 @@ Open **Installed**. Each instance and package shows two values: **Controller**, 
 kubectl --context my-cluster auth can-i list moduleinstances.opmodel.dev --all-namespaces
 ```
 
-If you started the portal with `--namespaces`, the list of every namespace stays locked even when the portal works. Filter the list by one of your namespaces instead, which opens:
-
-```text
-http://127.0.0.1:7878/installed?namespace=team-a
-```
-
-The browser remembers that filter, for this cluster context, the next time you open Installed.
-
-Check your access in that namespace with:
+If you started the portal with `--namespaces`, Home and Installed show the apps of those namespaces and say that they cover only them. A lock then names the namespaces in which you may not list a kind. Check your access in one of them with:
 
 ```sh
 kubectl --context my-cluster auth can-i list moduleinstances.opmodel.dev -n team-a

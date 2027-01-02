@@ -85,7 +85,8 @@ _Avoid_: readiness, status, Applied
 
 **Pod rule**:
 The one rule beyond kstatus: a container waiting with an image-pull, crash-loop, container-config
-or invalid-image reason marks the Pod's owning workload Degraded.
+or invalid-image reason, one that crashes again and again, or a Pod that no node takes, marks the
+Pod's owning workload Degraded.
 _Avoid_: pod check, probe
 
 **Managed externally**:

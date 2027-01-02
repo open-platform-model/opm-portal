@@ -92,7 +92,7 @@ read "Not known", with the value as its title, and never as fine.
 
 ### Requirement: Controller and Health have one word for each state
 The state of the controller SHALL be named Controller and read Applied, Applying, Suspended, Stuck,
-"Failed, tries again", Failed, "By the CLI" or "Not known". The state of the objects SHALL be named
+"Failed, tries again", Failed, "Being deleted", "By the CLI" or "Not known". The state of the objects SHALL be named
 Health and read Healthy, Progressing, Degraded, Missing or "Not known". A health that is partial or
 not live SHALL say so beside its word. The two SHALL never be made into one. Source: portal:D3.
 
@@ -110,7 +110,7 @@ not live SHALL say so beside its word. The two SHALL never be made into one. Sou
 ### Requirement: Installed is one table with what is wrong first
 Installed SHALL list the instances and packages that the reader may list in one table: an icon and a
 name for the kind, name and namespace, Controller, Health, module or source, objects and the time of the last apply. Apps
-where something is wrong SHALL stand first, then what is not known, on its way, suspended and well,
+where something is wrong SHALL stand first, then what is not known, on its way, changed by hand, suspended and well,
 each group by namespace and name. Where the controller recorded no apply, the page SHALL show no
 time. The whole row SHALL lead to the app.
 
@@ -372,6 +372,11 @@ each of this SHALL work as a link.
 - **WHEN** a link names a `node` that the app does not have
 - **THEN** the panel says that it is not there any more, and the page beside it is whole
 
+#### Scenario: A package that the app depends on
+
+- **WHEN** the details of its box open
+- **THEN** they have a link to the page of that package
+
 #### Scenario: A locked object
 
 - **WHEN** the details of an object open that the reader may not read
@@ -402,7 +407,7 @@ applied, and the contracts that the render used. What is not recorded SHALL say 
 
 ### Requirement: The Overview tells the history
 "History" SHALL show each recorded run with its outcome as a circle and a word, its time and its
-message, the newest first. A time SHALL stand only where the cluster recorded one.
+message, and its number, the newest first. A time SHALL stand only where the cluster recorded one.
 
 #### Scenario: A run that failed
 
@@ -719,6 +724,11 @@ accepted or not active SHALL show its reason and that it brings nothing so far. 
 - **WHEN** no app that the reader may read holds a claim
 - **THEN** its line has the name of the registration and says so, and leads to its catalog
 
+#### Scenario: A claim that names another app
+
+- **WHEN** `spec.providerRef` names an app that does not hold the claim
+- **THEN** its line, and "About" on the page of its catalog, name that app
+
 #### Scenario: The claims may not be read
 
 - **WHEN** the reader may not list TransformerRegistrations
@@ -955,7 +965,8 @@ was read.
 #### Scenario: A refused claim without an app
 
 - **WHEN** a signed-in browser opens `/` on the F1 capture
-- **THEN** `default.refused-claim-fixture` has a row that says that no app holds it, and its link leads to `/providers`
+- **THEN** `default.refused-claim-fixture` has a row that says that no app holds it, and its link leads to the page of its catalog, which has
+  the whole message and what to do
 
 #### Scenario: The Platform failed
 
@@ -981,6 +992,21 @@ was read.
 
 - **WHEN** neither list can be read
 - **THEN** the heading says that what is wrong is not known, and never that nothing is wrong
+
+### Requirement: Home covers the namespaces that the portal was given
+Started with `--namespaces`, the portal SHALL read the apps of Home and of Installed in each of these namespaces, follow them live, and say on both
+pages which ones they are and that it reads only them. A lock SHALL name those in which the reader may not list a kind. Without a fault the heading SHALL say
+that nothing is wrong in the namespaces that the portal reads. Source: portal:D5:R5.
+
+#### Scenario: A reader with rights in one namespace
+
+- **WHEN** the portal is started with `--namespaces default`, and its reader may list the apps only there
+- **THEN** Home names what is wrong in `default`, counts its apps, and says that it reads only the apps in `default`
+
+#### Scenario: One of two namespaces is locked
+
+- **WHEN** it is started with `--namespaces default,web`, and the reader may list nothing in `web`
+- **THEN** Home shows the apps of `default`, and a lock names `web`
 
 ### Requirement: A row of Home tells one fault
 Each row SHALL show the sentence of the first trouble of the page of that app, the message of the cluster in one line, the app with its
@@ -1056,6 +1082,11 @@ SHALL not be listed. Health SHALL not be told there, because nobody records when
 
 - **WHEN** an app was applied an hour ago and its Controller state is Failed since five minutes
 - **THEN** its line says "Failed, tries again" and five minutes
+
+#### Scenario: An app that was just suspended
+
+- **WHEN** `spec.suspend` is true and no condition says Suspended yet
+- **THEN** its line says when it was last applied, and never the new state with the time of an older one
 
 #### Scenario: Nothing is recorded
 
@@ -1214,6 +1245,16 @@ it waits for another package.
 
 - **WHEN** `pkg/podinfo` depends on `database` and its message names `pkg/database`
 - **THEN** the part says "It waits for the package database", "Open database" leads to `/packages/pkg/database`, and the package is in "On its way"
+
+### Requirement: An app that is being deleted is no fault
+For an app with the reason `DeletionInProgress` the Controller state SHALL read "Being deleted", and the app SHALL be in the group "On its way",
+whatever its Health is. The Overview SHALL tell nothing as wrong, and a calm part SHALL say that the app is being deleted, with the message of the
+controller. A deletion that is blocked SHALL be told as wrong. Source: portal:D22:R7.
+
+#### Scenario: Its Deployment is gone already
+
+- **WHEN** podinfo is being deleted and its Deployment is not there any more
+- **THEN** its page says "This app is being deleted", Home has no row for it, and it counts as on its way
 
 ### Requirement: What stays is marked with a pin
 In the tree and in the details of an object, an object that has the keep mark SHALL have a pin with the word "stays". The details
@@ -1438,11 +1479,10 @@ unavailable or throwing, pages SHALL render in System. Source: portal:D14:R4/R5.
 
 ### Requirement: A lost stream shows a banner
 
-When the page's stream is not open (reconnecting, offline, topics refused, or a signed-out
-answer), or the cluster does not answer the portal, the page SHALL show a red line above its content that stays in sight on a page
-that is scrolled, with the live mark's word, the time of the data on screen, and
-a Reload link. The banner SHALL be neither a live region nor given a role. While the stream is healthy the
-page SHALL record the time of every stream message, a heartbeat included, and at load.
+When the page's stream is not open, the cluster does not answer the portal, the reader is signed out, or what the page shows was deleted, the page
+SHALL show a red line above its content that stays in sight on a page that is scrolled, with the live mark's word, the time of the data on
+screen, and a Reload link. The banner SHALL be neither a live region nor given a role. While the stream is healthy the page SHALL
+record the time of every stream message, a heartbeat included, and at load.
 
 #### Scenario: The stream drops
 
@@ -1461,9 +1501,26 @@ page SHALL record the time of every stream message, a heartbeat included, and at
 - **WHEN** a topic closes because its read failed, and the page itself can be read
 - **THEN** no banner shows, and the next heartbeat asks for the topic again
 
+#### Scenario: The portal was started again
+
+- **WHEN** the stream of an open page drops, and the read API answers the page with 401
+- **THEN** the live mark reads "Signed out", and the banner begins with "Signed out." and ends with "Open the newest link that opm-portal serve printed."
+- **AND** further attempts of the stream do not bring "Reconnecting" back
+
+#### Scenario: The app of the page was deleted
+
+- **WHEN** the page of an app is read again and answered with 404
+- **THEN** the page keeps what it shows, and the banner reads "This app is not there any more. Showing data read" and the time
+- **AND** the banner goes when the app is there again, or with the next page
+
+#### Scenario: A page without data
+
+- **WHEN** the reader is not signed in and opens a page
+- **THEN** the page says how to sign in, opens no stream, and shows no banner
+
 #### Scenario: A reader scrolled far down
 
-- **WHEN** the reader has scrolled 3000 px down a Resources page and the stream drops
+- **WHEN** the reader has scrolled 3000 px down a page and the stream drops
 - **THEN** the banner and its Reload link are inside the viewport, at the top
 
 #### Scenario: The page makes no announcement of its own
@@ -1481,7 +1538,7 @@ page SHALL record the time of every stream message, a heartbeat included, and at
 
 The live mark SHALL say the state of the page's stream in capitalised words: "Live"
 while the stream is open, "Not live" before it opens, "Reconnecting", "Offline", "Signed out",
-"Topics refused", "The cluster does not answer", and "Session expired, reload". It SHALL be the one status region of the page, for a
+"Topics refused", "The cluster does not answer", "Not there any more", and "Session expired, reload". It SHALL be the one status region of the page, for a
 screen reader only: who sees the page learns of a lost stream from the red line above the content.
 Source: portal:D19.
 
@@ -1497,8 +1554,7 @@ Source: portal:D19.
 
 ### Requirement: Filter selects keep the full contract and a URL value
 
-On the filter forms of the Installed list, the Platform's Providers and Catalogs tabs and recent
-events, and the Catalog page's Events tab, a contract SHALL show by its last two path segments
+On every filter form that offers contracts, a contract SHALL show by its last two path segments
 with its version, with the full contract as its value. A value in the URL that is not among the
 choices SHALL still apply and show as selected. Source: portal:D14:R1/R2, portal:D19.
 
@@ -1509,10 +1565,8 @@ choices SHALL still apply and show as selected. Source: portal:D14:R1/R2, portal
 
 ### Requirement: Filter forms show what they apply
 
-On the filter forms of the Platform's Providers and Catalogs tabs and recent events, and the Catalog
-page's Events tab, each active filter's chip SHALL read "Label: value". The form SHALL always show how
-many rows it shows of how many, and "Clear all" when a filter is active. On Installed each field SHALL
-show its value, the head SHALL show the count, and "Clear" SHALL show when a filter is active. Source: portal:D14:R1/R3.
+On every filter form each field SHALL show its value, the heading of the list SHALL show the count, and "Clear" SHALL
+show when a filter is active. A filter that has no field of its own SHALL show as a chip that reads "Label: value". Source: portal:D14:R1/R3.
 
 #### Scenario: Chip, count and Clear all
 
@@ -1535,7 +1589,7 @@ be added. Source: portal:D14:R1, WCAG 2.2 success criterion 4.1.3.
 
 #### Scenario: A form with no count announces nothing
 
-- **WHEN** a browser with script changes a filter of a form that shows no count, as the events on Home
+- **WHEN** a browser with script changes a filter of a form whose list shows no count, because what it lists could not be read
 - **THEN** the status region holds no text, and no other number of the page is announced in its place
 
 #### Scenario: Removing a chip announces the count
@@ -1617,7 +1671,7 @@ and what is open; a page tab not shown SHALL be rendered fresh when opened.
 - **THEN** without a reload the graph shows the new ReplicaSet and the Pod waiting on the image,
   Health reads Degraded and Controller still reads Applied, and the Graph tab stays open with its
   zoom
-- **AND** opening the Resources tab then lists the new ReplicaSet and the waiting Pod
+- **AND** opening the tab Overview then lists the new ReplicaSet and the waiting Pod
 
 ### Requirement: Tabs are underlined
 
@@ -1823,6 +1877,130 @@ add the topics it needs and remove the ones it no longer needs through the topic
 - **WHEN** the user moves from `/` to `/instances/default/podinfo`
 - **THEN** the same stream adds `instance:default/podinfo` and `events:instance:default/podinfo`, and drops
   the topics of `/` that the new page does not follow
+
+### Requirement: An expired session shows a banner with the time of the data
+When the stream ends with an `expired` event, the page SHALL show a visible banner above the
+content, in sight however far the reader has scrolled, that says the session expired, states the time of the data the page shows in the form of the
+`time` partial (relative text, the ISO time in `datetime`, the absolute time in UTC in `title`), and
+carries a Reload link that loads the page afresh. The banner SHALL be neither a live region nor
+given a role: the live mark SHALL stay the one announcer.
+
+#### Scenario: Reload after the session expired
+
+- **WHEN** the user activates the banner's Reload link
+- **THEN** the browser loads the current address as a new page, with a new stream
+
+### Requirement: A tab count is never partial, adds no read and follows the page live
+
+A tab whose list the caller may not read in full, or whose source is a problem, SHALL show no
+count, never a partial one. Showing a count SHALL not add a read. A count SHALL update when the
+page's regions refresh live, without reloading the page, and a count that has become unreadable
+SHALL be removed by that refresh. A tab that can carry a count SHALL always draw its count element,
+empty when it shows none, so the refresh can fill or empty it. Source: portal:D19:R4,
+portal:D7:R2/R3.
+
+#### Scenario: Registrations not all readable
+
+- **WHEN** the caller may read an app but not the events of each object of it
+- **THEN** its tab Events shows no count, and the tab itself says that events are left out
+
+#### Scenario: Platform forbidden
+
+- **WHEN** the caller may not read the Platform and opens the page of an app that holds a claim
+- **THEN** the tab Provider shows no count
+
+#### Scenario: A count follows the page live
+
+- **WHEN** podinfo's page is open on its Graph tab and a new event about the instance arrives
+- **THEN** the Events tab's count updates without a reload, and the tabs keep working as links
+
+#### Scenario: A count goes when its source becomes a problem
+
+- **WHEN** podinfo's page shows an Events count and a live refresh finds the events unreadable
+- **THEN** the Events tab shows no count, and a later refresh that finds the events readable shows
+  the count again
+
+### Requirement: A remembered view opens with its stored filters
+When the URL carries none of a remembered view's filter parameters and the browser holds valid
+filters for that view, the view SHALL open with them and the URL SHALL show them, without painting
+the unfiltered view first, on a full load and on a boosted navigation alike; no other request SHALL
+be rewritten. Source: portal:D14:R1/R2/R3, portal:D16:R2.
+
+#### Scenario: Remembered filters restored
+
+- **WHEN** a browser that remembered `namespace=default` for Installed follows the Installed
+  link in the side
+- **THEN** the page shows `/installed?namespace=default` and was never painted unfiltered
+
+### Requirement: The details panel shows a node's kind, state and object facts
+The panel SHALL show the node's kind and name, each state as a circle with its word, its health message, marked as a
+fault when it is one, and its facts: for a Deployment, StatefulSet, DaemonSet, ReplicaSet, Pod or Service, the
+replica, image, strategy, node, restart, start, type and port facts its object document carries.
+Source: portal:D8:R2, portal:D9:R3/R6, portal:D10, portal:D14:R7, portal:D7, portal:D11:R7.
+
+#### Scenario: Object facts in the panel
+
+- **WHEN** the panel opens on podinfo's Deployment
+- **THEN** it shows the desired replicas and the container image from the Deployment object, and
+  no environment variable
+
+### Requirement: Events filter by resource
+Events SHALL filter by resource (grouped by kind, with "All of them" and the item itself as
+choices, and otherwise only objects that have events in the feed), each choice with its count. On a
+feed that left objects out, the tab SHALL say so above the list, and its counts SHALL cover only what could be read. Source:
+portal:D8:R2, portal:D9:R3/R6, portal:D10, portal:D14:R7, portal:D7, portal:D11:R7.
+
+#### Scenario: Only objects with events are offered
+
+- **WHEN** a browser opens podinfo's Events tab and one reached object has no event in the feed
+- **THEN** the Resource filter does not offer that object
+
+### Requirement: The Events tab says when events could not be read
+When some reached objects' events could not be read, the Events tab SHALL say that they are left
+out, never show their absence as no events. Source: portal:D4:R3, portal:D9:R2/R3/R5/R6, portal:D10,
+portal:D16:R1.
+
+#### Scenario: Events of one namespace not readable
+
+- **WHEN** the caller may list events in the instance's namespace but not in `default`, where the
+  events about the instance's cluster-scoped objects live, and opens its Events tab
+- **THEN** the tab lists the events it could read and says that some objects' events could not
+  be read and are left out
+
+#### Scenario: Events of a caller who cannot list the Pods
+
+- **WHEN** a caller who may get the instance and list events in `default` but may not list Pods
+  opens `/instances/default/podinfo?tab=events` on the F1 capture
+- **THEN** no ReplicaSet, Pod or Job is offered in the Resource choice or listed in the table, the
+  Events tab carries no count, the line above the list says that events are left out, and no
+  count in the filters includes an event about one of them
+
+### Requirement: The controller version and owner are worded as controller
+The read API's `controllerVersion` SHALL be labelled "Controller", and its owner values
+`controller` and `cli` SHALL read `opm-controller` and `opm-cli`, as the field manager in a manifest. Any other owner value SHALL be shown as the read API
+serves it, marked as unknown, and SHALL NOT read as the controller or the CLI. Source: portal:D17:R2.
+
+#### Scenario: The owner column
+
+- **WHEN** the page of an instance shows one whose owner is `controller` in the read API
+- **THEN** "Managed by" reads `opm-controller`
+
+#### Scenario: An owner value the portal does not know
+
+- **WHEN** the page of an instance shows one whose owner in the read API is neither `controller` nor `cli`
+- **THEN** "Managed by" shows that value marked "(not known)", and does not name the controller
+
+### Requirement: Anything the API reports as unreadable renders locked
+Every object, row, node, list, card or section the read API reports as forbidden, not readable or
+withheld SHALL render locked: a distinct locked style, a lock mark and text saying the user may not
+read it or the portal cannot, showing only what the API document carries, with no link to a detail
+it cannot open. Source: portal:D5:R7, portal:D7:R3.
+
+#### Scenario: A forbidden kind inside an instance
+
+- **WHEN** the caller may not read Services and opens `/instances/default/podinfo`
+- **THEN** podinfo's Service renders locked in the tree and in the graph, and the Deployment renders
+  normally
 
 ## REMOVED Requirements
 

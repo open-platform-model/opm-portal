@@ -44,7 +44,7 @@ The rule exists because a capture is committed and public. `task check` runs thi
 | Suite | Update command | Directory |
 | --- | --- | --- |
 | Read API | `go test ./internal/api -update` | `internal/api/testdata/golden/` |
-| UI | `go test ./internal/ui -update` | `internal/ui/testdata/golden/` (each page's `<main>`, or a fragment) |
+| UI | `go test ./internal/ui -update` | `internal/ui/testdata/golden/` (each page's `<main>`) |
 
 Read the diff before you commit. A golden that changes without a reason in your change is a regression, not an update.
 
