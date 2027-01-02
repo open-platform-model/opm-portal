@@ -197,6 +197,8 @@ class Run:
         for mode in ("light", "dark"):
             page = self.open(color_scheme=mode)
             self.need("#wrong .need", "row of what is wrong")
+            # A WebKit that was just started draws its first frame only seconds later, and a click waits for frames.
+            page.evaluate("new Promise((r) => requestAnimationFrame(() => r(true)))")
             self.unfold()
             page.evaluate("document.fonts.ready.then(() => true)")
             page.mouse.move(1, 1)
