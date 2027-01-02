@@ -28,7 +28,7 @@
   </div>
   {{else if .Filters.Active}}
   <div class="empty"><b>Nothing matches</b><a class="link" href="{{.Filters.Clear}}" data-filters-explicit data-clear-filters="installed">Clear the filters</a></div>
-  {{else if not .Unread}}
+  {{else if not .Partly}}
   <div class="empty"><b>Nothing is installed</b>There is no ModuleInstance and no ModulePackage{{with .Where}} {{.}}{{end}}.</div>
   {{end}}
 </section>

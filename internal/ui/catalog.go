@@ -250,8 +250,10 @@ type contentsView struct {
 	// Total counts what the catalog holds.
 	Total int
 	// Locked says that what the apps use cannot be told, Problem that the
-	// cluster did not answer, and Missing either of them in words.
+	// cluster did not answer, and Missing either of them in words. Kept is a
+	// portal that was told to keep to namespaces.
 	Locked  bool
+	Kept    bool
 	Problem *v1.Problem
 	Missing string
 	About   catalogAbout
@@ -305,10 +307,7 @@ var contentsFilters = filterView{Key: "contents", Path: "/catalog", Params: []fi
 
 func (c *catalogRead) contents() *contentsView {
 	v := &contentsView{Known: c.known, Overview: catalogs.Overview(c.row.Path), About: c.about()}
-	v.Own, v.Missing = v.Overview != "", "you may not list every module instance"
-	if c.uses.problem != nil {
-		v.Missing = "the cluster did not answer when the module instances were read"
-	}
+	v.Own, v.Missing, v.Kept = v.Overview != "", c.uses.notEvery(), c.uses.kept
 	if !c.known {
 		g := memberGroup{Heading: "What it provides"}
 		if v.Own {

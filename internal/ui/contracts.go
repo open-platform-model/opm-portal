@@ -87,6 +87,10 @@ type usesRead struct {
 	// locked: no list could be read at all.
 	locked  bool
 	problem *v1.Problem
+	// kept says that the portal was told to keep to namespaces. Then read are
+	// those whose instances were read, and not those that the reader may not list.
+	kept      bool
+	read, not []string
 	// topics are the live topics of what was read.
 	topics []string
 }
@@ -102,7 +106,7 @@ func (h *Handler) readUses(r *http.Request, namespaces []string) usesRead {
 	case prob != nil && prob.Code != v1.CodeForbidden:
 		return usesRead{problem: prob}
 	}
-	out := usesRead{locked: true}
+	out := usesRead{locked: true, kept: len(h.cfg.Namespaces) > 0}
 	for _, ns := range h.cfg.Namespaces {
 		namespaces = appendUnique(namespaces, ns)
 	}
@@ -112,6 +116,9 @@ func (h *Handler) readUses(r *http.Request, namespaces []string) usesRead {
 			out.locked = false
 			out.items = append(out.items, list.Items...)
 			out.topics = append(out.topics, topicInstances+":"+ns)
+			out.read = append(out.read, ns)
+		} else {
+			out.not = append(out.not, ns)
 		}
 	}
 	return out
@@ -126,6 +133,27 @@ func holderNamespaces(p *v1.Platform) []string {
 		}
 	}
 	return out
+}
+
+// who says whose sight ends the list that does not have every instance.
+func (u *usesRead) who() string {
+	if u.kept && len(u.not) == 0 {
+		return "this portal reads"
+	}
+	return "you may read"
+}
+
+// notEvery says why the list does not have every instance.
+func (u *usesRead) notEvery() string {
+	switch {
+	case u.problem != nil:
+		return "the cluster did not answer when the module instances were read"
+	case u.kept && len(u.not) == 0:
+		return "this portal reads only the apps in " + inWords(u.read) + ", as --namespaces says"
+	case u.kept:
+		return "this portal reads only some namespaces, as --namespaces says, and you may not list the module instances in " + inWords(u.not)
+	}
+	return "you may not list the module instances of every namespace"
 }
 
 // usesAny reports whether an instance uses one of the contracts.
@@ -173,10 +201,11 @@ type usersView struct {
 	Choose bool
 	// Partial: some apps may be missing. Locked: no list may be read.
 	Partial, Locked bool
-	// Missing says why some may be missing.
-	Missing string
-	Problem *v1.Problem
-	Follow  string
+	// Missing says why some may be missing, and Who whose sight ends the list:
+	// "you may read".
+	Missing, Who string
+	Problem      *v1.Problem
+	Follow       string
 }
 
 // userRow is an app with the contracts that it uses.
@@ -205,7 +234,7 @@ func (v *usersView) Count() string {
 	case v.Picked != "":
 		return itoa(int64(len(v.Rows))) + " of " + itoa(int64(v.Total))
 	case v.Partial:
-		return itoa(int64(v.Total)) + " that you may read"
+		return itoa(int64(v.Total)) + " that " + v.Who
 	}
 	return countOf(v.Total, "app", "apps")
 }
@@ -224,7 +253,7 @@ func usersOf(u *usesRead, contracts []string, in []catalogs.Use, what, path stri
 	v := usersView{
 		What: what, Picked: f.Values[usersFilter.Name],
 		Partial: !u.whole, Locked: u.locked, Problem: u.problem, Follow: strings.Join(u.topics, " "),
-		Missing: "you may not list the module instances of every namespace",
+		Missing: u.notEvery(), Who: u.who(),
 	}
 	wanted := contracts
 	if v.Picked != "" {

@@ -17,7 +17,7 @@
       {{if and .Members .Partial}}<p class="note">There may be more: {{$c.Contents.Missing}}.</p>{{end}}
       {{if .Members}}<div class="sheet"><ul class="list contents">{{range .Members}}<li data-member="{{.Full}}"><span class="grow"><b class="mono">{{template "contract" .}}</b><small>{{.Sentence}}{{if .By}}{{if .Sentence}}. {{end}}Provided by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}{{else if .None}}{{if .Sentence}}. {{end}}<b class="plain">No provider brings it here</b>{{end}}</small></span>{{if .Used}}<a class="button quiet small" href="{{.Href}}" title="The apps that use it">{{.Used}}</a>{{end}}</li>{{end}}</ul></div>
       {{else if $c.Contents.Problem}}{{template "could-not-read" $c.Contents.Problem}}
-      {{else if $c.Contents.Locked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not list module instances, so the portal cannot tell what the apps use.</p></div>
+      {{else if $c.Contents.Locked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>{{if $c.Contents.Kept}}Not known{{else}}Locked{{end}}:</b> {{$c.Contents.Missing}}, so the portal cannot tell what the apps use.</p></div>
       {{else if $c.Contents.Own}}<div class="empty"><b>Nothing so far</b>No module instance records that it uses something from it.</div>
       {{else if $c.Contents.About.Locked}}<div class="notice" data-locked="claims">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read the claims for this catalog.</p></div>
       {{else}}<div class="empty"><b>Nothing so far</b>No claim for this catalog is accepted and active.</div>{{end}}

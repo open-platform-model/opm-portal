@@ -314,3 +314,21 @@ func TestTheDocumentationOfTheVersionInUse(t *testing.T) {
 		t.Errorf("without the Platform Uses reads %q and leads to %q, want plain text", words, docs)
 	}
 }
+
+// TestWhoUsesItInAPortalThatKeepsToNamespaces: a reader with every right is not
+// told that rights are missing where the portal itself was told to read less.
+func TestWhoUsesItInAPortalThatKeepsToNamespaces(t *testing.T) {
+	const why = "this portal reads only the apps in default and web, as --namespaces says"
+	s := mountGiven(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), "default", "web")
+	pages := []string{usersPage(opmCatalog), catalogPage(opmCatalog), providerPage + "?tab=provider"}
+	for _, page := range pages {
+		main := mainAt(t, s, page)
+		says(t, page, main, why)
+		saysNot(t, page, main, "you may not", "you may read")
+	}
+	says(t, "the count", mainAt(t, s, pages[0]), "that this portal reads")
+
+	// The rights of the reader end it too.
+	s = mountGiven(t, apitest.New(t, apitest.F1(t), onlyInDefault("moduleinstances")), "default", "web")
+	says(t, "a locked namespace", mainAt(t, s, pages[0]), "that you may read", "as --namespaces says, and you may not list the module instances in web")
+}

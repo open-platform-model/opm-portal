@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/net/html"
+	authorizationv1 "k8s.io/api/authorization/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
@@ -1089,4 +1090,25 @@ func TestNothingIsRecorded(t *testing.T) {
 	} {
 		saysNot(t, name, homeAt(t, s, "/").lately, nothing)
 	}
+}
+
+// TestALockedNamespaceIsNotEmpty: where one namespace has no app and another
+// may not be read, Installed does not say that nothing is installed.
+func TestALockedNamespaceIsNotEmpty(t *testing.T) {
+	rule := onlyInDefault("moduleinstances", "modulepackages")
+	installed := func(t *testing.T, namespaces ...string) *html.Node {
+		return mainAt(t, mountGiven(t, apitest.New(t, apitest.F1(t), rule), namespaces...), "/installed")
+	}
+	locked := installed(t, "default", "web")
+	says(t, "apps beside a locked namespace", locked, "podinfo", "you may not list them in web", "in 1 namespace")
+
+	nothing := apitest.New(t, apitest.F1(t), func(_ string, a authorizationv1.ResourceAttributes) bool { return a.Namespace != "web" })
+	main := mainAt(t, mountGiven(t, nothing, "nothing-here", "web"), "/installed")
+	says(t, "nothing beside a locked namespace", main, "you may not list them in web")
+	saysNot(t, "nothing beside a locked namespace", main, "nothing is installed", "none")
+
+	// One kind alone is locked, and there is nothing of the other.
+	half := mainAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")), "/installed?namespace=nothing-here")
+	saysNot(t, "a locked kind", half, "nothing is installed")
+	says(t, "nothing at all", mainAt(t, mountGiven(t, nothing, "nothing-here"), "/installed"), "nothing is installed")
 }

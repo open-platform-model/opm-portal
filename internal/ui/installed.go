@@ -167,9 +167,15 @@ func (v *installedView) Unread() bool {
 	return (v.InstancesLocked || v.InstancesProblem != nil) && (v.PackagesLocked || v.PackagesProblem != nil)
 }
 
+// Partly says that something of a list could not be read: then no app in sight
+// does not mean that there is none.
+func (v *installedView) Partly() bool {
+	return v.InstancesLocked || v.PackagesLocked || v.InstancesProblem != nil || v.PackagesProblem != nil || v.InstancesNot+v.PackagesNot != ""
+}
+
 // Count says how many apps the page shows, for the head of the page.
 func (v *installedView) Count() string {
-	if v.Unread() {
+	if v.Unread() || v.Total == 0 && v.Partly() {
 		return ""
 	}
 	var s string
