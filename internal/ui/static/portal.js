@@ -325,9 +325,11 @@
   // The field the user is typing in is recorded just before a page swap
   // replaces it. htmx puts focus and caret back on a field with an id, but
   // the swap renders the value the server received, so a key typed while
-  // the request was in flight would be lost: after the page settles the live
-  // value and caret are restored, and the pause starts again so the newer
-  // text is applied next.
+  // the request was in flight would be lost: as soon as the page is swapped
+  // the live value and caret are restored, and the pause starts again so the
+  // newer text is applied next. A pause that was running ends with the old
+  // page: until the new one settles its form is not htmx's, and a submit would
+  // load the page anew with the older text.
   var typed = null;
   document.addEventListener("htmx:beforeSwap", function (evt) {
     var t = evt.detail && evt.detail.target;
@@ -352,24 +354,25 @@
   });
   document.addEventListener("htmx:afterSettle", function (evt) {
     var more = document.getElementById("more-filters");
-    if (isMainSettle(evt) && moreOpen !== null && more) {
+    if (isOfMain(evt) && moreOpen !== null && more) {
       more.open = moreOpen;
       moreOpen = null;
     }
   });
 
-  // isMainSettle says an htmx:afterSettle is the one of the swapped page. A
-  // boosted request settles twice, once for #nav (hx-select-oob) and once for
-  // #main, with the same detail; what must happen once per request acts on
-  // the #main event.
-  function isMainSettle(evt) {
+  // isOfMain says an htmx:afterSwap or htmx:afterSettle is the one of the
+  // swapped page. A boosted request has two of each, one for #nav
+  // (hx-select-oob) and one for #main, with the same detail; what must happen
+  // once per request acts on the #main event.
+  function isOfMain(evt) {
     return !!(evt.target && evt.target.id === "main");
   }
 
-  document.addEventListener("htmx:afterSettle", function (evt) {
-    if (!isMainSettle(evt)) {
+  document.addEventListener("htmx:afterSwap", function (evt) {
+    if (!isOfMain(evt)) {
       return;
     }
+    disarmFilter();
     var rec = typed;
     typed = null;
     var el = rec && document.getElementById(rec.id);
@@ -400,7 +403,7 @@
   });
 
   document.addEventListener("htmx:afterSettle", function (evt) {
-    if (!isMainSettle(evt) || !focusThen) {
+    if (!isOfMain(evt) || !focusThen) {
       return;
     }
     var key = focusThen;
@@ -438,7 +441,7 @@
   }
 
   document.addEventListener("htmx:afterSettle", function (evt) {
-    if (!isMainSettle(evt)) {
+    if (!isOfMain(evt)) {
       return;
     }
     if (filterChange === null) {
@@ -1239,7 +1242,7 @@
 
   // A boosted navigation swaps #main: move the stream to the new page.
   document.addEventListener("htmx:afterSettle", function (evt) {
-    if (isMainSettle(evt)) {
+    if (isOfMain(evt)) {
       if (streamState === "gone" && connected) {
         // It was said of the page before.
         settleLive();
@@ -1732,7 +1735,7 @@
     }
   });
   document.addEventListener("htmx:afterSettle", function (evt) {
-    if (isMainSettle(evt) && graphNow()) {
+    if (isOfMain(evt) && graphNow()) {
       dress(graphNow());
     }
   });
@@ -1741,6 +1744,14 @@
     swapped();
   });
   swapped();
+  // WebKit can run this script before the style of the page is there. Nothing has
+  // its place then and the view does not scroll yet, so it is done again.
+  if (Array.prototype.some.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return !l.sheet; })) {
+    window.addEventListener("load", function () {
+      look.lit = "";
+      swapped();
+    });
+  }
 
   // Escape steps back one thing per press: an open menu, the details at the right,
   // then the full screen.

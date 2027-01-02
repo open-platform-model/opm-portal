@@ -172,13 +172,19 @@ class Run:
         self.page, self.part, self.ok = None, "", True
 
     def open(self, path, **options):
-        """Opens a page in a window of its own."""
+        """Opens a page in a window of its own. late holds its style back for some seconds."""
         if self.page is not None:
             self.page.context.close()
         options.setdefault("viewport", WIDE)
         options.setdefault("color_scheme", "light")
+        late = options.pop("late", 0)
         self.page = self.browser.new_context(**options).new_page()
         self.page.set_default_timeout(6000)
+        if late:
+            def hold(route):
+                time.sleep(late)
+                route.continue_()
+            self.page.route("**/static/portal.css", hold)
         self.page.goto(self.base + path, wait_until="load")
         return self.page
 
@@ -571,6 +577,11 @@ class Run:
         self.check(self.folds().get(INVENTORY) is True and at is not None and at["seen"], "a Pod of a folded component: the component is open, and the Pod is in sight")
         middle = (max(view["top"], 0) + min(view["bottom"], WIDE["height"])) / 2
         self.check(abs(at["y"] - middle) <= 80, f"it stands in the middle of the view ({at['y']:.0f}, the middle is {middle:.0f})")
+        # WebKit does not wait for the style before it runs the script.
+        page = self.graph(LARGE, ("focus", pod), ("node", pod), late=0.8)
+        self.rest()
+        at = page.evaluate(AT, pod)
+        self.check(at["seen"] and abs(at["y"] - middle) <= 80, f"also when the style of the page comes late ({at['y']:.0f})")
         self.stay()
         page.locator("#graph [data-show-all]").click()
         self.until(lambda: "focus" not in self.query(), "the address to lose focus")

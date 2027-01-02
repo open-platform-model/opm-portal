@@ -286,6 +286,31 @@ def run(p, engine, base, context):
               f"characters typed in flight are kept and applied (value {got['value']!r}, caret {got['caret']}, focus {got['active']!r}, {got['path']})")
         page.context.close()
 
+        # 4, when the pause of the newer characters ends just as the answer to the older ones is swapped in: a
+        # busy browser is made by a handler that holds the page for longer than the pause. The new form is not
+        # htmx's yet then, so a submit would load the page anew with the older text.
+        page = fresh()
+        page.goto(base + PATH, wait_until="load")
+        page.evaluate("""() => {
+          window.__same = true; window.__hold = true; window.__busy = 0;
+          document.addEventListener("htmx:afterSwap", (evt) => {
+            if (evt.target.id !== "main" || window.__busy++) { return; }
+            const end = performance.now() + 500;
+            while (performance.now() < end) { /* busy */ }
+          }, true);
+        }""")
+        page.click("[name=q]")
+        page.keyboard.type("ba", delay=30)
+        page.wait_for_function("() => window.__held.length >= 1", timeout=8000)
+        page.keyboard.type("ck", delay=0)
+        page.evaluate("() => window.__release()")
+        page.wait_for_timeout(3000)
+        got = page.evaluate(STATE)
+        same = page.evaluate("() => window.__same === true")
+        check(page, same and got["value"] == "back" and got["path"] == "/installed?q=back",
+              f"a pause that ends during the swap loses nothing (value {got['value']!r}, {got['path']}, same page {same})")
+        page.context.close()
+
         # 7: a text field that is not a search applies when the user leaves it.
         page = fresh()
         page.goto(base + PATH, wait_until="load")
