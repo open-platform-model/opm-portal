@@ -64,9 +64,13 @@ func notices(v *ownerView, ln appLinks) []notice {
 func suspendedNotice(v *ownerView) notice {
 	r := v.Reconcile
 	n := notice{
-		About: aboutSuspended, Circle: circleStopped, Title: "This app is suspended", Message: r.Message, Reason: r.Reason, Since: r.Since,
+		About: aboutSuspended, Circle: circleStopped, Title: "This app is suspended",
 		Says: "The controller applies nothing and puts nothing back. What runs goes on running.",
 		Next: "To resume, set spec.suspend to false.",
+	}
+	// Until the controller has looked, its last word is about something else.
+	if r.Reason == stateSuspended {
+		n.Message, n.Reason, n.Since = r.Message, r.Reason, r.Since
 	}
 	switch {
 	case !v.Suspended:
@@ -74,6 +78,9 @@ func suspendedNotice(v *ownerView) notice {
 		n.Next = "To resume, take the annotation " + suspendMark + " off the namespace " + v.Namespace + "."
 	case strings.Contains(r.Message, suspendMark):
 		n.Next = "To resume, both have to go: set spec.suspend to false, and take the annotation " + suspendMark + " off the namespace " + v.Namespace + "."
+	case r.Message == "":
+		// In-cluster the message is left out, and only it names both.
+		n.Next = "To resume, set spec.suspend to false. Where the namespace " + v.Namespace + " has the annotation " + suspendMark + ", take that off too."
 	}
 	return n
 }

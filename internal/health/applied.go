@@ -117,6 +117,9 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 	}
 
 	switch {
+	case ready.Reason == reasonSuspended:
+		// Nobody suspends it any more.
+		return notLookedYet(u, ready, notes)
 	case stalled.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateStalled, stalled, notes)
 	case readyWaits(u, ready):
@@ -129,11 +132,8 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 		return fromCondition(AppliedStateReconciling, reconciling, notes)
 	case ready.Status == metav1.ConditionUnknown:
 		return fromCondition(AppliedStateReconciling, ready, notes)
-	case staleReady(u, ready):
-		// The spec changed and the controller has not reported on it yet.
-		a := fromCondition(AppliedStateReconciling, ready, notes)
-		a.Message = fmt.Sprintf("generation %d not reconciled yet; Ready=True is for generation %d", u.GetGeneration(), ready.ObservedGeneration)
-		return a
+	case ready.Status == metav1.ConditionTrue && older(u, ready):
+		return notLookedYet(u, ready, notes)
 	case ready.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateApplied, ready, notes)
 	case !hasReady:
@@ -144,12 +144,14 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 }
 
 // deliberateState reports a state a person chose: the CLI owns the object,
-// or it is suspended. Both are neutral and win over every condition.
+// or it is suspended. Both are neutral and win over every condition. A word
+// about a suspension that is older than the spec does not count: whoever takes
+// spec.suspend away would read that the namespace suspends the object.
 func deliberateState(u *unstructured.Unstructured, ready Condition) (AppliedState, bool) {
 	switch {
 	case stringAt(u.Object, "spec", "owner") == "cli" || ready.Reason == reasonManagedExternally:
 		return AppliedStateManagedExternally, true
-	case boolAt(u.Object, "spec", "suspend") || ready.Reason == reasonSuspended:
+	case boolAt(u.Object, "spec", "suspend") || ready.Reason == reasonSuspended && !older(u, ready):
 		return AppliedStateSuspended, true
 	default:
 		return "", false
@@ -190,10 +192,18 @@ func dependsElsewhere(u *unstructured.Unstructured) bool {
 	return false
 }
 
-// staleReady reports a Ready=True written for an older generation than the
-// object's. A condition without observedGeneration is not judged.
-func staleReady(u *unstructured.Unstructured, ready Condition) bool {
-	return ready.Status == metav1.ConditionTrue && ready.ObservedGeneration > 0 && ready.ObservedGeneration < u.GetGeneration()
+// older reports a condition written for an older generation than the object's.
+// One without observedGeneration is not judged.
+func older(u *unstructured.Unstructured, c Condition) bool {
+	return c.ObservedGeneration > 0 && c.ObservedGeneration < u.GetGeneration()
+}
+
+// notLookedYet is the state after the spec changed, before the controller
+// reports on it.
+func notLookedYet(u *unstructured.Unstructured, ready Condition, notes []Note) Applied {
+	a := fromCondition(AppliedStateReconciling, ready, notes)
+	a.Message = fmt.Sprintf("generation %d not reconciled yet; Ready=%s is for generation %d", u.GetGeneration(), ready.Status, ready.ObservedGeneration)
+	return a
 }
 
 func fromCondition(state AppliedState, c Condition, notes []Note) Applied {

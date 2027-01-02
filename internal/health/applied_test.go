@@ -86,6 +86,32 @@ func cond(typ, status, reason string) map[string]any {
 	return map[string]any{"type": typ, "status": status, "reason": reason, "message": reason + " message"}
 }
 
+// TestReadApplied_ASuspensionThatIsOver: the controller has not looked since
+// spec.suspend was taken away, so its old word does not say who suspends.
+func TestReadApplied_ASuspensionThatIsOver(t *testing.T) {
+	old := cond("Ready", "False", "Suspended")
+	old["observedGeneration"] = int64(6)
+	for name, tc := range map[string]struct {
+		generation int64
+		spec       map[string]any
+		want       AppliedState
+	}{
+		"resumed":                   {7, map[string]any{"suspend": false}, AppliedStateReconciling},
+		"the namespace suspends it": {6, map[string]any{"suspend": false}, AppliedStateSuspended},
+		"changed while suspended":   {7, map[string]any{"suspend": true}, AppliedStateSuspended},
+	} {
+		obj := controllerObject("ModuleInstance", tc.spec, old)
+		obj.SetGeneration(tc.generation)
+		got := ReadApplied(obj)
+		if got.State != tc.want {
+			t.Errorf("%s: the state is %s, want %s", name, got.State, tc.want)
+		}
+		if resumed := tc.want == AppliedStateReconciling; resumed != (got.Message == "generation 7 not reconciled yet; Ready=False is for generation 6") {
+			t.Errorf("%s: the message is %q", name, got.Message)
+		}
+	}
+}
+
 func TestReadApplied_Synthetic(t *testing.T) {
 	tests := []struct {
 		name   string

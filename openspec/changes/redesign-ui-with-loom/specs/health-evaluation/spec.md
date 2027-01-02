@@ -26,6 +26,20 @@ retrying while `Reconciling=True`, except for what waits or goes away. Source: p
 
 ## ADDED Requirements
 
+### Requirement: A suspension that is over
+`Ready=False/Suspended` of an older generation than the object's SHALL NOT read Suspended where `spec.suspend` is not true. It SHALL read
+Reconciling, with a message that names both generations, because the controller has not looked since the spec changed.
+
+#### Scenario: Somebody resumed the app
+
+- **WHEN** an instance of generation 7 has no `spec.suspend`, and `Ready=False/Suspended` of generation 6
+- **THEN** its applied state is Reconciling
+
+#### Scenario: The namespace suspends it
+
+- **WHEN** the same condition is of generation 7
+- **THEN** its applied state is Suspended
+
 ### Requirement: What waits or goes away is on its way
 `Ready=False` with the reason `DependenciesNotReady` or `DeletionInProgress` SHALL read Reconciling and not Failed, because a package
 that waits for another one in its namespace, and an object whose deletion goes on, have no fault of their own. Suspension, a CLI owner and

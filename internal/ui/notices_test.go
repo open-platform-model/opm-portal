@@ -251,6 +251,39 @@ func TestWhoSuspendsAnApp(t *testing.T) {
 	}
 }
 
+// TestAnAppThatWasJustSuspended: until the controller has looked, its last word
+// is about something else, and the part leaves it out.
+func TestAnAppThatWasJustSuspended(t *testing.T) {
+	const old = "Reconciliation succeeded"
+	objs := withCondition(t, apitest.F1(t), "ModuleInstance", "Ready", "True", "ReconciliationSucceeded", old)
+	part := onlyNotice(t, overviewAt(t, newSite(t, specOf(t, objs, "ModuleInstance", "suspend", true), apitest.AllowAll), podinfoPage), "suspended")
+	checkCalm(t, part, podinfoPage, "This app is suspended", "")
+	saysNot(t, "the calm part", part, old, "ReconciliationSucceeded", "Since")
+}
+
+// TestAnAppThatWasJustResumed: nobody suspends it any more, and the page says
+// so before the controller does.
+func TestAnAppThatWasJustResumed(t *testing.T) {
+	objs := withCondition(t, apitest.F1(t), "ModuleInstance", "Ready", "False", "Suspended", suspendedBySpec)
+	for _, o := range objs {
+		if o.GetKind() == "ModuleInstance" && o.GetName() == "podinfo" {
+			o.SetGeneration(o.GetGeneration() + 1)
+		}
+	}
+	o := overviewAt(t, newSite(t, objs, apitest.AllowAll), podinfoPage)
+	checkState(t, shownState(o.head, "controller"), "Controller", "work", "Applying", "")
+	if order, _ := noticesOf(t, o); len(order) != 0 {
+		t.Errorf("the calm parts are about %q, want none", order)
+	}
+}
+
+// TestInClusterBothAreNamed: the message that names both is left out there.
+func TestInClusterBothAreNamed(t *testing.T) {
+	objs := withCondition(t, apitest.F1(t), "ModuleInstance", "Ready", "False", "Suspended", suspendedByBoth)
+	part := onlyNotice(t, overviewAt(t, newInClusterSite(t, specOf(t, objs, "ModuleInstance", "suspend", true), apitest.AllowAll), podinfoPage), "suspended")
+	says(t, "the calm part", part, "set spec.suspend to false", "opmodel.dev/suspend")
+}
+
 // TestInClusterTheNamespaceIsNamedToo: without the message of the controller it
 // is still known that the app itself does not ask for it.
 func TestInClusterTheNamespaceIsNamedToo(t *testing.T) {
