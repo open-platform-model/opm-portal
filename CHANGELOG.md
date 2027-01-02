@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/open-platform-model/opm-portal/compare/v0.2.0...v0.3.0) (2027-01-02)
+
+
+### Features
+
+* **health:** explain the reasons of undoing and waiting, and note a missing right ([#98](https://github.com/open-platform-model/opm-portal/issues/98)) ([fa39198](https://github.com/open-platform-model/opm-portal/commit/fa391986e138a0a66c3ab03edfa075153803d965))
+
 ## [0.2.0](https://github.com/open-platform-model/opm-portal/compare/v0.1.0...v0.2.0) (2027-01-01)
 
 
