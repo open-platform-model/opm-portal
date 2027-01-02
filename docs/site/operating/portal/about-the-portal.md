@@ -23,13 +23,13 @@ Each instance and package, an app for short, carries two values side by side, an
 
 **Controller** is what the controller's conditions say. The controller sets `Ready=True` when every object of the render was applied; it does not wait for the workloads to come up. The portal therefore shows `Ready=True` as Applied, never as healthy. The other words are Applying, Waiting, Being deleted, Suspended, Suspended by the namespace, Stuck, "Failed, tries again", Failed, Undo failed and, for a state that the portal cannot read or does not know, Not known. An instance the `opm` CLI owns reads By the CLI, because the controller leaves it alone; that is not a fault.
 
-**Health** is the portal's own computation from live objects. Each object in the inventory is judged by the standard Kubernetes status rules, the ones `kstatus` implements. One rule is added: a Pod whose container is waiting with `ErrImagePull`, `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks the workload that owns it Degraded. So does a container that crashes again and again: one that was started again at least twice, and whose last run ended in a crash after less than ten minutes. It counts as well again once it has run for ten minutes. And so does a Pod that no node has room for. The results roll up worst first, from objects to components to the instance, as Healthy, Progressing, Degraded, Missing or Not known.
+**Health** is the portal's own computation from live objects. Each object in the inventory is judged by the standard Kubernetes status rules, the ones `kstatus` implements. One rule is added: a Pod whose container is waiting with `ErrImagePull`, `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks the workload that owns it Degraded. So does a container that crashes again and again: one that was started again at least twice, and whose last run ended in a crash after less than ten minutes. It counts as well again once it has run for ten minutes. Until then it says "flapping" beside Degraded, because it can be up at this moment and will probably fall again. And so does a Pod that no node has room for. The results roll up worst first, from objects to components to the instance, as Healthy, Progressing, Degraded, Missing or Not known.
 
 ### Home begins with what is wrong
 
 Home lists everything that is wrong: an app that failed or is stuck, one that does not run well, a refused claim, the Platform itself. Each row has a sentence, the message of the cluster and a button that opens it. The number of these rows stands beside Home on every page. A line says what you may not read, so a fault can be missing there.
 
-Below it, Home counts the apps in groups. An app is in the first group that fits: Something is wrong, Not known, On its way, Changed by hand, Suspended, All is well. A press on a count opens Installed with exactly those apps. Beside the groups stands the Platform with its state, its versions, its catalogs and its providers, and below them what the controller recorded lately.
+Below it, Home counts the apps in groups. An app is in the first group that fits: Something is wrong, Not known, On its way, Changed by hand, Suspended, All is well. When you may not read Pods, the line All is well says how many of its apps were judged without them. A press on a count opens Installed with exactly those apps. Beside the groups stands the Platform with its state, its versions, its catalogs and its providers, and below them what the controller recorded lately.
 
 ### Installed, Providers and Catalogs
 
@@ -69,7 +69,7 @@ Each instance and package page draws a graph, from left to right: the app, its c
 
 ### The graph folds what is large
 
-An app of up to 40 boxes stands open. In a larger one each component folds into one box, which says how many objects and Pods it holds and the worst state among them. Components that hold only configuration, such as RBAC rules, CustomResourceDefinitions or webhooks, fold into one box per kind family, so the workloads stay readable. A component that is broken stands open. A press opens or folds a box where it stands, and several can be open at once. **Open all** and **Fold all** do so for the whole graph. What is open stands in the address and is open in the tree of the Overview too.
+An app of up to 40 boxes stands open. In a larger one each component folds into one box, which says how many objects and Pods it holds and the worst state among them. Components that hold only configuration, such as RBAC rules, CustomResourceDefinitions or webhooks, fold into one box per kind family, so the workloads stay readable. A component that is broken stands open at the top, also one that holds only configuration. A press opens or folds a box where it stands, and several can be open at once. **Open all** and **Fold all** do so for the whole graph. What is open stands in the address and is open in the tree of the Overview too.
 
 A press on any other box opens its details, as in the tree. A red border marks what is broken, a dashed one what the cluster made, and the key below the graph says who applied the rest.
 
@@ -99,7 +99,7 @@ Standalone Kubernetes UIs tend to be abandoned when their UI is the only interfa
 
 ### Why the portal keeps a watched view
 
-Answering one instance page by reading each inventory object on request took seven to nine seconds for an instance with about forty objects. The portal therefore watches the four OPM kinds, and the kinds an inventory names while a page needs them, and answers from that view. A kind your identity may get but not list and watch is polled instead, and the page says how old the answer is. So is an object that lost the label `module-instance.opmodel.dev/uuid`, which the portal needs to follow it live.
+Answering one instance page by reading each inventory object on request took seven to nine seconds for an instance with about forty objects. The portal therefore watches the four OPM kinds, and the kinds an inventory names while a page needs them, and answers from that view. A kind your identity may get but not list and watch is polled instead, and the details say how old the answer is. So is an object that lost the label `module-instance.opmodel.dev/uuid`, which the portal needs to follow it live.
 
 ## Common mistakes
 

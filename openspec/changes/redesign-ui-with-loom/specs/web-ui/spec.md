@@ -142,6 +142,33 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
 - **THEN** its row says "claim refused" in the colour of an error, and the app is in the group of what
   is wrong
 
+### Requirement: What is flapping says so beside "Degraded"
+Beside "Degraded" of what is flapping SHALL stand an icon with the word "flapping": on Home, in Installed and "Used by", at the top of the
+app, in its tree and in the details. Beside any other state it SHALL NOT stand. Source: portal:D3:R2.
+
+#### Scenario: A container is up between two crashes
+
+- **WHEN** a container of podinfo crashed twice and runs since 20 seconds
+- **THEN** its rows on Home and in Installed read "Degraded" and "flapping"
+
+### Requirement: The page says how old a reading is
+Where an object is not followed live, its details SHALL say when the portal read it, and the details of its component and its app SHALL say
+when the oldest of these was read. Except for this and the line of a lost stream, every time on a page SHALL be one that the cluster
+recorded. Source: portal:D3:R5.
+
+#### Scenario: A Service that lost its label
+
+- **WHEN** the Service of podinfo is not followed live and was read 20 seconds ago
+- **THEN** its details say that it was read 20 seconds ago, and the details of an object that is followed live say nothing of this
+
+### Requirement: "All is well" says what was left out
+On Home, the line "All is well" SHALL say how many of its apps were judged without their Pods.
+
+#### Scenario: A reader without Pods
+
+- **WHEN** the reader may not read Pods, and 4 of 6 apps that are well have some
+- **THEN** the line reads "All is well", "4 of them without their Pods, which could not be read" and 6
+
 ### Requirement: Every app is in one group
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or Stuck, Health is Degraded
 or Missing, or a claim is refused. Not known: a state or a claim is not known, or an object that counts could not be read. On its way:
@@ -1008,6 +1035,20 @@ that nothing is wrong in the namespaces that the portal reads. Source: portal:D5
 - **WHEN** it is started with `--namespaces default,web`, and the reader may list nothing in `web`
 - **THEN** Home shows the apps of `default`, and a lock names `web`
 
+#### Scenario: A locked namespace beside one without apps
+
+- **WHEN** it is started with `--namespaces nothing-here,web`, `nothing-here` has no app, and the reader may list nothing in `web`
+- **THEN** Installed names `web` at a lock, and does not say that nothing is installed
+
+### Requirement: Who uses it, in the namespaces that the portal was given
+Started with `--namespaces`, the pages of a provider and of a catalog SHALL name that option as the reason why "Used by" and what the apps use
+may be incomplete, and SHALL speak of missing rights only for a namespace in which the reader may not list module instances. Source: portal:D5:R5.
+
+#### Scenario: A reader with every right
+
+- **WHEN** the portal is started with `--namespaces default,web`, and its reader may list everything
+- **THEN** "Used by" says that the portal reads only the apps in `default` and `web`, and not that the reader may not list something
+
 ### Requirement: A row of Home tells one fault
 Each row SHALL show the sentence of the first trouble of the page of that app, the message of the cluster in one line, the app with its
 namespace, its states as on that page, and a link "Open" to the app. The time of the fault SHALL stand there where the cluster recorded one. All rows
@@ -1248,7 +1289,7 @@ it waits for another package.
 
 ### Requirement: An app that is being deleted is no fault
 For an app with the reason `DeletionInProgress` the Controller state SHALL read "Being deleted", and the app SHALL be in the group "On its way",
-whatever its Health is. The Overview SHALL tell nothing as wrong, and a calm part SHALL say that the app is being deleted, with the message of the
+whatever its Health is, and also when it is suspended. The Overview SHALL tell nothing as wrong, and a calm part SHALL say that the app is being deleted, with the message of the
 controller. A deletion that is blocked SHALL be told as wrong. Source: portal:D22:R7.
 
 #### Scenario: Its Deployment is gone already

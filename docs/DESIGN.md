@@ -341,7 +341,7 @@ the controller and kstatus for the whole progress deadline: a container waiting 
 `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks
 the Pod's owning workload Degraded. So does one that crashes again and again, also between two
 crashes: the kubelet says `CrashLoopBackOff` only for a part of that time, and while the container runs for a few seconds
-everything looks well. And so does a Pod that no node takes. A CLI-owned instance shows its applied state as "By the CLI",
+everything looks well. Such an app is **flapping**, and says so beside Degraded. And so does a Pod that no node takes. A CLI-owned instance shows its applied state as "By the CLI",
 without an error style, and its health is still computed from the inventory the CLI wrote.
 The controller's failure counters and drift flag are diagnostics, never health. On the pages the two
 are named **Controller** and **Health**, each a circle with a word.
@@ -354,7 +354,8 @@ are named **Controller** and **Health**, each a circle with a word.
   reason marks its owning workload, and so its component and instance, Degraded, even while the
   workload's own conditions report it available. The same holds for a container that was started again
   at least twice and whose last run ended in a crash after less than ten minutes, until it has run for ten
-  minutes, and for a Pod that has been unschedulable for 15 seconds.
+  minutes, and for a Pod that has been unschedulable for 15 seconds. What crashes again and again also
+  says that it is flapping, beside its state and never in place of it.
 - R3: In the scripted image break (the instance's image set to a tag that does not exist, so the
   new Pod cannot pull while the old replicas keep serving), the instance's health is Degraded within
   seconds of the new Pod reporting its waiting reason, while its applied state stays Applied.
@@ -382,8 +383,11 @@ are named **Controller** and **Health**, each a circle with a word.
   the break.
 - **Failure counters as a health hint.** The drift counter climbs on healthy instances because the
   controller's drift check ignores the instance's ServiceAccount (opm-controller issue 209).
-- **Wait for a controller `Healthy` condition.** No health wait exists or is planned (enhancement 0015: readiness means apply success), and
-  health in the controller is OQ3, not a V1 prerequisite.
+- **Wait for a controller `Healthy` condition.** None existed when this was decided. Since 1.9.0 the controller
+  has one, and looks at an app that works every 5 to 10 minutes only, so a crash between two looks does not
+  show there.
+- **A state "Flapping"** in place of Degraded. It would be a fifth word for health, and an app where something else is
+  broken too could have only one of the two (owner decision 2027-01-02).
 - **Wait for `CrashLoopBackOff` alone** (this decision until 2027-01-02). On Kubernetes 1.36 a container that
   exits after twelve seconds stood as "Error" for most of the pause: the app came and went on Home, and
   counted as well while the container ran.
@@ -451,7 +455,8 @@ component folds too. What is broken stands open. Any number may be open at once.
   their objects, when the family holds two or more objects. An open family stands in a frame, apart
   from every other node. In an app of more than 40 boxes each component folds into one node that
   says how many objects and Pods it holds and the worst state among them, and a component that is
-  broken is open until the reader folds it. Opening one closes no other. The address says what is
+  broken stands first and is open until the reader folds it, also one that holds only configuration and
+  would be in a family otherwise. On an open page nothing leaves or enters a family. Opening one closes no other. The address says what is
   open, and the tree of the page Overview opens and folds the same.
 - R6: Graph node identifiers are stable across portal restarts and do not change when the
   underlying object is deleted and recreated.
@@ -1464,7 +1469,8 @@ it, because it writes nothing (D1).
   command only for a version that was healthy and that can be built again, and not for the one that
   runs or one that somebody went back from, as far as the list shows that. `opm` also compares the
   settings, which the portal never reads, so in rare lists the two name different versions.
-- R7: An app whose deletion goes on counts as on its way and has no fault, whatever is missing of it.
+- R7: An app whose deletion goes on counts as on its way and has no fault, whatever is missing of it, also when it is
+  suspended: the controller deletes it all the same.
   A deletion that is blocked is a fault.
 
 **Alternatives considered:**
