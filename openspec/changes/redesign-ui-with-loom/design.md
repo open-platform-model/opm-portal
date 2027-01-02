@@ -294,6 +294,28 @@ claim, and the topics are checked one after the other.
   and the field `eresource`, open when the address has that parameter.
 - The side: `#nav-home` and `#bar-home`; `#nav-pages` holds `#nav-home .count` and follows the lists. What is locked has `.locked` with a lock, as on Installed.
 
+### Names of section 6
+
+| Where | Name | What it is |
+| --- | --- | --- |
+| `internal/stream` | `KindPackages` (`packages`, `packages:<ns>`), `KindActivity` (`activity:<topic of an instance or package>`) | The list of packages, and the merged events of an app. `ListResource(Kind)` names the resource of a list topic |
+| `internal/readmodel` | `InventoryObject.Keep`, `InstanceDetail.Revisions []Revision` | The keep mark, and the earlier versions |
+| `api/v1alpha1` | `keep` on `InventoryObject` and `GraphNode`; `revisions` on `Instance`; `suspended` on both summaries | `Revision{revision, module, appliedAt, healthyAt, restoredFrom, restore, packageFields}`. `suspended` is `spec.suspend` as written, `true` or absent |
+| `internal/health` | `readyWaits` | The reasons of `Ready=False` that are no fault |
+| `internal/ui` | `groupChanged` (`changed`), `notices(v, ln)`, `tabVersions` (`versions`) | The group, the calm parts, and the tab |
+
+- A calm part is `article.calm[data-notice]` in `#notices`, which stands below `#trouble`. `data-notice` is `changed`, `seen-late`, `not-compared`, `suspended`
+  or `waits`. Its heading, `p.whole` with the message, and its buttons are as in a trouble.
+- The mark of a row in Installed is `[data-mark="changed"]`, and the pin in the tree and in the details is `[data-mark="keep"]`.
+- Versions: `section#versions table tbody tr[data-revision]`, and `p#rollback` with the command in `code`.
+- "Show the Deployment" looks for the objects of the inventory in the message and never takes the message apart. Of several it takes the first
+  in the message. The words of the controller can change, and then the button is not there.
+
+### The events of Pods have a topic of their own
+
+The topic `events:` of an app carries only the events about the app itself, so a new event of a Pod changed nothing in it. `activity:`
+carries what the page shows. Alternative: widen `events:`. Somebody who follows it would get another document than before.
+
 ## Research & Decisions
 
 ### Where the look is settled

@@ -143,11 +143,10 @@ active", "removal blocked" or "claim not known". A claim that the reader may not
   is wrong
 
 ### Requirement: Every app is in one group
-Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or
-Stuck, Health is Degraded or Missing, or a claim is refused. Not known: one of the two states or a
-claim is not known, or an object that counts for Health or a claim could not be read. On its way:
-Applying, Progressing, or a claim that waits, that is accepted and not active, or whose removal is blocked. Suspended: the
-app is suspended. All is well: everything else.
+Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or Stuck, Health is Degraded
+or Missing, or a claim is refused. Not known: a state or a claim is not known, or an object that counts could not be read. On its way:
+Applying, Progressing, or a claim that waits, is not active yet or cannot be removed. Then "Changed by hand" (see "An app that somebody
+changed has a group"), Suspended, and All is well for everything else.
 
 #### Scenario: A suspended app that is healthy
 
@@ -171,7 +170,7 @@ app is suspended. All is well: everything else.
 
 ### Requirement: Installed filters by one state
 Installed SHALL offer a search, Namespace, State and Kind, and behind "More" Uses, "Managed by" and
-Module. State SHALL offer the five groups and then the words of both states that occur, each with the
+Module. State SHALL offer the groups and then the words of both states that occur, each with the
 name of its state before it, such as "Health: Degraded". Kind SHALL offer Instance, Package and
 Provider. "Managed by" SHALL offer `opm-controller` and `opm-cli`. "More" SHALL be open when one of its
 fields is set, and SHALL open without script. The filters SHALL stand in the address.
@@ -570,8 +569,8 @@ Below the graph a key SHALL say which border means "Applied by" and the name of 
 - **THEN** the key says "Applied by opm-cli"
 
 ### Requirement: The tabs of an app are in order
-The page of an app SHALL have the tabs Overview, Graph, Events, Logs and Conditions, in this order, and
-Provider after them when the app holds a claim. Each SHALL be a link that the server renders. Events SHALL
+The page of an app SHALL have the tabs Overview, Graph, Events, Logs and Conditions, in this order, Versions after
+Graph when earlier versions are recorded, and Provider last when the app holds a claim. Each SHALL be a link that the server renders. Events SHALL
 carry its count as before. `tab=resources` SHALL lead to the Overview, and `tab=yaml` to the details with
 the YAML of the object that the address names, else of the app itself, each with `308` and with `node`,
 `focus` and `reason` kept.
@@ -900,7 +899,7 @@ cluster.
 
 ### Requirement: The tab Events carries a count
 The tab Events of an app SHALL show after its label the number of lines that it lists without a filter, when every
-object's events could be read, and no number else. The other tabs of an app and of a catalog SHALL have none.
+object's events could be read, and no number else. Versions SHALL show how many there are. The other tabs of an app and of a catalog SHALL have none.
 
 #### Scenario: A filter does not change the count
 
@@ -1128,6 +1127,171 @@ SHALL not count as a filter in the address.
 
 - **WHEN** a browser that remembers `pstatus=refused` from an earlier version opens `/` or `/providers`
 - **THEN** the page opens without a filter
+
+### Requirement: An app that somebody changed has a group
+An app whose condition `Drifted` is True SHALL be in the group "Changed by hand", with a pencil, after "On its way" and before
+"Suspended", when no group before it fits. Home SHALL count it and Installed SHALL mark its row with the pencil and these words. With
+the reason `DriftUndoGivenUp` the app SHALL be in "Something is wrong", and the word of its Controller state SHALL be "Undo failed".
+
+#### Scenario: Somebody scaled an app
+
+- **WHEN** podinfo is Applied and Healthy with `Drifted=True/DriftDetected`
+- **THEN** Home counts 1 under "Changed by hand", this opens Installed with exactly podinfo, and its two states still read Applied and Healthy
+
+#### Scenario: A broken app that was changed too
+
+- **WHEN** such an app is Degraded
+- **THEN** it is in "Something is wrong", and its row in Installed still has the pencil
+
+#### Scenario: The controller gave up
+
+- **WHEN** podinfo has `Drifted=True/DriftUndoGivenUp`
+- **THEN** it is in "Something is wrong", Home has a row "A change by hand could not be put back", and the Overview begins with this part
+
+#### Scenario: Nothing was changed
+
+- **WHEN** `Drifted` is False, Unknown or not there
+- **THEN** the app is in no group because of it
+
+### Requirement: The Overview tells calmly what is no fault
+Below what is wrong, and never in red, the Overview SHALL have a part for each of these: an object was changed by hand, what the
+controller cannot find out about such changes (`WatchForbidden`, `DriftCheckForbidden`), the app is suspended, and a package waits for
+another one. Each SHALL have a sentence, the message of the cluster and, where the portal knows it, what to do. An app that the CLI
+manages SHALL have none of them.
+
+#### Scenario: A change by hand
+
+- **WHEN** podinfo has `Drifted=True/DriftDetected` with a message that names its Deployment
+- **THEN** a calm part says "An object was changed by hand" with the message, and "Show the Deployment" opens its details
+
+#### Scenario: A message that names no object of the app
+
+- **WHEN** the message names no object of the inventory, or there is none because the portal runs in-cluster
+- **THEN** the part has the sentence and what to do, and no such button
+
+#### Scenario: A missing right
+
+- **WHEN** podinfo has `Drifted=False/WatchForbidden`
+- **THEN** a calm part says "Changes by hand are seen late", and the app stays in the group "All is well"
+
+### Requirement: The Overview says who suspends an app
+Where the app itself does not ask for it, its namespace suspends it. Then the Controller state SHALL read "Suspended by the
+namespace", and the part SHALL say "The namespace <name> suspends this app" and name the annotation to take off. Where the app asks for it,
+the part SHALL say "This app is suspended" and name `spec.suspend`. Where the message names both, the part SHALL name both.
+
+#### Scenario: The namespace suspends the app
+
+- **WHEN** podinfo has `Ready=False/Suspended` and no `spec.suspend`
+- **THEN** the head reads "Suspended by the namespace", and the part names `opmodel.dev/suspend` on the namespace `default`
+
+#### Scenario: Both suspend it
+
+- **WHEN** it has `spec.suspend: true` and the message names the annotation too
+- **THEN** the part says that both have to go before the app goes on
+
+### Requirement: A package that waits leads to the other one
+For a package that waits with `DependenciesNotReady` or `DependencyNotHealthy`, the Controller state SHALL read "Waiting", and the part SHALL
+say which package it waits for, with a button that opens it, when the message names one of its dependencies. Else the part SHALL say that
+it waits for another package.
+
+#### Scenario: It waits for a database
+
+- **WHEN** `pkg/podinfo` depends on `database` and its message names `pkg/database`
+- **THEN** the part says "It waits for the package database", "Open database" leads to `/packages/pkg/database`, and the package is in "On its way"
+
+### Requirement: What stays is marked with a pin
+In the tree and in the details of an object, an object that has the keep mark SHALL have a pin with the word "stays". The details
+SHALL also say that OPM never deletes it and name the annotation `opmodel.dev/keep`. A line that stands for several objects, and an object that the
+reader may not read, SHALL NOT have it.
+
+#### Scenario: A Service that stays
+
+- **WHEN** the Service of podinfo has the mark
+- **THEN** its line in the tree has the pin and "stays", its details have them too, and no other line has them
+
+### Requirement: "Prunes" says whether the objects go too
+"About" SHALL say "Prunes" with "yes" or "no" after the value of `effectivePrune`, what decided it (this package or instance, the namespace by its
+name, the default of the controller, or any other word as written, marked as not known), and below it the message of the controller. Without
+`effectivePrune` a package SHALL show `spec.prune` alone, and an instance SHALL have no such line. Source: portal:D2:R2.
+
+#### Scenario: The namespace decided
+
+- **WHEN** a package in `pkg` sets no `spec.prune` and its decision is `true` from `Namespace`
+- **THEN** the line reads "yes", and below it "decided by the namespace pkg"
+
+#### Scenario: The namespace overrules the package
+
+- **WHEN** the package sets `spec.prune: true` and the decision is `false` from `Namespace`
+- **THEN** the line reads "no", and below it "decided by the namespace pkg, this package says yes"
+
+#### Scenario: The controller has not looked at a change yet
+
+- **WHEN** the package sets `spec.prune: false` and its decision is still `true` from `Spec`
+- **THEN** it reads "yes", and below it "decided by this package, which now says no"
+
+#### Scenario: A wrong value of the annotation
+
+- **WHEN** the decision has a message that names the value "ture"
+- **THEN** the message stands below it as the controller wrote it, and not in-cluster
+
+### Requirement: The details of an app say what "Prunes" means
+The details of the app itself SHALL say what its value of "Prunes" means: with "yes", that the controller deletes its objects with the app and those that a
+new version no longer has; with "no", that they stay. They SHALL say that volumes stay unless `dataPolicy` is `Delete`, and that Namespaces and CRDs always
+stay, and, only beside a decision of the controller, objects marked `opmodel.dev/keep` too. Source: portal:D2:R2.
+
+#### Scenario: An app with a decision
+
+- **WHEN** a browser opens the details of a package whose decision is `true`
+- **THEN** they say that its objects are deleted with it, and name what stays, with `opmodel.dev/keep`
+
+#### Scenario: An older controller
+
+- **WHEN** the controller reported no decision for a package with `spec.prune: true`
+- **THEN** the sentence does not name `opmodel.dev/keep`
+
+### Requirement: The tab Versions shows what ran before
+Where an instance records earlier versions, its page SHALL have the tab Versions: a table with the newest first, each with its number, the version of the
+module, when it was applied, "Was healthy" or "Never seen healthy", and whether one can go back to it. The newest SHALL say "It runs now". One that was
+restored SHALL name from which. The page SHALL say that it does not show the settings of a version, because they can hold passwords.
+
+#### Scenario: Four versions
+
+- **WHEN** podinfo records four versions
+- **THEN** the tab says 4, and the table has four rows with 4 first and "It runs now" beside it
+
+#### Scenario: No versions
+
+- **WHEN** an instance records none, or a browser asks for `tab=versions` of a package
+- **THEN** there is no such tab, and the address shows the Overview
+
+### Requirement: The tab Versions says how to go back
+For an earlier version the table SHALL say "Possible" for `Exact`, and else "Not possible" with why: files of the app set fields beside the settings, with
+how many and their names where they are served; the module came from files; or the settings were too large to keep. Without `restore`, or with a word that the
+portal does not know, it SHALL say "Not known". Below, the page SHALL show the command for the newest version that was healthy and that one can go back to.
+
+#### Scenario: The command
+
+- **WHEN** version 4 runs, 3 was never seen healthy, and 2 was healthy and is `Exact`
+- **THEN** the page shows `opm instance rollback podinfo 2 -n default`
+
+#### Scenario: No way back
+
+- **WHEN** no earlier version is healthy and `Exact`
+- **THEN** the page shows no command
+
+### Requirement: Packages and the events of objects follow live
+Installed, Home and the number in the side SHALL follow the packages as they follow the instances, each list only where the reader may read it. The tab
+Events of an app and its count SHALL follow the events of the app and of every object below it.
+
+#### Scenario: A package breaks
+
+- **WHEN** Home is open and a package fails
+- **THEN** it gets a row, and the groups and the number in the side follow, without a reload
+
+#### Scenario: An event of a Pod
+
+- **WHEN** the tab Events of podinfo is open and one of its Pods gets a new event
+- **THEN** the event stands in the table without a reload, and the count follows
 
 ## MODIFIED Requirements
 
@@ -2127,3 +2291,38 @@ their place.
 
 **Reason**: A state is a circle with a word.
 **Migration**: "A state is a circle with a word".
+
+### Requirement: The identity card says which prune value counts
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that "Prunes" says whether the objects go too.
+
+### Requirement: Without a decision a package shows its own setting and an instance shows none
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that "Prunes" says whether the objects go too.
+
+### Requirement: The prune line names what the object says when that differs
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that "Prunes" says whether the objects go too.
+
+### Requirement: The page shows the message about a value that is not allowed
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that "Prunes" says whether the objects go too.
+
+### Requirement: The word Prune is explained
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that the details of an app say what "Prunes" means.
+
+### Requirement: The explanation of Prune names the keep annotation only beside a decision
+
+**Reason**: The cards of the page of an app are gone. "About" and the details of the app say the same.
+**Migration**: The requirement that the details of an app say what "Prunes" means.
+
+### Requirement: The Applied card shows the notes of the applied state
+
+**Reason**: The cards of the page of an app are gone. A calm part of the Overview tells each note.
+**Migration**: "The Overview tells calmly what is no fault".

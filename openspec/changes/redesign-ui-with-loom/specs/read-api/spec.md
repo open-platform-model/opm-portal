@@ -48,6 +48,61 @@ document SHALL be as before, and `close`, `first` and `show` SHALL do nothing.
 - **WHEN** a caller reads it with `components=some`
 - **THEN** the response is `400`
 
+### Requirement: The list of packages is a topic
+The stream SHALL serve the topics `packages` and `packages:<namespace>` with the document of the list of packages, as `instances` and
+`instances:<namespace>` do for the instances: under the list grant on ModulePackages alone. A change of a package, of an object of its
+inventory or of a runtime child below one, SHALL reach them.
+
+#### Scenario: A package changes
+
+- **WHEN** a client follows `packages` and the Ready condition of `pkg/podinfo` changes
+- **THEN** it receives the list with the new state
+
+#### Scenario: One namespace
+
+- **WHEN** a client that may list ModulePackages only in `pkg` asks for `packages` and for `packages:pkg`
+- **THEN** the first closes as forbidden, and the second delivers
+
+#### Scenario: A package is deleted
+
+- **WHEN** `pkg/podinfo` is deleted
+- **THEN** the list arrives without it
+
+### Requirement: The merged events of an app are a topic
+The stream SHALL serve `activity:instance:<namespace>/<name>` and `activity:package:<namespace>/<name>` with the document that the events
+resource of this app gives for `scope=all`, under the reads that the `events:` topic of the app needs. The document SHALL be made for each
+subscriber, and read again at each refresh and when the app or an object below it changes. No other object SHALL have such a topic.
+
+#### Scenario: A new event of a Pod
+
+- **WHEN** a client follows `activity:instance:default/podinfo` and a Pod of podinfo gets an event
+- **THEN** a message with this event arrives at the next refresh, and nothing arrives when no event is new
+
+#### Scenario: A caller who may not list events
+
+- **WHEN** the caller may get the instance and not list events in its namespace
+- **THEN** the topic closes as forbidden
+
+#### Scenario: Another object
+
+- **WHEN** a client asks for `activity:platform`
+- **THEN** the name is refused as no topic
+
+### Requirement: An object, an instance and a graph say what stays and what ran before
+`keep` SHALL be `true` on an inventory object and on its node in the graph when the object has the keep mark, and absent else. An instance
+SHALL carry `revisions`, as the read model has them. Each `restore` SHALL be served as written. In-cluster, `packageFields` SHALL be
+left out, because the controller wrote these names. A list item SHALL carry neither.
+
+#### Scenario: In-cluster
+
+- **WHEN** an in-cluster client reads an instance whose revision 2 has `restore: PackageFields`
+- **THEN** the entry has `restore` and no `packageFields`
+
+#### Scenario: No settings in any document
+
+- **WHEN** a client reads the instance, its graph, its package and the lists
+- **THEN** none holds a setting of an earlier version
+
 ## MODIFIED Requirements
 
 ### Requirement: A kind the cluster does not serve and an object no inventory reaches are refused
