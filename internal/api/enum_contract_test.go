@@ -60,6 +60,7 @@ func TestEnumsMatchTheGoConstants(t *testing.T) {
 		"ProviderClaim/access":              strs(health.AccessOK, health.AccessForbidden, health.AccessNotReadable),
 		"HistoryEntry/outcome":              strs(readmodel.OutcomeSucceeded, readmodel.OutcomeFailed, readmodel.OutcomeUnknown),
 		"EffectivePrune/from":               {v1.PruneFromSpec, v1.PruneFromNamespace, v1.PruneFromDefault},
+		"Revision/restore":                  {v1.RestoreExact, v1.RestorePackageFields, v1.RestoreLocalModule, v1.RestoreTooLarge},
 		"EventList/scope":                   {v1.EventScopeAll},
 		"Cluster/mode":                      strs(ModeLocal, ModeInCluster),
 		"Cluster/source":                    {v1.SourceKubeconfig, v1.SourceInCluster},

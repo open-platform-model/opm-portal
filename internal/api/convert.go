@@ -137,6 +137,7 @@ func inventoryObject(o *readmodel.InventoryObject) v1.InventoryObject {
 	if o.Access == health.AccessOK {
 		h := objectHealth(o.Health)
 		out.Health = &h
+		out.Keep = o.Keep
 	}
 	for i := range o.Children {
 		c := &o.Children[i]
@@ -161,6 +162,7 @@ func instanceSummary(it readmodel.InstanceItem) v1.InstanceSummary {
 		UID:               it.UID,
 		Module:            v1.Module{Path: it.Module.Path, Version: it.Module.Version},
 		Owner:             string(it.Owner),
+		Suspended:         it.Suspended,
 		Reconcile:         reconcile(it.Applied),
 		Health:            healthSummary(it.Health),
 		InventoryCount:    it.InventoryCount,
@@ -209,7 +211,25 @@ func instanceDoc(d readmodel.InstanceDetail) v1.Instance {
 		History:            historyEntries(d.History),
 		LastApplied:        digests(d.LastApplied),
 		Components:         components(d.Components),
+		Revisions:          revisions(d.Revisions),
 	}
+}
+
+func revisions(rs []readmodel.Revision) []v1.Revision {
+	out := make([]v1.Revision, 0, len(rs))
+	for i := range rs {
+		r := &rs[i]
+		out = append(out, v1.Revision{
+			Revision:      r.Revision,
+			Module:        v1.Module{Path: r.Module.Path, Version: r.Module.Version},
+			AppliedAt:     timePtr(r.AppliedAt),
+			HealthyAt:     timePtr(r.HealthyAt),
+			RestoredFrom:  r.RestoredFrom,
+			Restore:       r.Restore,
+			PackageFields: r.PackageFields,
+		})
+	}
+	return out
 }
 
 func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
@@ -226,6 +246,7 @@ func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
 		Path:           it.Path,
 		Prune:          it.Prune,
 		EffectivePrune: effectivePrune(it.EffectivePrune),
+		Suspended:      it.Suspended,
 		Reconcile:      reconcile(it.Applied),
 		Health:         healthSummary(it.Health),
 		InventoryCount: it.InventoryCount,
@@ -396,6 +417,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 		Label:            n.Label,
 		Access:           string(n.Access),
 		Missing:          n.Missing,
+		Keep:             n.Keep,
 		Owner:            n.Owner,
 		RenderContracts:  n.RenderContracts,
 		Version:          n.Version,

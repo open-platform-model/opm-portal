@@ -71,12 +71,18 @@ inventory or of a runtime child below one, SHALL reach them.
 ### Requirement: The merged events of an app are a topic
 The stream SHALL serve `activity:instance:<namespace>/<name>` and `activity:package:<namespace>/<name>` with the document that the events
 resource of this app gives for `scope=all`, under the reads that the `events:` topic of the app needs. The document SHALL be made for each
-subscriber, and read again at each refresh and when the app or an object below it changes. No other object SHALL have such a topic.
+subscriber, and read again at each refresh and when the app or an object below it changes, but at most once in 5 seconds for all who follow
+it. No other object SHALL have such a topic.
 
 #### Scenario: A new event of a Pod
 
 - **WHEN** a client follows `activity:instance:default/podinfo` and a Pod of podinfo gets an event
 - **THEN** a message with this event arrives at the next refresh, and nothing arrives when no event is new
+
+#### Scenario: An app that changes all the time
+
+- **WHEN** many clients follow `activity:instance:default/podinfo` and podinfo changes each second
+- **THEN** its events are read at most once in 5 seconds for all of them together, and the last change still arrives
 
 #### Scenario: A caller who may not list events
 

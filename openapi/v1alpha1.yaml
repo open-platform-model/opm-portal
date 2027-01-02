@@ -352,11 +352,14 @@ paths:
       summary: A server-sent-events stream of the named topics
       description: |
         Topics: platform, instances, instances:<namespace>, instance:<namespace>/<name>,
-        package:<namespace>/<name>, and events:<platform | instance:... | package:... |
-        registration:<name>>. Each topic carries one document, the one its GET returns:
-        Platform, InstanceList, Instance, Package or EventList, rendered for the caller. A
-        registration's change reaches the instance and package topics (and, for instances, the
-        instance lists) of the owners whose inventory holds it, so their providerOf follows it;
+        packages, packages:<namespace>, package:<namespace>/<name>, events:<platform |
+        instance:... | package:... | registration:<name>>, and activity:<instance:... |
+        package:...>. Each topic carries one document, the one its GET returns: Platform,
+        InstanceList, Instance, PackageList, Package or EventList, rendered for the caller. An
+        activity: topic carries the events of the app and of everything below it, as its events
+        resource gives them with scope=all, read at most once in 5 seconds. A
+        registration's change reaches the instance and package topics, and the lists, of the
+        owners whose inventory holds it, so their providerOf follows it;
         a change to an owner that holds or held a registration reaches platform, so heldBy
         follows it. A
         snapshot event carries {topic, items: [document]}; upsert, delete and k8sevent events
@@ -770,6 +773,9 @@ components:
           type: string
         health:
           $ref: '#/components/schemas/ObjectHealth'
+        keep:
+          description: "true when the object has the annotation opmodel.dev/keep: \"true\", by which OPM never deletes it; absent otherwise, and for an object the caller could not read."
+          type: boolean
         childrenUnread:
           type: boolean
         evaluatedAt:
@@ -812,6 +818,9 @@ components:
           description: "Who applies the instance. A cli instance is read-only to the controller and its reconcile state is ManagedExternally. An absent spec.owner is served as controller. A spec.owner value other than the two listed is served as written; a client shows it as unknown and maps it to neither."
           x-extensible-enum: [controller, cli]
           type: string
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -898,6 +907,9 @@ components:
           $ref: '#/components/schemas/Module'
         owner:
           type: string
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -942,6 +954,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Component'
+        revisions:
+          description: "The versions the controller recorded in status.revisions, newest first; absent when it recorded none."
+          type: array
+          items:
+            $ref: '#/components/schemas/Revision'
+    Revision:
+      type: object
+      description: "One version of an instance that was applied. Its settings are never served."
+      required: [revision, module]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        module:
+          $ref: '#/components/schemas/Module'
+        appliedAt:
+          type: string
+          format: date-time
+        healthyAt:
+          description: "When the version was first seen healthy; absent when it never was."
+          type: string
+          format: date-time
+        restoredFrom:
+          description: "The number of the earlier version that this one brought back; absent when it is no way back."
+          type: integer
+        restore:
+          description: "Whether the instance alone can build this version again. Exact: it can. PackageFields: files of the instance set something beside the settings. LocalModule: the module came from files. TooLarge: the settings were too large to keep. Absent: nobody checked it."
+          x-extensible-enum: [Exact, PackageFields, LocalModule, TooLarge]
+          type: string
+        packageFields:
+          description: "With PackageFields, the object and the path of each such field, at most 20, never a value. Left out in-cluster."
+          type: array
+          items:
+            type: string
     SourceRef:
       type: object
       required: [kind, name]
@@ -981,6 +1027,9 @@ components:
           type: boolean
         effectivePrune:
           $ref: '#/components/schemas/EffectivePrune'
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -1092,6 +1141,9 @@ components:
           type: boolean
         effectivePrune:
           $ref: '#/components/schemas/EffectivePrune'
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -1559,6 +1611,9 @@ components:
           x-extensible-enum: [ok, forbidden, notReadable]
           type: string
         missing:
+          type: boolean
+        keep:
+          description: "true when the object has the annotation opmodel.dev/keep: \"true\", by which OPM never deletes it; absent otherwise, and for an object the caller could not read."
           type: boolean
         health:
           $ref: '#/components/schemas/GraphHealth'

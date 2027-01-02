@@ -29,7 +29,10 @@ func (m Mode) valid() bool { return m == ModeLocal || m == ModeInCluster }
 // history entry, prune decision and registration, the note of every event the controller
 // reported (folding the events that leaves alike), the health message of an
 // OPM object (kstatus copies its Ready message into it), and the condition,
-// history and prune messages in the raw status of an OPM object. Reasons, states,
+// history and prune messages in the raw status of an OPM object. The names of
+// the fields that keep an app from going back to an earlier version are left out
+// too, in the document and in the raw status: the controller wrote them, and a
+// key of a map can stand in one. Reasons, states,
 // tone, meaning, next step, history outcomes and provider standings stay.
 // The controller's kernel does not redact secret values it copies into that
 // text, and the portal cannot tell a secret from other text, so in-cluster
@@ -55,6 +58,7 @@ func omitControllerText(doc any) (any, error) {
 	case v1.Instance:
 		omitDetail(&d.Reconcile, d.Conditions, d.History, d.Components)
 		omitPrune(d.EffectivePrune)
+		omitPackageFields(d.Revisions)
 		return d, nil
 	case v1.PackageList:
 		for i := range d.Items {
@@ -202,6 +206,12 @@ func omitPrune(e *v1.EffectivePrune) {
 	}
 }
 
+func omitPackageFields(rs []v1.Revision) {
+	for i := range rs {
+		rs[i].PackageFields = nil
+	}
+}
+
 func omitHistory(hs []v1.HistoryEntry) {
 	for i := range hs {
 		hs[i].Message = ""
@@ -243,7 +253,8 @@ func omitGraphNode(n *v1.GraphNode) {
 }
 
 // withoutStatusMessages returns obj with the message of every entry of
-// status.conditions and status.history and of status.prune removed, copying
+// status.conditions and status.history and of status.prune, and the
+// packageFields of every entry of status.revisions, removed, copying
 // what it changes so the object it was given is left as it was.
 func withoutStatusMessages(obj map[string]any) map[string]any {
 	status, ok := obj["status"].(map[string]any)
@@ -251,21 +262,10 @@ func withoutStatusMessages(obj map[string]any) map[string]any {
 		return obj
 	}
 	status = maps.Clone(status)
-	for _, field := range []string{"conditions", "history"} {
-		list, ok := status[field].([]any)
-		if !ok {
-			continue
+	for list, field := range map[string]string{"conditions": "message", "history": "message", "revisions": "packageFields"} {
+		if entries, ok := status[list].([]any); ok {
+			status[list] = withoutField(entries, field)
 		}
-		out := make([]any, len(list))
-		for i, e := range list {
-			if m, ok := e.(map[string]any); ok {
-				m = maps.Clone(m)
-				delete(m, "message")
-				e = m
-			}
-			out[i] = e
-		}
-		status[field] = out
 	}
 	if prune, ok := status["prune"].(map[string]any); ok {
 		prune = maps.Clone(prune)
@@ -275,4 +275,18 @@ func withoutStatusMessages(obj map[string]any) map[string]any {
 	obj = maps.Clone(obj)
 	obj["status"] = status
 	return obj
+}
+
+// withoutField returns a copy of entries in which no map has field.
+func withoutField(entries []any, field string) []any {
+	out := make([]any, len(entries))
+	for i, e := range entries {
+		if m, ok := e.(map[string]any); ok {
+			m = maps.Clone(m)
+			delete(m, field)
+			e = m
+		}
+		out[i] = e
+	}
+	return out
 }

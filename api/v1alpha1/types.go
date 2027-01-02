@@ -270,6 +270,15 @@ type Instance struct {
 	Revisions []Revision `json:"revisions,omitempty"`
 }
 
+// The values of Revision.Restore the portal knows. Any other is served as the
+// controller wrote it.
+const (
+	RestoreExact         = "Exact"
+	RestorePackageFields = "PackageFields"
+	RestoreLocalModule   = "LocalModule"
+	RestoreTooLarge      = "TooLarge"
+)
+
 // Revision is one version of an app that the controller applied. It never
 // carries the settings of that version.
 type Revision struct {

@@ -66,6 +66,7 @@ func (m *Model) instance(ctx context.Context, who authz.Identity, g authz.Grant,
 		History:            history(u),
 		LastApplied:        lastApplied(u),
 		Components:         components,
+		Revisions:          revisions(u),
 	}, nil
 }
 
@@ -87,6 +88,7 @@ func instanceItem(u *unstructured.Unstructured) InstanceItem {
 		UID:               string(u.GetUID()),
 		Module:            ModuleRef{Path: str(u.Object, "spec", "module", "path"), Version: str(u.Object, "spec", "module", "version")},
 		Owner:             ownerOf(u),
+		Suspended:         suspended(u),
 		Applied:           health.ReadApplied(u),
 		InventoryCount:    inventoryCount(u, inventory(u)),
 		InventoryRevision: inventoryRevision(u),

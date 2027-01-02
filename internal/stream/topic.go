@@ -40,19 +40,23 @@ const (
 	KindLog Kind = "log"
 )
 
-// InstancesResource returns the resource a list topic lists: a producer
-// names list on it, and nothing else, for "instances" and "instances:<ns>".
-// It is a function so no importer can change what the broker serves a list
-// topic under.
-func InstancesResource() schema.GroupVersionResource {
-	return schema.GroupVersionResource{Group: "opmodel.dev", Version: "v1alpha1", Resource: "moduleinstances"}
-}
-
 // ListResource returns the resource the list topics of kind k list: a
 // producer names list on it, and nothing else, for such a topic. It reports
-// false for a kind that is no list.
-func ListResource(_ Kind) (schema.GroupVersionResource, bool) {
-	return schema.GroupVersionResource{}, false
+// false for a kind that is no list. It is a function so no importer can change
+// what the broker serves a list topic under.
+func ListResource(k Kind) (schema.GroupVersionResource, bool) {
+	var resource string
+	switch k {
+	case KindInstances:
+		resource = "moduleinstances"
+	case KindPackages:
+		resource = "modulepackages"
+	case KindPlatform, KindInstance, KindPackage, KindRegistration, KindEvents, KindActivity, KindLog:
+		return schema.GroupVersionResource{}, false
+	default:
+		return schema.GroupVersionResource{}, false
+	}
+	return schema.GroupVersionResource{Group: "opmodel.dev", Version: "v1alpha1", Resource: resource}, true
 }
 
 // maxTopicLen bounds a topic name, well above the longest valid one an
@@ -67,7 +71,7 @@ type Topic struct {
 	name      string
 	container string
 	previous  bool   // a log topic of the previous container instance
-	ref       string // the object topic an events topic follows
+	ref       string // the object topic an events or activity topic follows
 }
 
 // previousSegment is the trailing segment of a previous-container log topic.
@@ -103,9 +107,9 @@ func parse(s string) (t Topic, reason string) {
 		switch Kind(head) {
 		case KindPlatform:
 			return Topic{kind: KindPlatform}, ""
-		case KindInstances:
-			return Topic{kind: KindInstances}, ""
-		case KindInstance, KindPackage, KindRegistration, KindEvents, KindLog:
+		case KindInstances, KindPackages:
+			return Topic{kind: Kind(head)}, ""
+		case KindInstance, KindPackage, KindRegistration, KindEvents, KindActivity, KindLog:
 			return Topic{}, "missing argument"
 		}
 		return Topic{}, "unknown topic kind"
@@ -113,11 +117,11 @@ func parse(s string) (t Topic, reason string) {
 	switch Kind(head) {
 	case KindPlatform:
 		return Topic{}, "platform takes no argument"
-	case KindInstances:
+	case KindInstances, KindPackages:
 		if r := checkLabel("namespace", rest); r != "" {
 			return Topic{}, r
 		}
-		return Topic{kind: KindInstances, namespace: rest}, ""
+		return Topic{kind: Kind(head), namespace: rest}, ""
 	case KindInstance, KindPackage:
 		ns, name, r := namespaced(rest)
 		if r != "" {
@@ -131,6 +135,8 @@ func parse(s string) (t Topic, reason string) {
 		return Topic{kind: KindRegistration, name: rest}, ""
 	case KindEvents:
 		return parseEvents(rest)
+	case KindActivity:
+		return parseActivity(rest)
 	case KindLog:
 		return parseLog(rest)
 	}
@@ -146,6 +152,17 @@ func parseEvents(rest string) (t Topic, reason string) {
 		return Topic{}, "events follow platform, instance, package or registration topics only"
 	}
 	return Topic{kind: KindEvents, ref: ref.String()}, ""
+}
+
+func parseActivity(rest string) (t Topic, reason string) {
+	ref, r := parse(rest)
+	if r != "" {
+		return Topic{}, r
+	}
+	if ref.kind != KindInstance && ref.kind != KindPackage {
+		return Topic{}, "activity follows instance or package topics only"
+	}
+	return Topic{kind: KindActivity, ref: ref.String()}, ""
 }
 
 func parseLog(rest string) (t Topic, reason string) {
@@ -198,7 +215,7 @@ func (t Topic) isObject() bool {
 	switch t.kind {
 	case KindPlatform, KindInstance, KindPackage, KindRegistration:
 		return true
-	case KindInstances, KindEvents, KindLog:
+	case KindInstances, KindPackages, KindEvents, KindActivity, KindLog:
 		return false
 	}
 	return false
@@ -220,9 +237,9 @@ func (t Topic) Container() string { return t.container }
 // terminated instance.
 func (t Topic) Previous() bool { return t.previous }
 
-// Ref returns the object topic an events topic follows.
+// Ref returns the object topic an events or activity topic follows.
 func (t Topic) Ref() (Topic, bool) {
-	if t.kind != KindEvents {
+	if t.kind != KindEvents && t.kind != KindActivity {
 		return Topic{}, false
 	}
 	ref, reason := parse(t.ref)
@@ -234,17 +251,17 @@ func (t Topic) String() string {
 	switch t.kind {
 	case KindPlatform:
 		return string(KindPlatform)
-	case KindInstances:
+	case KindInstances, KindPackages:
 		if t.namespace == "" {
-			return string(KindInstances)
+			return string(t.kind)
 		}
-		return string(KindInstances) + ":" + t.namespace
+		return string(t.kind) + ":" + t.namespace
 	case KindInstance, KindPackage:
 		return string(t.kind) + ":" + t.namespace + "/" + t.name
 	case KindRegistration:
 		return string(KindRegistration) + ":" + t.name
-	case KindEvents:
-		return string(KindEvents) + ":" + t.ref
+	case KindEvents, KindActivity:
+		return string(t.kind) + ":" + t.ref
 	case KindLog:
 		s := string(KindLog) + ":" + t.namespace + "/" + t.name + "/" + t.container
 		if t.previous {

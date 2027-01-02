@@ -15,6 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	k8stesting "k8s.io/client-go/testing"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/readmodel"
@@ -445,6 +446,53 @@ func TestTheActivityOfAnAppFollowsItsObjects(t *testing.T) {
 				})
 			}, saysOn(t, tc.topic, "the image is being pulled"))
 		})
+	}
+}
+
+// eventReadings counts the lists of events about Pods that the cluster served:
+// one for each reading of the merged events of podinfo.
+func eventReadings(e *env) int {
+	n := 0
+	for _, a := range e.client.Actions() {
+		if l, ok := a.(k8stesting.ListAction); ok && a.GetResource().Resource == "events" {
+			if kind, _ := l.GetListRestrictions().Fields.RequiresExactMatch("regarding.kind"); kind == "Pod" {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// TestTheEventsOfABusyAppAreReadSeldom: three people follow an app that changes
+// all the time. Its events are read once in a pause for all of them, and what
+// came last still arrives.
+func TestTheEventsOfABusyAppAreReadSeldom(t *testing.T) {
+	// Scenario: An app that changes all the time
+	// Fails when: each change or each person costs a reading, or the last change within a pause is lost.
+	const pause = 800 * time.Millisecond
+	e := newEnv(t, loadF1(t), readmodeltest.AllowAll, changesOnly, func(cfg *Config) { cfg.ActivityPause = pause })
+	clients := make([]*client, 0, 3)
+	for i := range 3 {
+		e.principal = Principal{Identity: bob, Session: fmt.Sprintf("session-%d", i)}
+		c, _ := follow(t, e, podinfoActivity)
+		clients = append(clients, c)
+	}
+	for _, c := range clients {
+		c.quiet(t, "while the portal starts to look at the objects")
+	}
+	before, start := eventReadings(e), time.Now()
+	for n := range 20 {
+		record(t, e, podEvent(fmt.Sprintf("pulling-%d", n), fmt.Sprintf("pull number %d", n)))
+		updateObject(t, e, instancesGVR, "default", "podinfo", func(u *unstructured.Unstructured) {
+			u.SetAnnotations(map[string]string{"example.com/touched": fmt.Sprint(n)})
+		})
+		time.Sleep(50 * time.Millisecond)
+	}
+	for i, c := range clients {
+		c.until(t, fmt.Sprintf("the last event for client %d", i), func() {}, saysOn(t, podinfoActivity, "pull number 19"))
+	}
+	if got, most := eventReadings(e)-before, int(time.Since(start)/pause)+1; got > most {
+		t.Errorf("the events were read %d times, want at most %d", got, most)
 	}
 }
 

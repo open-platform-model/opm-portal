@@ -33,8 +33,8 @@ const (
 
 // The resources the API authorizes reads of.
 var (
-	instancesGVR     = stream.InstancesResource()
-	packagesGVR      = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "modulepackages"}
+	instancesGVR, _  = stream.ListResource(stream.KindInstances)
+	packagesGVR, _   = stream.ListResource(stream.KindPackages)
 	platformsGVR     = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "platforms"}
 	registrationsGVR = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "transformerregistrations"}
 	eventsGVR        = schema.GroupVersionResource{Group: "events.k8s.io", Version: "v1", Resource: "events"}
@@ -215,14 +215,20 @@ func (s *Server) listPackages(ctx context.Context, p Principal, r *http.Request)
 	if err != nil {
 		return nil, err
 	}
+	return s.packageListDoc(ctx, p.Identity, ns)
+}
+
+// packageListDoc is the PackageList the caller may list in namespace, as
+// instanceListDoc is the InstanceList.
+func (s *Server) packageListDoc(ctx context.Context, who authz.Identity, namespace string) (v1.PackageList, error) {
 	doc := v1.PackageList{TypeMeta: meta(v1.KindPackageList), Access: v1.AccessForbidden, Items: []v1.PackageSummary{}}
-	g, ok, err := s.listGrant(ctx, p.Identity, packagesGVR, ns)
+	g, ok, err := s.listGrant(ctx, who, packagesGVR, namespace)
 	if err != nil || !ok {
 		return doc, err
 	}
-	items, err := s.cfg.Model.ListPackages(ctx, p.Identity, g, ns)
+	items, err := s.cfg.Model.ListPackages(ctx, who, g, namespace)
 	if err != nil {
-		return nil, err
+		return v1.PackageList{}, err
 	}
 	doc.Access = v1.AccessOK
 	for i := range items {

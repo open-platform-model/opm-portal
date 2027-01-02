@@ -96,6 +96,7 @@ func packageItem(u *unstructured.Unstructured) PackageItem {
 		Path:           str(u.Object, "spec", "path"),
 		Prune:          pruneOf(u),
 		EffectivePrune: effectivePruneOf(u),
+		Suspended:      suspended(u),
 		Applied:        health.ReadApplied(u),
 		InventoryCount: inventoryCount(u, inventory(u)),
 		LastAppliedAt:  timestamp(u.Object, "status", "lastAppliedAt"),

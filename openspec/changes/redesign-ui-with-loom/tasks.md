@@ -39,9 +39,9 @@
 ## 6. The gaps of the first version
 
 - [x] 6.1 The sentences for the new reasons of the controller, the prune facts and the hidden settings of earlier versions in the new look
-- [ ] 6.2 Read side: what waits is on its way, the keep mark, the earlier versions, and the topics `packages` and `activity`
+- [x] 6.2 Read side: what waits is on its way, the keep mark, the earlier versions, and the topics `packages` and `activity`
 - [ ] 6.3 Changes by hand, suspended, waiting, the pin, "Prunes" and the tab Versions on the pages
 - [ ] 6.4 Installed, Home and the tab Events follow packages and the events of Pods live
-- [ ] 6.5 The check of the manifest names the account and the namespace
+- [x] 6.5 The check of the manifest names the account and the namespace
 - [ ] 6.6 Remove the old frame and stylesheet, and what the specs say about them
 - [ ] 6.7 `docs/DESIGN.md`, `ROADMAP.md`, `references/` and `docs/site/` tell the new state

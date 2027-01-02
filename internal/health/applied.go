@@ -46,6 +46,8 @@ const (
 	reasonDeadline          = "ProgressDeadlineExceeded"
 	reasonWatchForbidden    = "WatchForbidden"
 	reasonCheckForbidden    = "DriftCheckForbidden"
+	reasonDependencies      = "DependenciesNotReady"
+	reasonDeleting          = "DeletionInProgress"
 
 	controllerGroup = "opmodel.dev"
 )
@@ -91,8 +93,8 @@ type Applied struct {
 
 // ReadApplied reads the applied state of a ModuleInstance, ModulePackage,
 // Platform or TransformerRegistration from its conditions and spec. The
-// first match wins: a CLI owner, suspension, Stalled, Ready=False,
-// Reconciling or Ready=Unknown, a Ready=True written for an older generation
+// first match wins: a CLI owner, suspension, Stalled, a Ready=False that only
+// waits (Reconciling), any other Ready=False, Reconciling or Ready=Unknown, a Ready=True written for an older generation
 // (Reconciling), Ready=True. Failure counters are never read: the drift
 // counter climbs on healthy instances.
 //
@@ -117,6 +119,8 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 	switch {
 	case stalled.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateStalled, stalled, notes)
+	case readyWaits(u, ready):
+		return fromCondition(AppliedStateReconciling, ready, notes)
 	case ready.Status == metav1.ConditionFalse:
 		a := fromCondition(AppliedStateFailed, ready, notes)
 		a.Retrying = reconciling.Status == metav1.ConditionTrue
@@ -150,6 +154,40 @@ func deliberateState(u *unstructured.Unstructured, ready Condition) (AppliedStat
 	default:
 		return "", false
 	}
+}
+
+// readyWaits reports a Ready=False that is no fault of the object: it waits for
+// a package it depends on, or its deletion goes on. A package that names a
+// dependency in another namespace, which the controller refuses, waits for ever
+// under the same reason, so that one stays a failure.
+func readyWaits(u *unstructured.Unstructured, ready Condition) bool {
+	if ready.Status != metav1.ConditionFalse {
+		return false
+	}
+	switch ready.Reason {
+	case reasonDeleting:
+		return true
+	case reasonDependencies:
+		return !dependsElsewhere(u)
+	}
+	return false
+}
+
+// dependsElsewhere reports a spec.dependsOn that names an object of another
+// namespace than the object's own.
+func dependsElsewhere(u *unstructured.Unstructured) bool {
+	raw, _, err := unstructured.NestedSlice(u.Object, "spec", "dependsOn")
+	if err != nil {
+		return false
+	}
+	for _, d := range raw {
+		if m, ok := d.(map[string]any); ok {
+			if ns := stringAt(m, "namespace"); ns != "" && ns != u.GetNamespace() {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // staleReady reports a Ready=True written for an older generation than the

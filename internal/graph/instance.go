@@ -382,6 +382,7 @@ func (b *builder) objectNode(o *readmodel.InventoryObject) Node {
 	if o.Access == health.AccessOK {
 		n.Health = objectHealth(o.Health)
 		n.Missing = o.Health.State == health.Missing
+		n.Keep = o.Keep
 		n.EndpointsReady = o.EndpointsReady
 		n.EndpointsUnread = o.EndpointsUnread
 	}

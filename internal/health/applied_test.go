@@ -217,6 +217,22 @@ func TestReadApplied_WhatWaitsOrGoesAwayIsOnItsWay(t *testing.T) {
 	}
 }
 
+// A package that depends on one of another namespace waits for ever, under the
+// same reason, because the controller refuses it.
+func TestReadApplied_ADependencyThatIsNotSupportedIsAFault(t *testing.T) {
+	// Scenario: A dependency that is not supported
+	// Fails when: such a package reads as on its way, or one that names its own namespace reads as failed.
+	for namespace, want := range map[string]AppliedState{"": AppliedStateReconciling, "pkg": AppliedStateReconciling, "other": AppliedStateFailed} {
+		u := controllerObject("ModulePackage", map[string]any{"dependsOn": []any{
+			map[string]any{"name": "first"}, map[string]any{"name": "database", "namespace": namespace},
+		}}, cond("Ready", "False", "DependenciesNotReady"))
+		u.SetNamespace("pkg")
+		if got := ReadApplied(u); got.State != want {
+			t.Errorf("namespace %q: state %s, want %s", namespace, got.State, want)
+		}
+	}
+}
+
 // The reasons that are no fault come after everything that reads before a
 // failed Ready condition, and no other reason goes with them.
 func TestReadApplied_OnlyAWaitIsOnItsWay(t *testing.T) {

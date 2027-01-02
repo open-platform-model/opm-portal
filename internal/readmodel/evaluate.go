@@ -268,12 +268,29 @@ func componentsOf(ev evaluation) []Component {
 			out = append(out, Component{Name: o.Ref.Component, Health: summaries[o.Ref.Component]})
 		}
 		obj := inventoryObject(o)
-		if obj.Access == health.AccessOK && i < len(ev.children) {
-			obj.Children = ev.children[i]
+		if obj.Access == health.AccessOK {
+			if i < len(ev.children) {
+				obj.Children = ev.children[i]
+			}
+			if i < len(ev.entries) {
+				obj.Keep = kept(ev.entries[i].Object)
+			}
 		}
 		out[at].Objects = append(out[at].Objects, obj)
 	}
 	return out
+}
+
+// keepAnnotation marks an object that OPM never deletes, with this exact value.
+const (
+	keepAnnotation = "opmodel.dev/keep"
+	keepValue      = "true"
+)
+
+// kept reports whether u has the keep mark. Any other value does not count: the
+// controller takes only this one.
+func kept(u *unstructured.Unstructured) bool {
+	return u != nil && u.GetAnnotations()[keepAnnotation] == keepValue
 }
 
 // inventoryObject copies an evaluated entry into the view. An entry the

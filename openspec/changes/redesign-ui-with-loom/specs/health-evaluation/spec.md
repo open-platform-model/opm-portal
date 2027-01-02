@@ -28,13 +28,18 @@ retrying while `Reconciling=True`, except for what waits or goes away. Source: p
 
 ### Requirement: What waits or goes away is on its way
 `Ready=False` with the reason `DependenciesNotReady` or `DeletionInProgress` SHALL read Reconciling and not Failed, because a package
-that waits for another one, and an object whose deletion goes on, have no fault of their own. Suspension, a CLI owner and
+that waits for another one in its namespace, and an object whose deletion goes on, have no fault of their own. Suspension, a CLI owner and
 `Stalled=True` SHALL still come first.
 
 #### Scenario: A package that waits for another one
 
 - **WHEN** a ModulePackage has `Ready=False/DependenciesNotReady`
 - **THEN** its applied state is Reconciling with this reason and its message
+
+#### Scenario: A dependency that is not supported
+
+- **WHEN** such a package depends on a package of another namespace, which the controller refuses
+- **THEN** its applied state is Failed
 
 #### Scenario: An app that is being deleted
 
