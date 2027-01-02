@@ -620,6 +620,10 @@ func TestCheckDeploymentRefuses(t *testing.T) {
 			d.Spec.Template.Spec.Containers[0].VolumeMounts = []corev1.VolumeMount{{Name: "logs", MountPath: "/logs"}}
 		}, "mounts volumes"},
 		{"two replicas", func(d *appsv1.Deployment) { d.Spec.Replicas = new(int32(2)) }, "one replica"},
+		{"another ServiceAccount", func(d *appsv1.Deployment) { d.Spec.Template.Spec.ServiceAccountName = "default" }, `ServiceAccount "default"`},
+		{"no ServiceAccount", func(d *appsv1.Deployment) { d.Spec.Template.Spec.ServiceAccountName = "" }, `ServiceAccount ""`},
+		{"another namespace", func(d *appsv1.Deployment) { d.Namespace = "kube-system" }, `namespace "kube-system"`},
+		{"no namespace", func(d *appsv1.Deployment) { d.Namespace = "" }, `namespace ""`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

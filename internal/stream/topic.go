@@ -19,6 +19,9 @@ const (
 	KindInstances Kind = "instances"
 	// KindInstance follows one ModuleInstance: "instance:<namespace>/<name>".
 	KindInstance Kind = "instance"
+	// KindPackages follows the package list: "packages", or
+	// "packages:<namespace>" for one namespace.
+	KindPackages Kind = "packages"
 	// KindPackage follows one ModulePackage: "package:<namespace>/<name>".
 	KindPackage Kind = "package"
 	// KindRegistration follows one TransformerRegistration:
@@ -27,6 +30,9 @@ const (
 	// KindEvents follows the Kubernetes events about an object topic:
 	// "events:<object topic>".
 	KindEvents Kind = "events"
+	// KindActivity follows the merged events of an app and everything its
+	// inventory reaches: "activity:<topic of an instance or a package>".
+	KindActivity Kind = "activity"
 	// KindLog follows one container's log:
 	// "log:<namespace>/<pod>/<container>", or
 	// "log:<namespace>/<pod>/<container>/previous" for the output of the
@@ -40,6 +46,13 @@ const (
 // topic under.
 func InstancesResource() schema.GroupVersionResource {
 	return schema.GroupVersionResource{Group: "opmodel.dev", Version: "v1alpha1", Resource: "moduleinstances"}
+}
+
+// ListResource returns the resource the list topics of kind k list: a
+// producer names list on it, and nothing else, for such a topic. It reports
+// false for a kind that is no list.
+func ListResource(_ Kind) (schema.GroupVersionResource, bool) {
+	return schema.GroupVersionResource{}, false
 }
 
 // maxTopicLen bounds a topic name, well above the longest valid one an

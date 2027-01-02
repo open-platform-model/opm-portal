@@ -168,6 +168,9 @@ type InventoryObject struct {
 	Ref    ObjectRef     `json:"ref"`
 	Access string        `json:"access"`
 	Health *ObjectHealth `json:"health,omitempty"`
+	// Keep: the object stays in the cluster when its app goes; absent
+	// otherwise.
+	Keep bool `json:"keep,omitempty"`
 	// ChildrenUnread: the Pods below this workload could not be read, so its
 	// health is the status rules alone.
 	ChildrenUnread bool       `json:"childrenUnread,omitempty"`
@@ -206,9 +209,11 @@ type InstanceSummary struct {
 	// EffectivePrune is the prune decision the controller reports; absent
 	// when it reports none, and for an instance the CLI owns.
 	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
-	Reconcile      Reconcile       `json:"reconcile"`
-	Health         Health          `json:"health"`
-	InventoryCount int64           `json:"inventoryCount"`
+	// Suspended is spec.suspend as written: true, or absent.
+	Suspended      bool      `json:"suspended,omitempty"`
+	Reconcile      Reconcile `json:"reconcile"`
+	Health         Health    `json:"health"`
+	InventoryCount int64     `json:"inventoryCount"`
 	// InventoryRevision is the controller's status.inventory.revision: the
 	// count of successful applies that wrote an inventory, starting at 1.
 	// Absent when the controller recorded none.
@@ -260,6 +265,28 @@ type Instance struct {
 	History            []HistoryEntry `json:"history"`
 	LastApplied        Digests        `json:"lastApplied"`
 	Components         []Component    `json:"components"`
+	// Revisions are the versions the controller records, newest first;
+	// absent when it records none.
+	Revisions []Revision `json:"revisions,omitempty"`
+}
+
+// Revision is one version of an app that the controller applied. It never
+// carries the settings of that version.
+type Revision struct {
+	Revision  int64      `json:"revision"`
+	Module    Module     `json:"module"`
+	AppliedAt *time.Time `json:"appliedAt,omitempty"`
+	// HealthyAt is when the version was first healthy; absent when it never
+	// was.
+	HealthyAt *time.Time `json:"healthyAt,omitempty"`
+	// RestoredFrom is the version this one brought back.
+	RestoredFrom int64 `json:"restoredFrom,omitempty"`
+	// Restore is the controller's word for what a restore brings back, as it
+	// wrote it.
+	Restore string `json:"restore,omitempty"`
+	// PackageFields names the fields a package set that a restore leaves
+	// out. Absent in-cluster.
+	PackageFields []string `json:"packageFields,omitempty"`
 }
 
 // SourceRef is the source a ModulePackage reads.
@@ -316,10 +343,12 @@ type PackageSummary struct {
 	// EffectivePrune is the prune decision the controller reports; absent
 	// when it reports none.
 	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
-	Reconcile      Reconcile       `json:"reconcile"`
-	Health         Health          `json:"health"`
-	InventoryCount int64           `json:"inventoryCount"`
-	LastAppliedAt  *time.Time      `json:"lastAppliedAt,omitempty"`
+	// Suspended is spec.suspend as written: true, or absent.
+	Suspended      bool       `json:"suspended,omitempty"`
+	Reconcile      Reconcile  `json:"reconcile"`
+	Health         Health     `json:"health"`
+	InventoryCount int64      `json:"inventoryCount"`
+	LastAppliedAt  *time.Time `json:"lastAppliedAt,omitempty"`
 	// ProviderOf are the TransformerRegistrations the package's inventory
 	// holds; absent when it holds none.
 	ProviderOf []ProviderClaim `json:"providerOf,omitempty"`
@@ -629,9 +658,11 @@ type GraphNode struct {
 	Ref   *ObjectRef `json:"ref,omitempty"`
 	// Access: ok, forbidden or notReadable; absent on nodes that stand for
 	// no read.
-	Access  string       `json:"access,omitempty"`
-	Missing bool         `json:"missing,omitempty"`
-	Health  *GraphHealth `json:"health,omitempty"`
+	Access  string `json:"access,omitempty"`
+	Missing bool   `json:"missing,omitempty"`
+	// Keep: the object stays in the cluster when its app goes.
+	Keep   bool         `json:"keep,omitempty"`
+	Health *GraphHealth `json:"health,omitempty"`
 	// Reconcile carries state, reason, message and retrying only.
 	Reconcile       *Reconcile         `json:"reconcile,omitempty"`
 	Owner           string             `json:"owner,omitempty"`

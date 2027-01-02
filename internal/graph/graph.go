@@ -312,7 +312,9 @@ type Node struct {
 	// for no read (a catalog, a module, a group).
 	Access health.Access `json:"access,omitempty"`
 	// Missing: the object was read and does not exist.
-	Missing bool     `json:"missing,omitempty"`
+	Missing bool `json:"missing,omitempty"`
+	// Keep: the object stays in the cluster when its app goes.
+	Keep    bool     `json:"keep,omitempty"`
 	Health  *Health  `json:"health,omitempty"`
 	Applied *Applied `json:"applied,omitempty"`
 

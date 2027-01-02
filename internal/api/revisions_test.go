@@ -129,6 +129,8 @@ func TestStreamHoldsNoEarlierSetting(t *testing.T) {
 	topics := []string{
 		"instances:default", "instance:default/podinfo", "events:instance:default/podinfo",
 		"package:" + readmodeltest.RevisionsPackageNamespace + "/" + readmodeltest.RevisionsPackageName,
+		"packages", "packages:" + readmodeltest.RevisionsPackageNamespace, podinfoActivity,
+		"activity:package:" + readmodeltest.RevisionsPackageNamespace + "/" + readmodeltest.RevisionsPackageName,
 	}
 	c, res := openStream(t, ts, strings.Join(topics, ","))
 	if c == nil {

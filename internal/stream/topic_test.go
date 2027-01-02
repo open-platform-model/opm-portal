@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 func TestParseTopicAccepts(t *testing.T) {
@@ -16,12 +18,17 @@ func TestParseTopicAccepts(t *testing.T) {
 		{"platform", KindPlatform, "", ""},
 		{"instances", KindInstances, "", ""},
 		{"instances:team-a", KindInstances, "team-a", ""},
+		{"packages", KindPackages, "", ""},
+		{"packages:team-a", KindPackages, "team-a", ""},
 		{"instance:apps/blog", KindInstance, "apps", "blog"},
 		{"instance:apps/blog.v2", KindInstance, "apps", "blog.v2"},
 		{"package:apps/stack", KindPackage, "apps", "stack"},
 		{"registration:backup.k8up", KindRegistration, "", "backup.k8up"},
 		{"events:instance:apps/blog", KindEvents, "", ""},
 		{"events:platform", KindEvents, "", ""},
+		{"activity:instance:apps/blog", KindActivity, "", ""},
+		{"activity:instance:apps/blog.v2", KindActivity, "", ""},
+		{"activity:package:apps/stack", KindActivity, "", ""},
 		{"log:apps/blog-0/server", KindLog, "apps", "blog-0"},
 		{"log:apps/blog-0/server/previous", KindLog, "apps", "blog-0"},
 	}
@@ -48,6 +55,10 @@ func TestParseTopicRefuses(t *testing.T) {
 		"pods:*",
 		"instances:*",
 		"instances:",
+		"packages:*",
+		"packages:",
+		"packages:Apps",
+		"packages:apps/stack",
 		"instance:apps",
 		"instance:apps/",
 		"instance:/blog",
@@ -59,8 +70,24 @@ func TestParseTopicRefuses(t *testing.T) {
 		"events",
 		"events:",
 		"events:instances",
+		"events:packages",
+		"events:packages:apps",
+		"events:activity:instance:apps/blog",
 		"events:events:platform",
 		"events:log:apps/p/c",
+		"activity",
+		"activity:",
+		"activity:platform",
+		"activity:registration:backup.k8up",
+		"activity:instances",
+		"activity:instances:apps",
+		"activity:packages",
+		"activity:packages:apps",
+		"activity:instance:apps",
+		"activity:instance:apps/*",
+		"activity:events:instance:apps/blog",
+		"activity:activity:instance:apps/blog",
+		"activity:log:apps/p/c",
 		"log:apps/p",
 		"log:apps/p/c/d",
 		"log:apps/p/c/current",
@@ -106,6 +133,44 @@ func TestTopicRef(t *testing.T) {
 	prev, _ := ParseTopic("log:apps/blog-0/server/previous")
 	if prev.Container() != "server" || !prev.Previous() || prev == logTopic {
 		t.Errorf("previous topic = %+v, want container server, previous, distinct from the live topic", prev)
+	}
+}
+
+// The merged events of an app name the app they are about, as its own events
+// do, and the two are topics of their own.
+func TestActivityTopicRef(t *testing.T) {
+	// Scenario: A new event of a Pod
+	// Fails when: a topic of merged events loses the kind, the namespace or the name of its app, or is the same topic as the app's own events.
+	for in, want := range map[string]Kind{"instance:apps/blog": KindInstance, "package:apps/stack": KindPackage} {
+		t.Run(in, func(t *testing.T) {
+			activity, err := ParseTopic("activity:" + in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ref, ok := activity.Ref()
+			if !ok || ref.Kind() != want || ref.String() != in {
+				t.Errorf("Ref() = %v (%s), %v, want %s", ref, ref.Kind(), ok, in)
+			}
+			if own := mustTopic(t, "events:"+in); own == activity {
+				t.Error("the merged events and the app's own events are one topic")
+			}
+		})
+	}
+}
+
+// Only the two lists have a resource they list, each its own.
+func TestListResource(t *testing.T) {
+	// Requirement: The list of packages is a topic, under the list grant on ModulePackages alone.
+	// Fails when: a list topic names another resource than the one it lists, or a topic that is no list names one.
+	for k, want := range map[Kind]schema.GroupVersionResource{KindInstances: instancesGVR, KindPackages: packagesGVR} {
+		if got, ok := ListResource(k); !ok || got != want {
+			t.Errorf("ListResource(%s) = %v, %v, want %v", k, got, ok, want)
+		}
+	}
+	for _, k := range []Kind{"", KindPlatform, KindInstance, KindPackage, KindRegistration, KindEvents, KindActivity, KindLog, "pods"} {
+		if got, ok := ListResource(k); ok || !got.Empty() {
+			t.Errorf("ListResource(%q) = %v, %v, want none", k, got, ok)
+		}
 	}
 }
 

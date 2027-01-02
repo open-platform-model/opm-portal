@@ -3,6 +3,7 @@ package health
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
@@ -180,6 +181,68 @@ func TestReadApplied_AMissingRightIsANote(t *testing.T) {
 			}
 			if !reflect.DeepEqual(notes, tt.notes) {
 				t.Errorf("notes %v, want %v", notes, tt.notes)
+			}
+		})
+	}
+}
+
+// Something that waits for another package, or whose deletion goes on, has no
+// fault of its own.
+func TestReadApplied_WhatWaitsOrGoesAwayIsOnItsWay(t *testing.T) {
+	// Scenarios: A package that waits for another one; An app that is being deleted
+	// Fails when: one of the two reasons reads Failed for a kind, or loses its reason, its message or its time, or is marked as retrying.
+	since := time.Date(2026, 10, 4, 13, 41, 11, 0, time.UTC)
+	for _, kind := range []string{"ModuleInstance", "ModulePackage", "Platform", "TransformerRegistration"} {
+		for _, reason := range []string{"DependenciesNotReady", "DeletionInProgress"} {
+			for name, more := range map[string][]map[string]any{
+				"alone":                    nil,
+				"with Reconciling=True":    {cond("Reconciling", "True", reason)},
+				"with another reconciling": {cond("Reconciling", "True", "Progressing")},
+			} {
+				t.Run(kind+"/"+reason+"/"+name, func(t *testing.T) {
+					conds := append([]map[string]any{cond("Ready", "False", reason)}, more...)
+					got := ReadApplied(controllerObject(kind, nil, conds...))
+					if got.State != AppliedStateReconciling || got.State.IsFault() {
+						t.Errorf("state %s (a fault: %v), want %s", got.State, got.State.IsFault(), AppliedStateReconciling)
+					}
+					if got.Reason != reason || got.Message != reason+" message" || !got.Since.Equal(since) {
+						t.Errorf("reason %q, message %q, since %v, want those of the Ready condition", got.Reason, got.Message, got.Since)
+					}
+					if got.Retrying {
+						t.Error("marked as retrying, and nothing failed")
+					}
+				})
+			}
+		}
+	}
+}
+
+// The reasons that are no fault come after everything that reads before a
+// failed Ready condition, and no other reason goes with them.
+func TestReadApplied_OnlyAWaitIsOnItsWay(t *testing.T) {
+	// Scenarios: A deletion that does not end; CLI-owned instance; Apply failed and retrying; Package without a source
+	// Fails when: a waiting reason hides a suspension, a CLI owner or a stall, or another reason of Ready=False is no longer a failure.
+	suspend := map[string]any{"suspend": true}
+	tests := []struct {
+		name string
+		obj  *unstructured.Unstructured
+		want AppliedState
+	}{
+		{"suspended while it waits", controllerObject("ModulePackage", suspend, cond("Ready", "False", "DependenciesNotReady")), AppliedStateSuspended},
+		{"suspended while it goes away", controllerObject("ModuleInstance", suspend, cond("Ready", "False", "DeletionInProgress"), cond("Reconciling", "True", "DeletionInProgress")), AppliedStateSuspended},
+		{"the cli owns it", controllerObject("ModuleInstance", map[string]any{"owner": "cli"}, cond("Ready", "False", "DeletionInProgress")), AppliedStateManagedExternally},
+		{"stalled while it waits", controllerObject("ModulePackage", nil, cond("Ready", "False", "DependenciesNotReady"), cond("Stalled", "True", "DependenciesNotReady")), AppliedStateStalled},
+		{"a deletion that does not end", controllerObject("ModuleInstance", nil, cond("Ready", "False", "DeletionBlocked"), cond("Stalled", "True", "DeletionBlocked")), AppliedStateStalled},
+		{"a blocked deletion before it is stalled", controllerObject("ModuleInstance", nil, cond("Ready", "False", "DeletionBlocked")), AppliedStateFailed},
+		{"an apply that failed", controllerObject("ModuleInstance", nil, cond("Ready", "False", "ApplyFailed"), cond("Reconciling", "True", "DependenciesNotReady")), AppliedStateFailed},
+		{"a source that is not ready", controllerObject("ModulePackage", nil, cond("Ready", "False", "SourceNotReady")), AppliedStateFailed},
+		{"no reason", controllerObject("ModulePackage", nil, cond("Ready", "False", "")), AppliedStateFailed},
+		{"an unknown kind", controllerObject("Widget", nil, cond("Ready", "False", "DependenciesNotReady")), AppliedStateUnknown},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ReadApplied(tt.obj); got.State != tt.want {
+				t.Errorf("state %s, want %s", got.State, tt.want)
 			}
 		})
 	}

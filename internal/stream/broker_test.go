@@ -600,6 +600,87 @@ func TestAListTopicIsRefusedWithoutTheListGrant(t *testing.T) {
 	})
 }
 
+// The lists of packages are gated by the list grant on ModulePackages alone:
+// one review for each topic and none for an item, whoever may list instances.
+func TestAPackageListTopicFollowsItsListGrant(t *testing.T) {
+	// Scenario: One namespace
+	// Fails when: the list of packages is refused to somebody who may list packages and nothing else, is given to somebody who may list only instances, asks for each item, or gives out a package of another namespace.
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, Options{}, "alice", "bob")
+		e.policy.set("alice", func(a authorizationv1.ResourceAttributes) (bool, error) {
+			return a.Namespace == "team-a" && a.Verb == "list" && a.Resource == "modulepackages", nil
+		})
+		e.policy.set("bob", func(a authorizationv1.ResourceAttributes) (bool, error) {
+			return a.Verb == "list" && a.Resource == "moduleinstances", nil
+		})
+		all, teamA := mustTopic(t, "packages"), mustTopic(t, "packages:team-a")
+		for _, tp := range []Topic{all, teamA} {
+			e.prod.upsert(t, tp, packageItem("team-a", "one", 1))
+		}
+
+		a := e.open(session("alice"), "packages", "packages:team-a")
+		b := e.open(session("bob"), "packages", "packages:team-a")
+		for i := 2; i <= 50; i++ {
+			e.prod.upsert(t, all, packageItem("team-a", "one", i))
+			e.prod.upsert(t, teamA, packageItem("team-a", "one", i))
+		}
+		e.prod.upsert(t, teamA, packageItem("team-b", "two", 51))
+		synctest.Wait()
+
+		if n := e.policy.count(); n != 4 {
+			t.Errorf("%d reviews sent, want 4 (one per topic and caller, none per item)", n)
+		}
+		saw, closed := delivered(t, a.rec.take())
+		if want := []string{"packages " + CodeForbidden}; !slices.Equal(closed, want) {
+			t.Errorf("alice's closings = %v, want %v", closed, want)
+		}
+		if want := slices.Repeat([]string{"packages:team-a team-a/one"}, 50); !slices.Equal(saw, want) {
+			t.Errorf("alice saw %v, want team-a/one 50 times on packages:team-a", saw)
+		}
+		saw, closed = delivered(t, b.rec.take())
+		if want := []string{"packages " + CodeForbidden, "packages:team-a " + CodeForbidden}; !slices.Equal(closed, want) || len(saw) != 0 {
+			t.Errorf("bob, who may list only instances, saw %v and was closed %v, want nothing and %v", saw, closed, want)
+		}
+	})
+}
+
+// The merged events of an app need the reads of the app's own events: get on
+// the app, and the list of events where they live. Each is asked for, and
+// losing one closes the topic.
+func TestAnActivityTopicNeedsTheReadsOfTheEvents(t *testing.T) {
+	// Scenario: A caller who may not list events
+	// Fails when: the merged events are given to somebody who may not read the app, or may not list events there.
+	for _, tc := range []struct {
+		name    string
+		refused string
+	}{
+		{"both", ""},
+		{"no events", "events"},
+		{"no instance", "moduleinstances"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := newEnv(t, Options{}, "alice")
+				e.policy.set("alice", func(a authorizationv1.ResourceAttributes) (bool, error) {
+					return a.Namespace == "apps" && a.Resource != tc.refused, nil
+				})
+				name := "activity:instance:apps/blog"
+				it := instItem("apps", "blog", 1)
+				it.Attrs = authz.Attributes{Verb: "list", Resource: eventsGVR, Namespace: "apps"}
+				e.prod.seed(mustTopic(t, name), "events", it)
+				saw, closed := delivered(t, e.open(session("alice"), name).rec.take())
+				wantSaw, wantClosed := []string{name + " apps/blog"}, []string(nil)
+				if tc.refused != "" {
+					wantSaw, wantClosed = nil, []string{name + " " + CodeForbidden}
+				}
+				if !slices.Equal(saw, wantSaw) || !slices.Equal(closed, wantClosed) {
+					t.Errorf("saw %v, closed %v, want %v and %v", saw, closed, wantSaw, wantClosed)
+				}
+			})
+		})
+	}
+}
+
 // An identity the authorizer does not serve is refused a list topic when it
 // asks for it, as it is refused a GET list.
 func TestAListTopicClosesForAnIdentityTheAuthorizerDoesNotServe(t *testing.T) {
@@ -857,6 +938,9 @@ func TestAListTopicNeedsExactlyItsListRead(t *testing.T) {
 		f(&a)
 		return a
 	}
+	packages := func(ns string) authz.Attributes {
+		return authz.Attributes{Verb: "list", Resource: packagesGVR, Namespace: ns}
+	}
 	cases := []struct {
 		name  string
 		topic string
@@ -874,6 +958,15 @@ func TestAListTopicNeedsExactlyItsListRead(t *testing.T) {
 		{"a name", "instances:team-a", []authz.Attributes{with(list("team-a"), func(a *authz.Attributes) { a.Name = "one" })}, false},
 		{"two reads", "instances:team-a", []authz.Attributes{list("team-a"), list("team-a")}, false},
 		{"wrong resource", "instances:team-a", []authz.Attributes{with(list("team-a"), func(a *authz.Attributes) { a.Resource = packagesGVR })}, false},
+		{"packages, cluster-wide list", "packages", []authz.Attributes{packages("")}, true},
+		{"packages, namespace list", "packages:team-a", []authz.Attributes{packages("team-a")}, true},
+		{"packages, namespace list for the cluster-wide topic", "packages", []authz.Attributes{packages("team-a")}, false},
+		{"packages, cluster-wide list for a namespace topic", "packages:team-a", []authz.Attributes{packages("")}, false},
+		{"packages, another namespace", "packages:team-a", []authz.Attributes{packages("team-b")}, false},
+		{"packages, get, not list", "packages:team-a", []authz.Attributes{with(packages("team-a"), func(a *authz.Attributes) { a.Verb = "get" })}, false},
+		{"packages, a name", "packages:team-a", []authz.Attributes{with(packages("team-a"), func(a *authz.Attributes) { a.Name = "one" })}, false},
+		{"packages, two reads", "packages:team-a", []authz.Attributes{packages("team-a"), list("team-a")}, false},
+		{"packages, the list of instances", "packages", []authz.Attributes{list("")}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
