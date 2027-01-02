@@ -4,7 +4,8 @@ Usage: python3 tabs.py <browser> <site URL>
 
 The site (serveStaleSite in cmd/opm-portal/browser_test.go) is the UI over the F1 capture with a stream
 that this script drives, and POST /ctl/render picks what the cluster holds: ok (F1), broken (the image of
-default/podinfo cannot be pulled) or more (F1 and a package whose claim is refused). Nothing here leaves the
+default/podinfo cannot be pulled), happened (F1 with one more event of a Pod of podinfo) or more (F1 and a
+package whose claim is refused). Nothing here leaves the
 machine: a link to the documentation is read and not followed. Each part prints one line for each check and
 runs on its own, so a run names every part that fails; the exit code is 1 when one did.
 
@@ -18,7 +19,7 @@ buttons     "Before the restart" follows the other log and back, and the wrap br
             whether it is pressed, and works with the keyboard.
 container   Another container in the field is another log, without a reload, and the first is let go.
 events      From an event to all events of its object, and a type, without a reload. A new event comes in
-            and changes the number on the tab, and the focus stays.
+            and changes the number on the tab, and the focus stays. An event of a Pod comes in the same way.
 provider    From Providers to the provider, to an app that uses it, and back, without a reload.
 catalog     From Catalogs to a catalog, its contents and who uses it. The links to the documentation open a
             page of their own that learns nothing of this one.
@@ -381,9 +382,29 @@ class Run:
         page.locator("#events select[name=type]").focus()
         try:
             self.ctl("render", mode="broken")
-            self.changed("events:instance:default/podinfo")
+            self.changed("activity:instance:default/podinfo")
             self.until(lambda: page.evaluate(count) != str(total), "the number on the tab to change")
             self.check(self.same() and page.evaluate("document.activeElement.name") == "type" and self.query().get("type") == ["Warning"], f"new events come in ({page.evaluate(count)}), and the filter and the focus stay")
+        finally:
+            self.render("ok")
+
+    def pod_event(self):
+        """A Pod of the app gets an event: only the topic of the events of all its objects tells of it."""
+        self.render("ok")
+        page = self.open(PATH + "?tab=events")
+        rows = page.locator("#events tbody tr[data-type]")
+        self.need("#events tbody tr[data-type]", "table of events")
+        self.live()
+        self.stay()
+        total = rows.count()
+        count = "() => document.getElementById('count-events').textContent.trim()"
+        self.check(page.locator("#events tbody tr", has_text="NewReason").count() == 0, "before, the event is not there")
+        try:
+            self.ctl("render", mode="happened")
+            self.changed("activity:instance:default/podinfo")
+            self.until(lambda: page.locator("#events tbody tr", has_text="NewReason").count() == 1, "the event of the Pod")
+            self.until(lambda: page.evaluate(count) == str(total + 1), "the number on the tab to follow")
+            self.check(self.same() and rows.count() == total + 1, f"it stands in the table without a reload ({rows.count()} lines, {page.evaluate(count)} on the tab)")
         finally:
             self.render("ok")
 
@@ -454,7 +475,7 @@ class Run:
         self.check(page.locator("aside#details .code").count() == 1 and "kind: Deployment" in page.inner_text("aside#details"), f"the old address of a YAML leads to {page.url}")
 
     def all(self):
-        for name, part in (("contrast", self.contrast), ("log", self.log), ("buttons", self.buttons), ("container", self.container), ("events", self.events),
+        for name, part in (("contrast", self.contrast), ("log", self.log), ("buttons", self.buttons), ("container", self.container), ("events", self.events), ("pod_event", self.pod_event),
                            ("provider", self.provider), ("catalog", self.catalog), ("plain", self.plain), ("old", self.old)):
             self.part, before, self.ok = name, self.ok, True
             try:

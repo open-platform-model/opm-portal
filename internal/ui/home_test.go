@@ -347,7 +347,7 @@ func TestHomeOnF1(t *testing.T) {
 			t.Errorf("the row of the claim has the message %q, want %q", contextOf(row), want)
 		}
 	}
-	if !follows(h.wrong, "instances") || !follows(h.wrong, platformTopic) {
+	if !follows(h.wrong, "instances") || !follows(h.wrong, "packages") || !follows(h.wrong, platformTopic) {
 		t.Error("what is wrong does not follow the apps and the Platform")
 	}
 }
@@ -829,12 +829,13 @@ func (h home) tallies() (order []string, tallies map[string]*html.Node) {
 }
 
 // checkTallies: each group with its circle and its word, and a number that is
-// as long as the list that it opens.
+// as long as the list that it opens. "Changed by hand" is no state, so it has a
+// picture that is no circle.
 func checkTallies(t *testing.T, what string, s *site, h home, want map[string]int) {
 	t.Helper()
 	order, tallies := h.tallies()
 	var names []string
-	circles := map[string]string{"wrong": "error", "unknown": "unknown", "working": "work", "suspended": "stopped", "fine": "done"}
+	circles := map[string]string{"wrong": "error", "unknown": "unknown", "working": "work", "changed": "", "suspended": "stopped", "fine": "done"}
 	for _, g := range groupNames {
 		n, shown := want[g.value]
 		if !shown {
@@ -851,6 +852,9 @@ func checkTallies(t *testing.T, what string, s *site, h home, want map[string]in
 		}
 		if got := attr(firstNode(a, isCircle), "data-state"); got != circles[g.value] || !strings.Contains(wordsOf(a), g.words) {
 			t.Errorf("%s: the group %s has the circle %q and reads %q", what, g.value, got, wordsOf(a))
+		}
+		if firstNode(a, isTag("svg")) == nil {
+			t.Errorf("%s: the group %s has no picture", what, g.value)
 		}
 		to := attr(a, "href")
 		if to != "/installed?state="+g.value {
@@ -881,12 +885,12 @@ func TestHomeCountsTheAppsInGroups(t *testing.T) {
 	}
 	f1 := newSite(t, apitest.F1(t), apitest.AllowAll)
 	h = homeAt(t, f1, "/")
-	checkTallies(t, "F1", f1, h, map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 6})
+	checkTallies(t, "F1", f1, h, map[string]int{"wrong": 1, "working": 0, "changed": 0, "suspended": 0, "fine": 6})
 	if linkSaying(h.groups, "All 7") == nil {
 		t.Errorf("F1: no link says \"All 7\": %s", wordsOf(h.groups))
 	}
-	if !follows(h.groups, "instances") {
-		t.Error("the groups do not follow the apps")
+	if !follows(h.groups, "instances") || !follows(h.groups, "packages") {
+		t.Errorf("the groups do not follow the apps, only %q", attr(h.groups, "data-follow"))
 	}
 	if lockOn(h.groups) != nil {
 		t.Errorf("F1: a lock stands at the groups: %s", wordsOf(h.groups))
@@ -897,8 +901,8 @@ func TestHomeCountsTheAppsInGroups(t *testing.T) {
 // read, and the page says which one is not among them.
 func TestHomeCountsWhatMayBeRead(t *testing.T) {
 	f1 := apitest.F1(t)
-	onlyPackages := map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 0}
-	onlyInstances := map[string]int{"wrong": 0, "working": 0, "suspended": 0, "fine": 6}
+	onlyPackages := map[string]int{"wrong": 1, "working": 0, "changed": 0, "suspended": 0, "fine": 0}
+	onlyInstances := map[string]int{"wrong": 0, "working": 0, "changed": 0, "suspended": 0, "fine": 6}
 	for name, tc := range map[string]struct {
 		s      *site
 		want   map[string]int
@@ -952,7 +956,7 @@ func TestLatelyTellsTheLaterRecord(t *testing.T) {
 	s := installedOf(t, apitest.AllowAll,
 		app("a", "was-applied", "Applied", "Degraded", recorded(ago(40*time.Minute), ago(50*time.Minute))),
 		app("a", "failed", "Failed", "Healthy", recorded(ago(time.Hour), ago(5*time.Minute)), retries),
-		app("a", "sleeps", "Suspended", "Healthy", recorded(ago(3*time.Hour), ago(20*time.Minute))),
+		app("a", "sleeps", "Suspended", "Healthy", bySpec, recorded(ago(3*time.Hour), ago(20*time.Minute))),
 		app("a", "by-hand", "ManagedExternally", "Healthy", byCLI, recorded(ago(30*time.Minute), ago(2*time.Hour))),
 		app("a", "first-try", "Reconciling", "Unknown", recorded(never, ago(time.Minute))),
 		app("a", "nothing", "Applied", "Healthy", recorded(never, never)),
@@ -1009,7 +1013,7 @@ func TestLatelyHasEightLines(t *testing.T) {
 	if !slices.Equal(got, want[:8]) {
 		t.Errorf("the lines are %q, want %q", got, want[:8])
 	}
-	if !follows(h.lately, "instances") {
+	if !follows(h.lately, "instances") || !follows(h.lately, "packages") {
 		t.Error("the lines do not follow the apps")
 	}
 }

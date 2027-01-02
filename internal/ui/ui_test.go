@@ -415,17 +415,17 @@ func text(n *html.Node) string {
 func TestPagesDeclareTheirTopics(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	for path, want := range map[string]string{
-		"/":                                    "platform instances events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture",
-		"/installed":                           "instances platform",
-		"/installed?namespace=web":             "instances platform", // the lists are read for every namespace (installed-23)
-		"/installed?namespace=Not_A_Label":     "instances platform",
-		"/providers":                           "instances platform",
-		"/catalogs":                            "instances platform",
-		"/nope":                                "instances platform",
-		"/instances/default/podinfo":           "instance:default/podinfo events:instance:default/podinfo platform instances",
-		"/packages/pkg/podinfo":                "package:pkg/podinfo events:package:pkg/podinfo platform instances",
-		"/instances/default/podinfo?tab=graph": "instance:default/podinfo events:instance:default/podinfo platform instances",
-		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo events:package:pkg/podinfo platform instances",
+		"/":                                    "platform instances packages events:platform events:registration:default.backup-provider events:registration:default.refused-claim-fixture",
+		"/installed":                           "instances packages platform",
+		"/installed?namespace=web":             "instances packages platform", // the lists are read for every namespace (installed-23)
+		"/installed?namespace=Not_A_Label":     "instances packages platform",
+		"/providers":                           "instances packages platform",
+		"/catalogs":                            "instances packages platform",
+		"/nope":                                "instances packages platform",
+		"/instances/default/podinfo":           "instance:default/podinfo activity:instance:default/podinfo platform instances packages",
+		"/packages/pkg/podinfo":                "package:pkg/podinfo activity:package:pkg/podinfo platform instances packages",
+		"/instances/default/podinfo?tab=graph": "instance:default/podinfo activity:instance:default/podinfo platform instances packages",
+		"/packages/pkg/podinfo?tab=graph":      "package:pkg/podinfo activity:package:pkg/podinfo platform instances packages",
 	} {
 		body := s.get(t, path).body
 		got, all := strings.Fields(attr(findByID(parsed(t, body), "main"), "data-topics")), strings.Fields(want)
@@ -587,8 +587,10 @@ func checkDefaultOnly(t *testing.T, s *site) {
 	if !strings.HasPrefix(shown, "3 of 3") {
 		t.Errorf("the head says %q; want 3 of 3", shown)
 	}
-	if got := attr(findByID(parsed(t, res.body), "shown"), "data-follow"); got != "instances:default" {
-		t.Errorf("the count follows %q; want instances:default", got)
+	got := strings.Fields(attr(findByID(parsed(t, res.body), "shown"), "data-follow"))
+	slices.Sort(got)
+	if want := []string{"instances:default", "packages:default"}; !slices.Equal(got, want) {
+		t.Errorf("the count follows %q; want %q", got, want)
 	}
 	checkCountsInside(t, selects, 3)
 	if got, want := selects["kind"], []string{"instance|Instance (3)", "package|Package (0)"}; len(got) != 4 || !slices.Equal(got[1:3], want) {
@@ -688,8 +690,11 @@ func TestInstalledTotalCoversEveryNamespace(t *testing.T) {
 	// The namespace-only reader reads each kind in the namespace asked and
 	// follows its stream; the others follow every namespace.
 	ns := newSite(t, apitest.F1(t), onlyInDefault("moduleinstances", "modulepackages"))
-	if body := ns.get(t, "/installed?namespace=default").body; !slices.Contains(strings.Fields(attr(findByID(parsed(t, body), "main"), "data-topics")), "instances:default") {
-		t.Error("the scoped fallback does not follow instances:default")
+	topics := strings.Fields(attr(findByID(parsed(t, ns.get(t, "/installed?namespace=default").body), "main"), "data-topics"))
+	for _, want := range []string{"instances:default", "packages:default"} {
+		if !slices.Contains(topics, want) {
+			t.Errorf("the scoped fallback does not follow %s, only %q", want, topics)
+		}
 	}
 	// Both lists locked for every namespace and no namespace named: both
 	// render locked, the namespace is a field to type into, and no option

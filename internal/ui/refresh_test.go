@@ -124,8 +124,8 @@ func TestANewEventChangesTheCountAndNoTab(t *testing.T) {
 	// An event of the app itself stands in the feed that the tab opens with.
 	more := withAnotherEvent(t, objs, "ModuleInstance", "podinfo")
 	for _, tc := range []struct{ page, topic string }{
-		{podinfoPage + "?tab=conditions", "events:instance:default/podinfo"},
-		{podinfoPage + "?tab=events", "events:instance:default/podinfo"},
+		{podinfoPage + "?tab=conditions", "activity:instance:default/podinfo"},
+		{podinfoPage + "?tab=events", "activity:instance:default/podinfo"},
 	} {
 		before, after := newSite(t, objs, apitest.AllowAll).get(t, tc.page).body, newSite(t, more, apitest.AllowAll).get(t, tc.page).body
 		labels, open, _ := stripOf(t, before)

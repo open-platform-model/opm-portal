@@ -187,7 +187,7 @@ func TestEachTabHasItsPart(t *testing.T) {
 			t.Errorf("#%s is named %q, want a name that begins with the tab", tab, name)
 		}
 		// Of events the page learns on a topic of their own.
-		if topic := "instance:default/backup-provider"; !follows(n, topic) && (tab != "events" || !follows(n, "events:"+topic)) {
+		if topic := "instance:default/backup-provider"; !follows(n, topic) && (tab != "events" || !follows(n, "activity:"+topic)) {
 			t.Errorf("#%s does not follow the app: %q", tab, attr(n, "data-follow"))
 		}
 		doc := parsed(t, s.get(t, providerPage+"?tab="+tab).body)
@@ -526,7 +526,7 @@ func TestTheTabEventsCarriesACount(t *testing.T) {
 				}
 			}
 			n := findByID(parsed(t, body), "count-events")
-			if n == nil || !strings.Contains(attr(n, "data-follow"), "events:") {
+			if n == nil || !strings.Contains(attr(n, "data-follow"), "activity:") {
 				t.Errorf("%s%s: the count follows no events", page, q)
 			}
 		}

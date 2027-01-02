@@ -19,6 +19,8 @@ mark        The words beside the title say "read live" while the stream is open,
 live        A second app breaks: the heading and the number of its group follow, its row comes, the rows that
             were there keep their order, and what is folded open stays open. One that is well again loses its
             row. The next load has the order of the server.
+packages    A package breaks: its row, its group and the number beside Home follow the list of the packages
+            alone, without a reload. On Installed it goes to the group of what is wrong in the same way.
 side        The number beside Home goes up while the page of a catalog is open, with no load of the page,
             and stays right after a move.
 groups      A press on each group opens a list that is as long as its number, in the same frame.
@@ -168,6 +170,10 @@ class Run:
         """Says on the stream that the apps changed."""
         self.ctl("send", frame='event: upsert\ndata: {"topic":"instances","kind":"ModuleInstance","namespace":"default","name":"podinfo"}')
 
+    def package_changed(self):
+        """Says on the stream that a package changed, and nothing of the instances."""
+        self.ctl("send", frame='event: upsert\ndata: {"topic":"packages","kind":"ModulePackage","namespace":"pkg","name":"provider"}')
+
     def render(self, mode):
         """Picks what the cluster holds. The open page does not know of it until changed()."""
         if self.page is None:
@@ -305,6 +311,32 @@ class Run:
         page.reload(wait_until="load")
         self.check(self.state()["keys"] == [BROKEN, FIRST, CLAIM], f"the next load has the order of Installed ({self.state()['keys']})")
 
+    def packages(self):
+        self.render("ok")
+        page = self.open()
+        self.need("#wrong [data-keep-order]", "list of what is wrong")
+        self.live()
+        self.same()
+        start = self.state()
+        self.check(start["tallies"].get("wrong") == "1" and start["side"] == "2" and LATER not in start["keys"], f"before, one app is wrong ({start['tallies']}, {start['side']!r} beside Home)")
+        self.render("more")
+        self.package_changed()
+        self.until(lambda: LATER in self.state()["keys"], "the row of the package that broke")
+        now = self.state()
+        self.check(now["tallies"].get("wrong") == "2" and now["heading"] == "3 things are wrong", f"the groups and the heading follow ({now['tallies']}, {now['heading']!r})")
+        self.until(lambda: self.state()["side"] == "3", "the number beside Home to go up")
+        self.check(page.evaluate("window.__same") == 1, "without a reload")
+        self.render("ok")
+        page = self.open("/installed")
+        self.live()
+        self.same()
+        row = f'#list tr[data-key="{LATER}"]'
+        self.check(page.locator(row).count() == 0, "before, the package is not on Installed")
+        self.render("more")
+        self.package_changed()
+        self.until(lambda: page.locator(row).count() == 1, "the row of the package on Installed")
+        self.check(page.locator(row).get_attribute("data-group") == "wrong" and page.evaluate("window.__same") == 1, "its row comes in the group of what is wrong, without a reload")
+
     def side(self):
         self.render("ok")
         page = self.open(OPM)
@@ -376,7 +408,7 @@ class Run:
             self.check(page.evaluate("location.search") == "", f"a press on {title} brings no filter ({page.evaluate('location.search')!r})")
 
     def all(self):
-        for name, part in (("contrast", self.contrast), ("sizes", self.sizes), ("plain", self.plain), ("mark", self.mark), ("live", self.follow), ("side", self.side),
+        for name, part in (("contrast", self.contrast), ("sizes", self.sizes), ("plain", self.plain), ("mark", self.mark), ("live", self.follow), ("packages", self.packages), ("side", self.side),
                            ("groups", self.groups), ("events", self.events), ("remembered", self.remembered)):
             self.part, before, self.ok = name, self.ok, True
             try:

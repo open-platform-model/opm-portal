@@ -186,7 +186,7 @@ func TestAPlatformThatMayNotBeRead(t *testing.T) {
 	says(t, "the part", lockOn(h.platform), "Platform")
 	saysNot(t, "the part", h.platform, "0 in use", "0 accepted", "there is no platform")
 	checkWrong(t, "the apps", h, packageKey)
-	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 6})
+	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "changed": 0, "suspended": 0, "fine": 6})
 	// One that does not answer is not there either, and is not locked.
 	h = homeAt(t, mount(t, failing(apitest.New(t, apitest.F1(t), apitest.AllowAll), "/platform")), "/")
 	says(t, "a Platform that does not answer", h.platform, "did not answer")
@@ -222,7 +222,7 @@ func TestAClusterWithoutAPlatform(t *testing.T) {
 	if lockOn(h.platform) != nil || firstNode(h.platform, func(n *html.Node) bool { return attr(n, "data-by") == "error" }) != nil {
 		t.Errorf("a cluster without a Platform shows a lock or an error: %s", wordsOf(h.platform))
 	}
-	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "suspended": 0, "fine": 6})
+	checkTallies(t, "the apps", s, h, map[string]int{"wrong": 1, "working": 0, "changed": 0, "suspended": 0, "fine": 6})
 }
 
 // --- its conditions ---

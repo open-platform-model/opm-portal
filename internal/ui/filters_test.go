@@ -246,7 +246,7 @@ func TestFilterSpecListsFixedValuesOnly(t *testing.T) {
 		}
 	}
 	// The browser drops a remembered state that is none of these.
-	for _, want := range []string{"wrong", "unknown", "working", "suspended", "fine", "controller:Failed", "health:Degraded"} {
+	for _, want := range []string{"wrong", "unknown", "working", "changed", "suspended", "fine", "controller:Failed", "health:Degraded"} {
 		if got := spec["installed"].Params["state"]; !slices.Contains(got, want) {
 			t.Errorf("installed state = %v; want %s among the fixed values", got, want)
 		}

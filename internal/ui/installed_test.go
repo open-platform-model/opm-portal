@@ -77,6 +77,22 @@ var lockedClaim = v1.ProviderClaim{Registration: "reg", Access: v1.AccessForbidd
 func byCLI(it *v1.InstanceSummary)        { it.Owner = "cli" }
 func neverApplied(it *v1.InstanceSummary) { it.LastAppliedAt = nil }
 
+// bySpec is an app that asks for its suspension itself. Without it the
+// namespace suspends the app.
+func bySpec(it *v1.InstanceSummary) { it.Suspended = true }
+
+// drifts gives an instance the condition Drifted, as the lists carry it.
+func drifts(status, reason string) func(*v1.InstanceSummary) {
+	return func(it *v1.InstanceSummary) {
+		it.Reconcile.Notes = append(it.Reconcile.Notes, v1.Condition{Type: "Drifted", Status: status, Reason: reason})
+	}
+}
+
+// waitsFor gives a package the reason for which it waits for another one.
+func waitsFor(reason string) func(*v1.PackageSummary) {
+	return func(it *v1.PackageSummary) { it.Reconcile.Reason = reason }
+}
+
 // answering serves docs, by their path below the cluster, before api.
 func answering(t *testing.T, api http.Handler, docs map[string]any) http.Handler {
 	t.Helper()
@@ -368,6 +384,7 @@ func TestInstalledListsWhatIsWrongFirst(t *testing.T) {
 	s := installedOf(t, apitest.AllowAll,
 		app("a", "fine", "Applied", "Healthy"),
 		app("a", "suspended", "Suspended", "Healthy"),
+		app("z", "changed", "Applied", "Healthy", drifts("True", "DriftDetected")),
 		app("a", "working", "Reconciling", "Healthy"),
 		app("a", "unknown", "Applied", "Unknown"),
 		app("z", "wrong", "Applied", "Degraded"),
@@ -378,7 +395,7 @@ func TestInstalledListsWhatIsWrongFirst(t *testing.T) {
 	)
 	want := []string{
 		"package/b/a-wrong", "instance/b/z-wrong", "instance/z/wrong",
-		"instance/a/unknown", "instance/a/working", "instance/a/suspended",
+		"instance/a/unknown", "instance/a/working", "instance/z/changed", "instance/a/suspended",
 		"instance/a/fine", "instance/b/a-fine", "package/b/fine",
 	}
 	if got := listed(t, s, "/installed"); !slices.Equal(got, want) {
@@ -492,7 +509,9 @@ func TestEachStateHasOneWordAndOneCircle(t *testing.T) {
 		{"Exploded", false, "Not known", "unknown"},
 	}
 	for _, tc := range controller {
-		row := onlyRow(t, installedOf(t, apitest.AllowAll, app("a", "x", tc.state, "Healthy", func(it *v1.InstanceSummary) { it.Reconcile.Retrying = tc.retrying })))
+		row := onlyRow(t, installedOf(t, apitest.AllowAll, app("a", "x", tc.state, "Healthy", func(it *v1.InstanceSummary) {
+			it.Reconcile.Retrying, it.Suspended = tc.retrying, tc.state == "Suspended"
+		})))
 		checkState(t, shownState(row.node, "controller"), "Controller", tc.circle, tc.word, tc.state)
 		checkState(t, shownState(row.node, "health"), "Health", "done", "Healthy", "")
 	}
@@ -672,37 +691,53 @@ var groupCases = []struct {
 	{app("a", "degraded", "Applied", "Degraded"), "wrong"},
 	{app("a", "missing", "Applied", "Missing"), "wrong"},
 	{app("a", "refused", "Applied", "Healthy", claims(claim(verdictRefused, false))), "wrong"},
-	{app("a", "suspended-and-broken", "Suspended", "Degraded"), "wrong"},
+	{app("a", "suspended-and-broken", "Suspended", "Degraded", bySpec), "wrong"},
 	{app("a", "cli-broken", "ManagedExternally", "Degraded", byCLI), "wrong"},
 	{app("a", "failed-and-unknown", "Failed", "Unknown"), "wrong"},
 	{pkg("a", "package-failed", "Failed", "Unknown"), "wrong"},
+	{app("a", "changed-and-broken", "Applied", "Degraded", drifts("True", "DriftDetected")), "wrong"},
+	{app("a", "undo-given-up", "Applied", "Healthy", drifts("True", "DriftUndoGivenUp")), "wrong"},
 	{app("a", "no-controller-state", "Unknown", "Healthy"), "unknown"},
 	{app("a", "no-health", "Applied", "Unknown"), "unknown"},
 	{app("a", "cli-no-health", "ManagedExternally", "Unknown", byCLI), "unknown"},
 	{app("a", "new-word", "Applied", "Sleeping"), "unknown"},
 	{app("a", "locked-claim", "Applied", "Healthy", claims(lockedClaim)), "unknown"},
 	{app("a", "applying-and-unknown", "Reconciling", "Unknown"), "unknown"},
-	{app("a", "suspended-and-unknown", "Suspended", "Unknown"), "unknown"},
+	{app("a", "suspended-and-unknown", "Suspended", "Unknown", bySpec), "unknown"},
+	{app("a", "changed-and-unknown", "Applied", "Unknown", drifts("True", "DriftDetected")), "unknown"},
 	{app("a", "object-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2, Forbidden: 1})), "unknown"},
 	{app("a", "object-not-read", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2, NotReadable: 1})), "unknown"},
 	{app("a", "object-locked-and-broken", "Applied", "Degraded", leavingOut(v1.HealthCounts{Degraded: 1, Forbidden: 1})), "wrong"},
 	{app("a", "applying", "Reconciling", "Healthy"), "working"},
 	{app("a", "progressing", "Applied", "Progressing"), "working"},
 	{app("a", "waits", "Applied", "Healthy", claims(claim(verdictPending, false))), "working"},
-	{app("a", "suspended-and-progressing", "Suspended", "Progressing"), "working"},
-	{app("a", "suspended", "Suspended", "Healthy"), "suspended"},
+	{app("a", "suspended-and-progressing", "Suspended", "Progressing", bySpec), "working"},
+	{app("a", "changed-and-applying", "Reconciling", "Healthy", drifts("True", "DriftDetected")), "working"},
+	{pkg("a", "waits-until-ready", "Reconciling", "Healthy", waitsFor("DependenciesNotReady")), "working"},
+	{pkg("a", "waits-until-healthy", "Reconciling", "Healthy", waitsFor("DependencyNotHealthy")), "working"},
+	{app("a", "changed", "Applied", "Healthy", drifts("True", "DriftDetected")), "changed"},
+	{app("a", "changed-and-suspended", "Suspended", "Healthy", bySpec, drifts("True", "DriftDetected")), "changed"},
+	{pkg("a", "package-changed", "Applied", "Healthy", func(it *v1.PackageSummary) {
+		it.Reconcile.Notes = []v1.Condition{{Type: "Drifted", Status: "True", Reason: "DriftDetected"}}
+	}), "changed"},
+	{app("a", "suspended", "Suspended", "Healthy", bySpec), "suspended"},
+	{app("a", "suspended-by-namespace", "Suspended", "Healthy"), "suspended"},
 	{app("a", "well", "Applied", "Healthy"), "fine"},
 	// Its Pods were not read, and its Deployment says itself that it runs.
 	{app("a", "pods-locked", "Applied", "Healthy", leavingOut(v1.HealthCounts{Healthy: 2})), "fine"},
 	{app("a", "with-a-secret", "Applied", "Healthy", func(it *v1.InstanceSummary) { it.Health.Counts.Withheld = 1 }), "fine"},
 	{app("a", "cli-well", "ManagedExternally", "Healthy", byCLI), "fine"},
 	{pkg("a", "package-well", "Applied", "Healthy"), "fine"},
+	// A change was not found, late or not at all.
+	{app("a", "in-sync", "Applied", "Healthy", drifts("False", "InSync")), "fine"},
+	{app("a", "seen-late", "Applied", "Healthy", drifts("False", "WatchForbidden")), "fine"},
+	{app("a", "not-compared", "Applied", "Healthy", drifts("Unknown", "DriftCheckForbidden")), "fine"},
 }
 
-// groupNames are the five groups in their order, with their words.
+// groupNames are the six groups in their order, with their words.
 var groupNames = []struct{ value, words string }{
 	{"wrong", "Something is wrong"}, {"unknown", "Not known"}, {"working", "On its way"},
-	{"suspended", "Suspended"}, {"fine", "All is well"},
+	{"changed", "Changed by hand"}, {"suspended", "Suspended"}, {"fine", "All is well"},
 }
 
 func groupSite(t *testing.T) *site {
@@ -769,13 +804,13 @@ func TestInstalledFiltersByAGroup(t *testing.T) {
 	}
 }
 
-// TestTheFieldState: first the five groups, then the words that occur, each
+// TestTheFieldState: first the six groups, then the words that occur, each
 // with the name of its state, and each choice lists what it says.
 func TestTheFieldState(t *testing.T) {
 	s := groupSite(t)
 	form := installedFormOf(t, s.get(t, "/installed").body)
 	state := fieldLabelled(form, "State")
-	if state == nil || state.name != "state" || len(state.options) < 6 {
+	if state == nil || state.name != "state" || len(state.options) < 7 {
 		t.Fatalf("there is no field State with choices: %+v", state)
 	}
 	texts := state.optionTexts()
@@ -784,19 +819,20 @@ func TestTheFieldState(t *testing.T) {
 			t.Errorf("choice %d is %q (%s), want %q (%s)", i+1, texts[i+1], state.options[i+1].value, g.words, g.value)
 		}
 	}
-	words := texts[6:]
+	words := texts[7:]
 	for _, want := range []string{"Controller: Applied", "Controller: Applying", "Controller: Suspended", "Controller: Stuck", "Controller: Failed",
+		"Controller: Undo failed", "Controller: Waiting", "Controller: Suspended by the namespace",
 		"Controller: By the CLI", "Controller: Not known", "Health: Healthy", "Health: Progressing", "Health: Degraded", "Health: Missing", "Health: Not known"} {
 		if !slices.Contains(words, want) {
 			t.Errorf("the field State does not offer %q: %q", want, words)
 		}
 	}
 	for i, w := range words {
-		checkChoice(t, s, w, state.options[6+i].value)
+		checkChoice(t, s, w, state.options[7+i].value)
 	}
 	// A word that no app has is not offered.
 	few := fieldLabelled(installedFormOf(t, installedOf(t, apitest.AllowAll, app("a", "x", "Applied", "Healthy")).get(t, "/installed").body), "State")
-	if few == nil || len(few.options) < 6 || !slices.Equal(few.optionTexts()[6:], []string{"Controller: Applied", "Health: Healthy"}) {
+	if few == nil || len(few.options) < 7 || !slices.Equal(few.optionTexts()[7:], []string{"Controller: Applied", "Health: Healthy"}) {
 		t.Errorf("with one app that is well the field offers %+v", few)
 	}
 }

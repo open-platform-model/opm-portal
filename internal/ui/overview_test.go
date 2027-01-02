@@ -522,7 +522,7 @@ func TestTheHeadHasOneWordForEachState(t *testing.T) {
 		{"Reconciling", false, "Applying", "work"}, {"Suspended", false, "Suspended", "stopped"}, {"Stalled", false, "Stuck", "error"},
 		{"Failed", true, "Failed, tries again", "error"}, {"Failed", false, "Failed", "error"}, {"Exploded", false, "Not known", "unknown"},
 	} {
-		s := podinfoAs(t, apitest.F1(t), map[string]any{"reconcile": map[string]any{"state": tc.state, "retrying": tc.retrying}})
+		s := podinfoAs(t, apitest.F1(t), map[string]any{"reconcile": map[string]any{"state": tc.state, "retrying": tc.retrying}, "suspended": tc.state == "Suspended"})
 		checkState(t, shownState(overviewAt(t, s, podinfoPage).head, "controller"), "Controller", tc.circle, tc.word, tc.state)
 	}
 	for _, tc := range []struct{ state, word, circle string }{

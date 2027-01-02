@@ -92,7 +92,7 @@ func TestTheNumberFollowsLive(t *testing.T) {
 		pages := findByID(doc, "nav-pages")
 		followed := strings.Fields(attr(pages, "data-follow"))
 		topics := strings.Fields(attr(findByID(doc, "main"), "data-topics"))
-		for _, topic := range []string{"instances", platformTopic} {
+		for _, topic := range []string{"instances", "packages", platformTopic} {
 			if !slices.Contains(followed, topic) {
 				t.Errorf("%s: the pages in the side do not follow %s, only %q", page, topic, followed)
 			}

@@ -486,7 +486,7 @@ func TestBrowserApp(t *testing.T) {
 //	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
 //	                           unread (F1 without the right to list Pods), scaled (F1 and a second Pod of podinfo, before the first),
 //	                           more (F1 and a package whose claim is refused), gone (F1 without
-//	                           default/backup-consumer), and each word of more
+//	                           default/backup-consumer), happened (F1 and one more event of a Pod), and each word of more
 //	GET  /ctl/state            "<streams> <fetches>"
 //	GET  /ctl/posted           the bodies of the topic changes, one in a line
 func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
@@ -617,6 +617,8 @@ func otherCaptures(t *testing.T, more ...map[any]http.Handler) map[any]http.Hand
 		"unread": unreadPods(t),
 		"more":   pagesOver(t, apitest.F1PackageHolder(t)),
 		"gone":   pagesOver(t, gone),
+		// The same app after one of its Pods got one more event.
+		"happened": pagesOver(t, oneMorePodEvent(t)),
 	}
 	for _, m := range more {
 		maps.Copy(out, m)
@@ -649,6 +651,27 @@ func oneMorePod(t *testing.T) []*unstructured.Unstructured {
 		}
 	}
 	t.Fatal("F1 has no Pod of podinfo")
+	return nil
+}
+
+// oneMorePodEvent is F1 with another event about a Pod of podinfo.
+func oneMorePodEvent(t *testing.T) []*unstructured.Unstructured {
+	t.Helper()
+	objs := apitest.F1(t)
+	for _, o := range objs {
+		about, _, _ := unstructured.NestedStringMap(o.Object, "regarding")
+		if o.GetKind() != "Event" || about["kind"] != "Pod" || !strings.HasPrefix(about["name"], "podinfo-podinfo-") {
+			continue
+		}
+		event := o.DeepCopy()
+		event.SetName(about["name"] + ".new-event")
+		event.SetUID("one-more-event")
+		if err := unstructured.SetNestedField(event.Object, "NewReason", "reason"); err != nil {
+			t.Fatal(err)
+		}
+		return append(objs, event)
+	}
+	t.Fatal("F1 has no event about a Pod of podinfo")
 	return nil
 }
 

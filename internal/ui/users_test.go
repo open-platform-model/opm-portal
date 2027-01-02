@@ -87,7 +87,7 @@ func TestTheStatesInUsedByAreThoseOfInstalled(t *testing.T) {
 	s := having(t, apitest.F1(t), func(_ *v1.Platform, is *v1.InstanceList) {
 		for i := range is.Items {
 			if is.Items[i].Ref.Name == "backup-consumer" {
-				is.Items[i].Health.State, is.Items[i].Reconcile.State = "Degraded", "Suspended"
+				is.Items[i].Health.State, is.Items[i].Reconcile.State, is.Items[i].Suspended = "Degraded", "Suspended", true
 			}
 		}
 	})
