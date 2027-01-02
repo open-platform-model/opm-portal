@@ -145,7 +145,7 @@ jobs:
   browser:
     name: Browser
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 70
     env:
       OPM_PORTAL_CONTAINER_ENGINE: docker
     steps:

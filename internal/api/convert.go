@@ -39,7 +39,7 @@ func condition(c health.Condition) v1.Condition {
 		Tone:               string(health.ConditionTone(c)),
 	}
 	if e, ok := health.Explain(c.Type, c.Reason); ok {
-		out.Meaning, out.NextStep = e.Meaning, e.NextStep
+		out.Title, out.Meaning, out.NextStep = e.Title, e.Meaning, e.NextStep
 	}
 	return out
 }
@@ -80,11 +80,13 @@ func healthSummary(h health.Summary) v1.Health {
 		Partial:     h.Partial,
 		EvaluatedAt: timePtr(h.EvaluatedAt),
 		Live:        h.Live,
+		Flapping:    h.Flapping,
 	}
 }
 
 func objectHealth(h health.ObjectHealth) v1.ObjectHealth {
-	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Message: h.Message}
+	title, next := health.ObjectWords(h.Reason)
+	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: title, Message: h.Message, NextStep: next, Flapping: h.Flapping()}
 }
 
 func digests(d readmodel.Digests) v1.Digests {
@@ -136,6 +138,7 @@ func inventoryObject(o *readmodel.InventoryObject) v1.InventoryObject {
 	if o.Access == health.AccessOK {
 		h := objectHealth(o.Health)
 		out.Health = &h
+		out.Keep = o.Keep
 	}
 	for i := range o.Children {
 		c := &o.Children[i]
@@ -160,6 +163,7 @@ func instanceSummary(it readmodel.InstanceItem) v1.InstanceSummary {
 		UID:               it.UID,
 		Module:            v1.Module{Path: it.Module.Path, Version: it.Module.Version},
 		Owner:             string(it.Owner),
+		Suspended:         it.Suspended,
 		Reconcile:         reconcile(it.Applied),
 		Health:            healthSummary(it.Health),
 		InventoryCount:    it.InventoryCount,
@@ -208,7 +212,25 @@ func instanceDoc(d readmodel.InstanceDetail) v1.Instance {
 		History:            historyEntries(d.History),
 		LastApplied:        digests(d.LastApplied),
 		Components:         components(d.Components),
+		Revisions:          revisions(d.Revisions),
 	}
+}
+
+func revisions(rs []readmodel.Revision) []v1.Revision {
+	out := make([]v1.Revision, 0, len(rs))
+	for i := range rs {
+		r := &rs[i]
+		out = append(out, v1.Revision{
+			Revision:      r.Revision,
+			Module:        v1.Module{Path: r.Module.Path, Version: r.Module.Version},
+			AppliedAt:     timePtr(r.AppliedAt),
+			HealthyAt:     timePtr(r.HealthyAt),
+			RestoredFrom:  r.RestoredFrom,
+			Restore:       r.Restore,
+			PackageFields: r.PackageFields,
+		})
+	}
+	return out
 }
 
 func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
@@ -225,6 +247,7 @@ func packageSummary(it readmodel.PackageItem) v1.PackageSummary {
 		Path:           it.Path,
 		Prune:          it.Prune,
 		EffectivePrune: effectivePrune(it.EffectivePrune),
+		Suspended:      it.Suspended,
 		Reconcile:      reconcile(it.Applied),
 		Health:         healthSummary(it.Health),
 		InventoryCount: it.InventoryCount,
@@ -363,7 +386,13 @@ func graphDoc(g graph.Graph) v1.Graph {
 		Edges: make([]v1.GraphEdge, 0, len(g.Edges)),
 	}
 	for _, c := range g.Layout.Columns {
-		out.Layout.Columns = append(out.Layout.Columns, v1.GraphColumn{Title: c.Title, X: c.X})
+		out.Layout.Columns = append(out.Layout.Columns, v1.GraphColumn{Title: c.Title, X: c.X, Width: c.Width})
+	}
+	for _, f := range g.Layout.Frames {
+		out.Layout.Frames = append(out.Layout.Frames, v1.GraphFrame(f))
+	}
+	if f := g.Folding; f != nil {
+		out.Folding = &v1.GraphFolding{Folds: f.Folds, Shown: f.Shown, Total: f.Total}
 	}
 	for i := range g.Nodes {
 		out.Nodes = append(out.Nodes, graphNode(&g.Nodes[i]))
@@ -389,6 +418,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 		Label:            n.Label,
 		Access:           string(n.Access),
 		Missing:          n.Missing,
+		Keep:             n.Keep,
 		Owner:            n.Owner,
 		RenderContracts:  n.RenderContracts,
 		Version:          n.Version,
@@ -399,6 +429,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 		EndpointsReady:   n.EndpointsReady,
 		EndpointsUnread:  n.EndpointsUnread,
 		HiddenScaledDown: n.HiddenScaledDown,
+		Height:           n.Height,
 		Column:           n.Column,
 		Row:              n.Row,
 		X:                n.X,
@@ -407,8 +438,14 @@ func graphNode(n *graph.Node) v1.GraphNode {
 	if r := n.Ref; r != nil {
 		out.Ref = &v1.ObjectRef{Group: r.Group, Version: r.Version, Kind: r.Kind, Namespace: r.Namespace, Name: r.Name}
 	}
+	if f := n.Fold; f != nil {
+		out.Fold = &v1.GraphFold{
+			Open: f.Open, Objects: f.Objects, ObjectsState: string(f.ObjectsState),
+			Pods: f.Pods, PodsState: string(f.PodsState), PodsUnread: f.PodsUnread, Claim: string(f.Claim),
+		}
+	}
 	if h := n.Health; h != nil {
-		gh := v1.GraphHealth{State: string(h.State), Reason: h.Reason, Message: h.Message, Partial: h.Partial, NotLive: h.NotLive}
+		gh := v1.GraphHealth{State: string(h.State), Reason: h.Reason, Message: h.Message, Partial: h.Partial, NotLive: h.NotLive, Flapping: h.Flapping}
 		if c := h.Counts; c != nil {
 			counts := v1.HealthCounts{
 				Healthy: c.Healthy, Progressing: c.Progressing, Degraded: c.Degraded, Missing: c.Missing,

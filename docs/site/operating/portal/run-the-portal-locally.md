@@ -43,7 +43,7 @@ Run the portal locally to see what a cluster runs under OPM with your own access
    Open this link once to sign in: http://127.0.0.1:7878/launch?token=<token>
    ```
 
-   `--open` opens that link in your default browser. Without `--open`, copy the link into a browser on the same machine. The address stays the same from one start to the next, so the browser keeps the theme and filters you chose for it. To pick another port or loopback address, pass `--addr`, such as `--addr 127.0.0.1:8080`, or `--addr 127.0.0.1:0` for a free port. The portal refuses to start on an address that is not loopback.
+   `--open` opens that link in your default browser. Without `--open`, copy the link into a browser on the same machine. The address stays the same from one start to the next, so the browser keeps the mode and the filters you chose for it. To pick another port or loopback address, pass `--addr`, such as `--addr 127.0.0.1:8080`, or `--addr 127.0.0.1:0` for a free port. The portal refuses to start on an address that is not loopback.
 
    If another program already listens on the address, the portal stops before it reads your kubeconfig and says so:
 
@@ -53,7 +53,7 @@ Run the portal locally to see what a cluster runs under OPM with your own access
 
    Stop the other program, or start the portal again with `--addr` and another port.
 
-   The link gives the browser a session cookie and answers with the Platform page. The token works only once: the browser that opened it may open it again while its session lasts, and any other browser is refused. To open the portal in another browser, stop the portal and start it again.
+   The link gives the browser a session cookie and answers with Home. The token works only once: the browser that opened it may open it again while its session lasts, and any other browser is refused. To open the portal in another browser, stop the portal and start it again.
 
 1. If the portal warns at startup that your kubeconfig's user may not list and watch a kind cluster-wide, your access is limited to some namespaces. The warning's message reads:
 
@@ -73,23 +73,15 @@ Run the portal locally to see what a cluster runs under OPM with your own access
 
 ## Check that it worked
 
-After the launch, the browser shows the Platform page at `http://127.0.0.1:7878/`: the Platform's status, the counts of what is installed, and its Providers and Catalogs. The page header names the context the portal reads, the user it reads as and the Kubernetes version; check that they are the cluster and the identity you meant. A **Live** mark in the header says the page follows changes. If the stream drops, a banner under the header says how old the data on screen is and that the page is reconnecting; **Reload** in the banner opens the page again. When the kubeconfig entry has a different name from its context, the header shows the entry name below the context, so you can tell which cluster entry the portal reads.
+After the launch, the browser shows Home at `http://127.0.0.1:7878/`: what is wrong, how many apps are in which state, and the Platform. The side names the cluster. Open its menu for the context, the cluster entry and the Kubernetes version, and the menu "Reads as" for the user the portal reads as; check that they are the cluster and the identity you meant. The words "read live" beside the title say that the page follows changes. If the stream drops, a red line above the page says how old the data on screen is and that the page is reconnecting; **Reload** in that line opens the page again.
 
-Open **Installed**. Each instance and package shows two values: **Applied**, what the controller applied, and **Health**, what is running. On an instance's page, the node's outline and left rail in the graph show its health, and the small square in its corner shows its applied state. A locked group means your identity may not list ModuleInstances, or ModulePackages, in that scope: check your access with:
+Open **Installed**. Each instance and package shows two values: **Controller**, what the controller did with it, and **Health**, what is running. A lock in place of a list means your identity may not list ModuleInstances, or ModulePackages, in that scope: check your access with:
 
 ```sh
 kubectl --context my-cluster auth can-i list moduleinstances.opmodel.dev --all-namespaces
 ```
 
-If you started the portal with `--namespaces`, the list of every namespace stays locked even when the portal works. Filter the list by one of your namespaces instead, which opens:
-
-```text
-http://127.0.0.1:7878/installed?namespace=team-a
-```
-
-The browser remembers that filter, for this cluster context, the next time you open Installed.
-
-Check your access in that namespace with:
+If you started the portal with `--namespaces`, Home and Installed show the apps of those namespaces and say that they cover only them. A lock then names the namespaces in which you may not list a kind. Check your access in one of them with:
 
 ```sh
 kubectl --context my-cluster auth can-i list moduleinstances.opmodel.dev -n team-a

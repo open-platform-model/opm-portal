@@ -88,6 +88,9 @@ type InstanceItem struct {
 	// EffectivePrune is the prune decision the controller reports; nil when
 	// it reports none, and for an instance the CLI owns.
 	EffectivePrune *EffectivePrune
+	// Suspended is spec.suspend as written: whether the instance itself asks
+	// for it, not whether something else holds it.
+	Suspended      bool
 	Applied        health.Applied
 	Health         health.Summary
 	InventoryCount int64
@@ -113,6 +116,27 @@ type InstanceDetail struct {
 	History            []HistoryEntry
 	LastApplied        Digests
 	Components         []Component
+	// Revisions are the versions that status.revisions records, newest first;
+	// none when it records none.
+	Revisions []Revision
+}
+
+// Revision is one version of an app that was applied. It never
+// carries the settings of that version.
+type Revision struct {
+	Revision  int64
+	Module    ModuleRef
+	AppliedAt time.Time
+	// HealthyAt is when the version was first healthy; zero when it never
+	// was.
+	HealthyAt time.Time
+	// RestoredFrom is the version this one brought back; 0 for none.
+	RestoredFrom int64
+	// Restore is the controller's word for what a restore brings back.
+	Restore string
+	// PackageFields names the fields a package set that a restore leaves
+	// out.
+	PackageFields []string
 }
 
 // ProviderClaim is one TransformerRegistration an owner's inventory holds,
@@ -160,6 +184,9 @@ type InventoryObject struct {
 	Ref    ObjectRef
 	Access health.Access
 	Health health.ObjectHealth
+	// Keep: the object carries the mark that leaves it in the cluster when
+	// its app goes.
+	Keep bool
 	// ChildrenUnread is set on a workload whose Pods could not be read, so
 	// its health is the status rules alone.
 	ChildrenUnread bool
@@ -240,6 +267,8 @@ type PackageItem struct {
 	// EffectivePrune is the prune decision the controller reports; nil when
 	// it reports none.
 	EffectivePrune *EffectivePrune
+	// Suspended is spec.suspend as written.
+	Suspended      bool
 	Applied        health.Applied
 	Health         health.Summary
 	InventoryCount int64

@@ -37,9 +37,9 @@
 
   function applyTheme(choice) {
     if (choice === "light" || choice === "dark") {
-      root.setAttribute("data-theme", choice);
+      root.setAttribute("data-mode", choice);
     } else {
-      root.removeAttribute("data-theme");
+      root.removeAttribute("data-mode");
     }
   }
 

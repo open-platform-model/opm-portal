@@ -1,6 +1,7 @@
 package readmodel
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -574,5 +575,36 @@ func TestPolledObjectsNoViewReadsAreDropped(t *testing.T) {
 	}
 	if size() != 0 {
 		t.Fatal("poller still refreshes a Service no view has read for the idle period")
+	}
+}
+
+// TestAnObjectWithoutTheLabelIsNoMissingOne: the informers hold only what has
+// the label of an instance. An object that lost it is read by its name, once,
+// and says that it is not live; one that is not there stays missing, and live,
+// because the informer has it as soon as somebody makes it.
+func TestAnObjectWithoutTheLabelIsNoMissingOne(t *testing.T) {
+	objs := loadF1(t)
+	dep := find(t, objs, "Deployment", "podinfo-podinfo")
+	labels := dep.GetLabels()
+	if _, ok := labels[instanceUUIDLabel]; !ok {
+		t.Fatal("the Deployment has no such label, so the test checks nothing")
+	}
+	delete(labels, instanceUUIDLabel)
+	dep.SetLabels(labels)
+	objs = slices.DeleteFunc(objs, func(o *unstructured.Unstructured) bool {
+		return o.GetKind() == "Service" && o.GetName() == "podinfo-podinfo"
+	})
+	e := newEnv(t, objs, allowAll, allowAll)
+	for range 2 {
+		d := e.instance(t, "default", "podinfo")
+		if o := objectNamed(t, &d, "Deployment", "podinfo-podinfo"); o.Health.State != health.Healthy || o.Live {
+			t.Errorf("the Deployment without the label = %+v (live %v), want it healthy and not live", o.Health, o.Live)
+		}
+		if o := objectNamed(t, &d, "Service", "podinfo-podinfo"); o.Health.State != health.Missing || !o.Live {
+			t.Errorf("the Service that is gone = %+v (live %v), want it missing and live", o.Health, o.Live)
+		}
+		if d.Health.State != health.Missing || d.Health.Live {
+			t.Errorf("the app = %+v, want it missing and not live", d.Health)
+		}
 	}
 }

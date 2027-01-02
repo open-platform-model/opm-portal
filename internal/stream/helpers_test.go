@@ -170,13 +170,15 @@ func (p *fakeProducer) reads(t Topic) ([]authz.Attributes, bool) {
 		// A list topic needs the list grant a GET list needs: cluster-wide
 		// for "instances", on the namespace for "instances:<ns>".
 		return []authz.Attributes{{Verb: "list", Resource: instancesGVR, Namespace: t.Namespace()}}, true
+	case KindPackages:
+		return []authz.Attributes{{Verb: "list", Resource: packagesGVR, Namespace: t.Namespace()}}, true
 	case KindInstance:
 		return []authz.Attributes{{Verb: "get", Resource: instancesGVR, Namespace: t.Namespace(), Name: t.Name()}}, true
 	case KindPackage:
 		return []authz.Attributes{{Verb: "get", Resource: packagesGVR, Namespace: t.Namespace(), Name: t.Name()}}, true
 	case KindRegistration:
 		return []authz.Attributes{{Verb: "get", Resource: regsGVR, Name: t.Name()}}, true
-	case KindEvents:
+	case KindEvents, KindActivity:
 		ref, _ := t.Ref()
 		attrs, _ := p.reads(ref)
 		return append(attrs, authz.Attributes{Verb: "list", Resource: eventsGVR, Namespace: ref.Namespace()}), true
@@ -284,6 +286,13 @@ func instItem(ns, name string, v int) Item {
 func listItem(ns, name string, v int) Item {
 	it := instItem(ns, name, v)
 	it.Attrs = authz.Attributes{Verb: "list", Resource: instancesGVR, Namespace: ns}
+	return it
+}
+
+// packageItem is an upsert of package ns/name at version v on a list topic.
+func packageItem(ns, name string, v int) Item {
+	it := instItem(ns, name, v)
+	it.Attrs = authz.Attributes{Verb: "list", Resource: packagesGVR, Namespace: ns}
 	return it
 }
 

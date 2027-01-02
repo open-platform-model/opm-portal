@@ -1,58 +1,29 @@
 package ui
 
 import (
-	"html"
-	"regexp"
 	"strings"
 	"testing"
 
+	"golang.org/x/net/html"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
-var (
-	factName = regexp.MustCompile(`(?s)<dt[^>]*>(.*?)</dt>`)
-	factEnd  = regexp.MustCompile(`<dt[ >]|</dl>`)
-	anyTag   = regexp.MustCompile(`<[^>]*>`)
-	pruneDT  = regexp.MustCompile(`^(?:<[^>]*>)*Prune\b`)
-)
-
-// findPruneRow returns the markup of the name of the prune line of an identity
-// card and of all that stands under that name, and whether there is one.
-func findPruneRow(head string) (name, value string, found bool) {
-	for _, m := range factName.FindAllStringSubmatchIndex(head, -1) {
-		if name = head[m[2]:m[3]]; !pruneDT.MatchString(name) {
-			continue
-		}
-		value = head[m[1]:]
-		if end := factEnd.FindStringIndex(value); end != nil {
-			value = value[:end[0]]
-		}
-		return name, value, true
-	}
-	return "", "", false
+// prunes is what stands beside "Prunes" in the "About" of an app, and whether
+// there is such a line.
+func prunes(o overview) (value string, found bool) {
+	value, found = factsIn(o.about)["prunes"]
+	return value, found
 }
 
-func pruneRow(t *testing.T, head string) (name, value string) {
+func prunesLine(t *testing.T, o overview) string {
 	t.Helper()
-	name, value, found := findPruneRow(head)
+	value, found := prunes(o)
 	if !found {
-		t.Fatalf("the identity card has no prune line: %s", visible(head))
+		t.Fatalf("About does not say whether the app prunes: %v", factsIn(o.about))
 	}
-	return name, value
-}
-
-// pruneLine returns what a reader sees under Prune, without markup: the line,
-// and the controller's message when there is one.
-func pruneLine(t *testing.T, head string) string {
-	t.Helper()
-	_, value := pruneRow(t, head)
-	return visible(value)
-}
-
-func visible(markup string) string {
-	return strings.Join(strings.Fields(html.UnescapeString(anyTag.ReplaceAllString(markup, " "))), " ")
+	return value
 }
 
 // pruned is a package or an instance of F1 with the fields that its prune line
@@ -63,9 +34,9 @@ type pruned struct {
 	spec, report any    // spec.prune and status.prune
 }
 
-// head returns the identity card of the object, over a read API in local or
-// in in-cluster mode.
-func (p pruned) head(t *testing.T, inCluster bool) string {
+// page returns the page of the object, over a read API in local or in
+// in-cluster mode.
+func (p pruned) page(t *testing.T, inCluster bool) overview {
 	t.Helper()
 	objs := apitest.F1(t)
 	for _, o := range objs {
@@ -89,25 +60,21 @@ func (p pruned) head(t *testing.T, inCluster bool) string {
 	if inCluster {
 		s = newInClusterSite(t, objs, apitest.AllowAll)
 	}
-	path := "/packages/pkg/podinfo"
+	path := packagePage
 	if p.kind == "ModuleInstance" {
-		path = "/instances/default/podinfo"
+		path = podinfoPage
 	}
-	head := between(mainOf(s.get(t, path).body), `id="owner-head"`, "</section>")
-	if !strings.Contains(head, "<h1>podinfo</h1>") {
-		t.Fatalf("GET %s shows no identity card of podinfo:\n%s", path, head)
-	}
-	return head
+	return overviewAt(t, s, path)
 }
 
-func packageHead(t *testing.T, spec, report any) string {
+func packagePruned(t *testing.T, spec, report any) overview {
 	t.Helper()
-	return pruned{kind: "ModulePackage", spec: spec, report: report}.head(t, false)
+	return pruned{kind: "ModulePackage", spec: spec, report: report}.page(t, false)
 }
 
-func instanceHead(t *testing.T, spec, report any) string {
+func instancePruned(t *testing.T, spec, report any) overview {
 	t.Helper()
-	return pruned{kind: "ModuleInstance", spec: spec, report: report}.head(t, false)
+	return pruned{kind: "ModuleInstance", spec: spec, report: report}.page(t, false)
 }
 
 func decision(value bool, from string) map[string]any {
@@ -123,27 +90,27 @@ func TestPruneLine(t *testing.T) {
 		spec, report any
 		want         string
 	}{
-		{"the namespace decided", nil, decision(true, "Namespace"), "on · decided by the namespace pkg"},
-		{"the namespace says the same as the package", false, decision(false, "Namespace"), "off · decided by the namespace pkg"},
-		{"the namespace overrules the package", true, decision(false, "Namespace"), "off · decided by the namespace pkg, this package says on"},
-		{"nobody said anything", nil, decision(false, "Default"), "off · the default of the controller"},
-		{"nobody said anything, the default is on", nil, decision(true, "Default"), "on · the default of the controller"},
-		{"the default, before the controller saw the package's word", true, decision(false, "Default"), "off · the default of the controller, this package now says on"},
-		{"a yes of the namespace, before the controller saw the package's no", false, decision(true, "Namespace"), "on · decided by the namespace pkg, this package now says off"},
-		{"the package decided on", true, decision(true, "Spec"), "on · decided by this package"},
-		{"the package decided off", false, decision(false, "Spec"), "off · decided by this package"},
-		{"the package changed to off", false, decision(true, "Spec"), "on · decided by this package, which now says off"},
-		{"the package changed to on", true, decision(false, "Spec"), "off · decided by this package, which now says on"},
-		{"the package no longer sets it", nil, decision(true, "Spec"), "on · decided by this package, which no longer sets it"},
-		{"an unknown source", nil, decision(true, "Cluster"), "on · decided by Cluster (unknown)"},
-		{"an unknown source against the package", true, decision(false, "Cluster"), "off · decided by Cluster (unknown), this package says on"},
-		{"an older controller, on", true, nil, "on"},
-		{"an older controller, off", false, nil, "off"},
-		{"an older controller, not set", nil, nil, "not set"},
-		{"half a report", true, map[string]any{"value": false}, "on"},
+		{"the namespace decided", nil, decision(true, "Namespace"), "yes decided by the namespace pkg"},
+		{"the namespace says the same as the package", false, decision(false, "Namespace"), "no decided by the namespace pkg"},
+		{"the namespace overrules the package", true, decision(false, "Namespace"), "no decided by the namespace pkg, this package says yes"},
+		{"nobody said anything", nil, decision(false, "Default"), "no the default of the controller"},
+		{"nobody said anything, the default is on", nil, decision(true, "Default"), "yes the default of the controller"},
+		{"the default, before the controller saw the package's word", true, decision(false, "Default"), "no the default of the controller, this package now says yes"},
+		{"a yes of the namespace, before the controller saw the package's no", false, decision(true, "Namespace"), "yes decided by the namespace pkg, this package now says no"},
+		{"the package decided on", true, decision(true, "Spec"), "yes decided by this package"},
+		{"the package decided off", false, decision(false, "Spec"), "no decided by this package"},
+		{"the package changed to off", false, decision(true, "Spec"), "yes decided by this package, which now says no"},
+		{"the package changed to on", true, decision(false, "Spec"), "no decided by this package, which now says yes"},
+		{"the package no longer sets it", nil, decision(true, "Spec"), "yes decided by this package, which no longer sets it"},
+		{"an unknown source", nil, decision(true, "Cluster"), "yes decided by Cluster (not known)"},
+		{"an unknown source against the package", true, decision(false, "Cluster"), "no decided by Cluster (not known), this package says yes"},
+		{"an older controller, on", true, nil, "yes"},
+		{"an older controller, off", false, nil, "no"},
+		{"an older controller, not set", nil, nil, "not recorded"},
+		{"half a report", true, map[string]any{"value": false}, "yes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := pruneLine(t, packageHead(t, tc.spec, tc.report)); got != tc.want {
+			if got := prunesLine(t, packagePruned(t, tc.spec, tc.report)); got != tc.want {
 				t.Errorf("the prune line reads %q, want %q", got, tc.want)
 			}
 		})
@@ -153,11 +120,11 @@ func TestPruneLine(t *testing.T) {
 // TestPruneLineEscapesAnUnknownSource: the word is cluster text, shown as
 // written and never as markup.
 func TestPruneLineEscapesAnUnknownSource(t *testing.T) {
-	head := packageHead(t, nil, decision(true, hostile))
-	if strings.Contains(head, hostile) {
-		t.Errorf("the identity card renders the source as markup:\n%s", head)
+	o := packagePruned(t, nil, decision(true, hostile))
+	if strings.Contains(o.body, hostile) {
+		t.Errorf("the page renders the source as markup:\n%s", o.body)
 	}
-	if got, want := pruneLine(t, head), "on · decided by "+hostile+" (unknown)"; got != want {
+	if got, want := prunesLine(t, o), "yes decided by "+hostile+" (not known)"; got != want {
 		t.Errorf("the prune line reads %q, want %q", got, want)
 	}
 }
@@ -170,20 +137,20 @@ func TestPruneLineOfAnInstance(t *testing.T) {
 		spec, report any
 		want         string
 	}{
-		{"the instance decided on", true, decision(true, "Spec"), "on · decided by this instance"},
-		{"the instance decided off", false, decision(false, "Spec"), "off · decided by this instance"},
-		{"the namespace decided", nil, decision(true, "Namespace"), "on · decided by the namespace default"},
-		{"the namespace overrules the instance", true, decision(false, "Namespace"), "off · decided by the namespace default, this instance says on"},
-		{"nobody said anything", nil, decision(false, "Default"), "off · the default of the controller"},
-		{"the default, before the controller saw the instance's word", true, decision(false, "Default"), "off · the default of the controller, this instance now says on"},
-		{"a yes of the namespace, before the controller saw the instance's no", false, decision(true, "Namespace"), "on · decided by the namespace default, this instance now says off"},
-		{"the instance changed to off", false, decision(true, "Spec"), "on · decided by this instance, which now says off"},
-		{"the instance no longer sets it", nil, decision(true, "Spec"), "on · decided by this instance, which no longer sets it"},
-		{"an unknown source", nil, decision(true, "Cluster"), "on · decided by Cluster (unknown)"},
-		{"an unknown source against the instance", true, decision(false, "Cluster"), "off · decided by Cluster (unknown), this instance says on"},
+		{"the instance decided on", true, decision(true, "Spec"), "yes decided by this instance"},
+		{"the instance decided off", false, decision(false, "Spec"), "no decided by this instance"},
+		{"the namespace decided", nil, decision(true, "Namespace"), "yes decided by the namespace default"},
+		{"the namespace overrules the instance", true, decision(false, "Namespace"), "no decided by the namespace default, this instance says yes"},
+		{"nobody said anything", nil, decision(false, "Default"), "no the default of the controller"},
+		{"the default, before the controller saw the instance's word", true, decision(false, "Default"), "no the default of the controller, this instance now says yes"},
+		{"a yes of the namespace, before the controller saw the instance's no", false, decision(true, "Namespace"), "yes decided by the namespace default, this instance now says no"},
+		{"the instance changed to off", false, decision(true, "Spec"), "yes decided by this instance, which now says no"},
+		{"the instance no longer sets it", nil, decision(true, "Spec"), "yes decided by this instance, which no longer sets it"},
+		{"an unknown source", nil, decision(true, "Cluster"), "yes decided by Cluster (not known)"},
+		{"an unknown source against the instance", true, decision(false, "Cluster"), "no decided by Cluster (not known), this instance says yes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := pruneLine(t, instanceHead(t, tc.spec, tc.report)); got != tc.want {
+			if got := prunesLine(t, instancePruned(t, tc.spec, tc.report)); got != tc.want {
 				t.Errorf("the prune line reads %q, want %q", got, tc.want)
 			}
 		})
@@ -205,12 +172,12 @@ func TestInstanceWithoutADecisionHasNoPruneLine(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			p.kind = "ModuleInstance"
-			head := p.head(t, false)
-			if _, value, found := findPruneRow(head); found {
-				t.Errorf("the identity card has a prune line: %q", visible(value))
+			o := p.page(t, false)
+			if value, found := prunes(o); found {
+				t.Errorf("About says that it prunes: %q", value)
 			}
-			if strings.Contains(head, "Prune") || strings.Contains(visible(head), typoMessage) {
-				t.Errorf("the identity card speaks of prune:\n%s", head)
+			if got := strings.ToLower(wordsOf(o.about)); strings.Contains(got, "prune") || strings.Contains(wordsOf(o.main), typoMessage) {
+				t.Errorf("the page speaks of prune: %s", got)
 			}
 		})
 	}
@@ -224,9 +191,6 @@ func withMessage(report map[string]any, message string) map[string]any {
 	return report
 }
 
-// ownLine matches an element that starts a line of its own.
-var ownLine = regexp.MustCompile(`<(?:p|div|dd|br)[ />]`)
-
 // TestPruneMessageStandsBelowTheLine: both pages show the controller's
 // sentence as written, in an element of its own after the line, also when
 // the object itself decided. In-cluster the line is there without it.
@@ -237,65 +201,30 @@ func TestPruneMessageStandsBelowTheLine(t *testing.T) {
 		report              map[string]any
 		line                string
 	}{
-		{"a package", "ModulePackage", typoMessage, nil, decision(false, "Namespace"), "off · decided by the namespace pkg"},
-		{"an instance", "ModuleInstance", typoMessage, nil, decision(false, "Namespace"), "off · decided by the namespace default"},
-		{"a package that says on", "ModulePackage", typoMessage, true, decision(false, "Namespace"), "off · decided by the namespace pkg, this package says on"},
-		{"an instance that decided itself", "ModuleInstance", typoMessage, false, decision(false, "Spec"), "off · decided by this instance"},
-		{"markup in the message of a package", "ModulePackage", "The value " + hostile + " is not allowed", nil, decision(false, "Namespace"), "off · decided by the namespace pkg"},
-		{"markup in the message of an instance", "ModuleInstance", "The value " + hostile + " is not allowed", nil, decision(false, "Namespace"), "off · decided by the namespace default"},
+		{"a package", "ModulePackage", typoMessage, nil, decision(false, "Namespace"), "no decided by the namespace pkg"},
+		{"an instance", "ModuleInstance", typoMessage, nil, decision(false, "Namespace"), "no decided by the namespace default"},
+		{"a package that says on", "ModulePackage", typoMessage, true, decision(false, "Namespace"), "no decided by the namespace pkg, this package says yes"},
+		{"an instance that decided itself", "ModuleInstance", typoMessage, false, decision(false, "Spec"), "no decided by this instance"},
+		{"markup in the message of a package", "ModulePackage", "The value " + hostile + " is not allowed", nil, decision(false, "Namespace"), "no decided by the namespace pkg"},
+		{"markup in the message of an instance", "ModuleInstance", "The value " + hostile + " is not allowed", nil, decision(false, "Namespace"), "no decided by the namespace default"},
 	} {
 		p := pruned{kind: tc.kind, spec: tc.spec, report: withMessage(tc.report, tc.message)}
 		t.Run(tc.name, func(t *testing.T) {
-			head := p.head(t, false)
-			if strings.Contains(head, hostile) {
-				t.Fatalf("the identity card renders the message as markup:\n%s", head)
+			o := p.page(t, false)
+			if strings.Contains(o.body, hostile) {
+				t.Fatalf("the page renders the message as markup:\n%s", o.body)
 			}
-			_, value := pruneRow(t, head)
-			if got, want := visible(value), tc.line+" "+tc.message; got != want {
-				t.Fatalf("under Prune stands %q, want %q", got, want)
+			if got, want := prunesLine(t, o), tc.line+" "+tc.message; got != want {
+				t.Fatalf("beside Prunes stands %q, want %q", got, want)
 			}
-			before, _, _ := strings.Cut(value, "The value ")
-			afterLine := before[strings.LastIndex(before, "decided by"):]
-			if !ownLine.MatchString(afterLine) {
-				t.Errorf("the message does not start a line of its own: %s", value)
+			lines := descendants(o.about, func(n *html.Node) bool { return n.Data == "small" && wordsOf(n) == tc.message })
+			if len(lines) != 1 {
+				t.Errorf("the message stands in %d elements of its own, want one", len(lines))
 			}
 		})
 		t.Run(tc.name+", in-cluster", func(t *testing.T) {
-			if got := pruneLine(t, p.head(t, true)); got != tc.line {
-				t.Errorf("in-cluster under Prune stands %q, want %q", got, tc.line)
-			}
-		})
-	}
-}
-
-// TestPruneIsExplained: "Prune" on the card of a package, and of an instance
-// with a decision, is a button, so pointer and keyboard reach it, and the
-// text it names as its description says what prune deletes and what stays. An
-// object with the keep annotation is named only beside a decision: a controller
-// that reports none can be one that deletes such an object.
-func TestPruneIsExplained(t *testing.T) {
-	for name, tc := range map[string]struct {
-		p    pruned
-		noun string
-	}{
-		"package, reported":         {pruned{kind: "ModulePackage", spec: true, report: decision(true, "Spec")}, "package"},
-		"package, older controller": {pruned{kind: "ModulePackage", spec: true}, "package"},
-		"instance, reported":        {pruned{kind: "ModuleInstance", spec: true, report: decision(true, "Spec")}, "instance"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			markup, _ := pruneRow(t, tc.p.head(t, false))
-			m := regexp.MustCompile(`<button type="button"[^>]* aria-describedby="([^"]+)"[^>]*>Prune</button>`).FindStringSubmatch(markup)
-			if m == nil {
-				t.Fatalf("Prune is not a button with a description: %s", markup)
-			}
-			box := html.UnescapeString(between(markup, ` id="`+m[1]+`"`, "</span>"))
-			for _, want := range []string{"controller deletes", tc.noun + " is deleted", "new version no longer has", "dataPolicy is Delete", "Namespaces", "CRDs", "always stay"} {
-				if !strings.Contains(box, want) {
-					t.Errorf("the explanation lacks %q: %s", want, box)
-				}
-			}
-			if got, want := strings.Contains(box, "opmodel.dev/keep"), tc.p.report != nil; got != want {
-				t.Errorf("the explanation names the keep annotation: %t, want %t: %s", got, want, box)
+			if got := prunesLine(t, p.page(t, true)); got != tc.line {
+				t.Errorf("in-cluster beside Prunes stands %q, want %q", got, tc.line)
 			}
 		})
 	}

@@ -1,0 +1,2206 @@
+{
+ "docs": "https://open-platform-model.github.io/opmodel.dev/catalogs/opm/",
+ "path": "opmodel.dev/catalogs/opm",
+ "versions": [
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.5",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity and their own storage (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and the subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/encryption@v1beta1",
+     "sentence": "Declares whether a workload requires encryption at rest and in transit",
+     "page": "traits/encryption"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Pod-level security settings for a workload: user, groups, privilege and capabilities",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sizing@v1beta1",
+     "sentence": "Vertical sizing for a workload: resource requests and limits",
+     "page": "traits/sizing"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount identity a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.6",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity and their own storage (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and the subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/encryption@v1beta1",
+     "sentence": "Declares whether a workload requires encryption at rest and in transit",
+     "page": "traits/encryption"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Pod-level security settings for a workload: user, groups and seccomp profile",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sizing@v1beta1",
+     "sentence": "Vertical sizing for a workload: resource requests and limits",
+     "page": "traits/sizing"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount identity a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.7",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity and their own storage (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Pod-level security settings for a workload: user, groups and seccomp profile",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount identity a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.8",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity and their own storage (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Pod-level security settings for a workload: user, groups and seccomp profile",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount identity a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.9",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity and their own storage (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Pod-level security settings for a workload: user, groups and seccomp profile",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount identity a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.10",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Security settings for the pods and containers of a workload",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v4",
+   "minor": "4.11",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta1",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta1",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta1",
+     "sentence": "A workload whose pods keep a stable identity (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta1",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta1",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta1",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta1",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta1",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha1",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha1",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha1",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta1",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta1",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta1",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha1",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha1",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha1",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta1",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha1",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha1",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta1",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta1",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta1",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta1",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta1",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta1",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta1",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta1",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta1",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta1",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta1",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta1",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta1",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta1",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta1",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta1",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta1",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta1",
+     "sentence": "Security settings for the pods and containers of a workload",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta1",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta1",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta1",
+     "sentence": "The ServiceAccount a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  },
+  {
+   "path": "opmodel.dev/catalogs/opm@v5",
+   "minor": "5.0",
+   "members": [
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/daemon-workload@v1beta2",
+     "sentence": "A workload that runs one pod on every node, or on selected nodes (DaemonSet)",
+     "page": "blueprints/daemon-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/scheduled-task-workload@v1beta2",
+     "sentence": "A task workload that runs on a cron schedule (CronJob)",
+     "page": "blueprints/scheduled-task-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateful-workload@v1beta2",
+     "sentence": "A workload whose pods keep a stable identity (StatefulSet)",
+     "page": "blueprints/stateful-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/stateless-workload@v1beta2",
+     "sentence": "A workload of interchangeable pods with no stable identity (Deployment)",
+     "page": "blueprints/stateless-workload"
+    },
+    {
+     "kind": "blueprint",
+     "contract": "opmodel.dev/catalogs/opm/blueprints/task-workload@v1beta2",
+     "sentence": "A task that runs to completion once (Job)",
+     "page": "blueprints/task-workload"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/config-maps@v1beta2",
+     "sentence": "ConfigMaps of non-sensitive key-value configuration, keyed by name",
+     "page": "resources/config-maps"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/container@v1beta2",
+     "sentence": "The main container of a workload: image, ports, environment, probes and resources",
+     "page": "resources/container"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/crds@v1beta2",
+     "sentence": "CustomResourceDefinitions to install in the cluster, keyed by name",
+     "page": "resources/crds"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/mutating-webhooks@v1alpha2",
+     "sentence": "MutatingWebhookConfigurations rendered with exact names",
+     "page": "resources/mutating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/namespaces@v1alpha2",
+     "sentence": "Cluster namespaces owned by this module, rendered with exact names",
+     "page": "resources/namespaces"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/objects@v1alpha2",
+     "sentence": "Kubernetes objects rendered as written, one output object per map entry",
+     "page": "resources/objects"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/role@v1beta2",
+     "sentence": "An RBAC role with its rules and any subjects it binds, at namespace or cluster scope",
+     "page": "resources/role"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/secrets@v1beta2",
+     "sentence": "Secrets of sensitive key-value data, keyed by name",
+     "page": "resources/secrets"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/service-account@v1beta2",
+     "sentence": "A ServiceAccount rendered on its own, apart from any workload",
+     "page": "resources/service-account"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/transformer-registration@v1alpha2",
+     "sentence": "A provider module's claim that its catalog implements platform contracts",
+     "page": "resources/transformer-registration"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-admission-policies@v1alpha2",
+     "sentence": "CEL ValidatingAdmissionPolicies with their bindings, rendered with exact names",
+     "page": "resources/validating-admission-policies"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/validating-webhooks@v1alpha2",
+     "sentence": "ValidatingWebhookConfigurations rendered with exact names",
+     "page": "resources/validating-webhooks"
+    },
+    {
+     "kind": "resource",
+     "contract": "opmodel.dev/catalogs/opm/resources/volumes@v1beta2",
+     "sentence": "Volumes a workload mounts, from scratch space to persistent claims, keyed by name",
+     "page": "resources/volumes"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup-command@v1alpha2",
+     "sentence": "A backup taken by running a command whose standard output is the backup artefact",
+     "page": "traits/backup-command",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/backup@v1alpha2",
+     "sentence": "Scheduled backup policy for a component's persistent state",
+     "page": "traits/backup",
+     "byProvider": true
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/cron-job-config@v1beta2",
+     "sentence": "CronJob settings for a scheduled task: schedule, concurrency and job history",
+     "page": "traits/cron-job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/disruption-budget@v1beta2",
+     "sentence": "How many of a workload's pods must stay available during voluntary disruptions",
+     "page": "traits/disruption-budget"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/expose@v1beta2",
+     "sentence": "Exposes a workload's ports through a Kubernetes Service",
+     "page": "traits/expose"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/graceful-shutdown@v1beta2",
+     "sentence": "The termination grace period a workload's pods get to shut down",
+     "page": "traits/graceful-shutdown"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/grpc-route@v1beta2",
+     "sentence": "Gateway API gRPC routing rules for a workload",
+     "page": "traits/grpc-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-ipc@v1beta2",
+     "sentence": "Shares the node's IPC namespace with the workload's pods (hostIPC)",
+     "page": "traits/host-ipc"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-network@v1beta2",
+     "sentence": "Shares the node's network namespace with the workload's pods (hostNetwork)",
+     "page": "traits/host-network"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/host-pid@v1beta2",
+     "sentence": "Shares the node's PID namespace with the workload's pods (hostPID)",
+     "page": "traits/host-pid"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/http-route@v1beta2",
+     "sentence": "Gateway API HTTP routing rules for a workload",
+     "page": "traits/http-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/image-pull-secrets@v1beta2",
+     "sentence": "Existing Secrets the kubelet uses to pull images from private registries",
+     "page": "traits/image-pull-secrets"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/init-containers@v1beta2",
+     "sentence": "Containers that run to completion before a workload's main container starts",
+     "page": "traits/init-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/job-config@v1beta2",
+     "sentence": "Job settings for a task: completions, parallelism, retries and deadlines",
+     "page": "traits/job-config"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/network-policy@v1beta2",
+     "sentence": "Ingress and egress network policy for a workload's pods",
+     "page": "traits/network-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-metadata@v1beta2",
+     "sentence": "Labels and annotations applied to the pod template, not to the workload object",
+     "page": "traits/pod-metadata"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/pod-scheduling@v1beta2",
+     "sentence": "Node selection, tolerations and priority class for a workload's pods",
+     "page": "traits/pod-scheduling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/restart-policy@v1beta2",
+     "sentence": "The restart policy of a workload's pods: Always, OnFailure or Never",
+     "page": "traits/restart-policy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/runtime-class@v1beta2",
+     "sentence": "Selects the container runtime that runs the workload's pods (runtimeClassName)",
+     "page": "traits/runtime-class"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/scaling@v1beta2",
+     "sentence": "The replica count of a workload, with optional autoscaling",
+     "page": "traits/scaling"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/security-context@v1beta2",
+     "sentence": "Security settings for the pods and containers of a workload",
+     "page": "traits/security-context"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta2",
+     "sentence": "Additional containers that run beside a workload's main container",
+     "page": "traits/sidecar-containers"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tcp-route@v1beta2",
+     "sentence": "Gateway API TCP routing rules for a workload",
+     "page": "traits/tcp-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/tls-route@v1beta2",
+     "sentence": "Gateway API TLS routing rules for a workload",
+     "page": "traits/tls-route"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/update-strategy@v1beta2",
+     "sentence": "How a workload replaces its pods on update: RollingUpdate, Recreate or OnDelete",
+     "page": "traits/update-strategy"
+    },
+    {
+     "kind": "trait",
+     "contract": "opmodel.dev/catalogs/opm/traits/workload-identity@v1beta2",
+     "sentence": "The ServiceAccount a workload's pods run as",
+     "page": "traits/workload-identity"
+    }
+   ]
+  }
+ ]
+}

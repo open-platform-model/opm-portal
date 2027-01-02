@@ -64,6 +64,10 @@ type Config struct {
 	// Refresh is how often a followed topic is rendered again whatever the
 	// change feed says, for events and polled objects. Default 30 s.
 	Refresh time.Duration
+	// ActivityPause is the shortest time between two readings of the merged
+	// events of one app for those who follow it, however often the app
+	// changes meanwhile. Default 5 s.
+	ActivityPause time.Duration
 	// Logger receives operational logs. Default: discarded.
 	Logger *slog.Logger
 	// Connection names what the read model reads the cluster with, for the
@@ -133,6 +137,19 @@ const (
 	topicsPattern = "/clusters/{cluster}/stream/{stream}/topics"
 )
 
+// defaultTimes sets the times that are not given.
+func (cfg *Config) defaultTimes() {
+	if cfg.Coalesce <= 0 {
+		cfg.Coalesce = 250 * time.Millisecond
+	}
+	if cfg.Refresh <= 0 {
+		cfg.Refresh = 30 * time.Second
+	}
+	if cfg.ActivityPause <= 0 {
+		cfg.ActivityPause = 5 * time.Second
+	}
+}
+
 // New returns a Server over cfg. Model, Authorizer and Authenticate are
 // required.
 func New(cfg Config) (*Server, error) {
@@ -148,12 +165,7 @@ func New(cfg Config) (*Server, error) {
 	case !cfg.Connection.valid():
 		return nil, fmt.Errorf("read api: connection source %q is neither %q nor %q", cfg.Connection.Source, v1.SourceKubeconfig, v1.SourceInCluster)
 	}
-	if cfg.Coalesce <= 0 {
-		cfg.Coalesce = 250 * time.Millisecond
-	}
-	if cfg.Refresh <= 0 {
-		cfg.Refresh = 30 * time.Second
-	}
+	cfg.defaultTimes()
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
 	}
@@ -212,7 +224,8 @@ func (s *Server) mount(streamHandler http.Handler) {
 // ownKinds are the topic kinds the read API's own producer serves.
 var ownKinds = []stream.Kind{
 	stream.KindPlatform, stream.KindInstances, stream.KindInstance,
-	stream.KindPackage, stream.KindRegistration, stream.KindEvents,
+	stream.KindPackages, stream.KindPackage, stream.KindRegistration,
+	stream.KindEvents, stream.KindActivity,
 }
 
 // Broker returns the change stream's broker, for a producer in
@@ -274,7 +287,9 @@ func (s *Server) document(serve func(*Server, context.Context, Principal, *http.
 			writeProblem(w, r, s.log, &apiError{status: http.StatusUnauthorized, code: v1.CodeUnauthenticated, detail: detailUnauthenticated})
 			return
 		}
-		doc, err := serve(s, r.Context(), p, r)
+		ctx, stop := authz.OneWait(r.Context())
+		doc, err := serve(s, ctx, p, r)
+		stop()
 		if err == nil {
 			doc, err = s.forMode(doc)
 		}

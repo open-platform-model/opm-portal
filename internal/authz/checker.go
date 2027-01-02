@@ -136,12 +136,16 @@ func (c *Checker) logAccess(ctx context.Context, who Identity, req Attributes, c
 }
 
 // decide asks the backend under the review timeout and turns any failure
-// into a denial.
+// into a denial. Nothing is asked under a context that has ended.
 func (c *Checker) decide(ctx context.Context, who Identity, req Attributes) (bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	if err := ctx.Err(); err != nil {
+		return false, &DenialError{Code: CodeUnavailable, Attributes: req, cause: err}
+	}
+	limited, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	allowed, err := c.backend.decide(ctx, who, req)
+	allowed, err := c.backend.decide(limited, who, req)
 	if err != nil {
+		Waited(ctx, err)
 		if d, ok := errors.AsType[*DenialError](err); ok {
 			return false, d
 		}

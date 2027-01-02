@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sync"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
@@ -70,4 +71,34 @@ func (h *Handler) fetch(r *http.Request, path string, query url.Values, out any)
 
 func unavailable() *v1.Problem {
 	return &v1.Problem{Status: http.StatusServiceUnavailable, Code: v1.CodeUpstreamUnavailable}
+}
+
+// maxReads is how many reads of one page run at the same time.
+const maxReads = 8
+
+// atOnce runs the reads of a page at the same time and returns when all have
+// ended. A cluster that does not answer then costs the page one wait and not
+// one for each read. A read that panics does so in the caller, where the server
+// catches it: in a goroutine of its own it would end the portal.
+func atOnce(reads ...func()) {
+	var wait sync.WaitGroup
+	var once sync.Once
+	var failed any
+	slots := make(chan struct{}, maxReads)
+	for _, read := range reads {
+		slots <- struct{}{}
+		wait.Go(func() {
+			defer func() {
+				if p := recover(); p != nil {
+					once.Do(func() { failed = p })
+				}
+				<-slots
+			}()
+			read()
+		})
+	}
+	wait.Wait()
+	if failed != nil {
+		panic(failed)
+	}
 }

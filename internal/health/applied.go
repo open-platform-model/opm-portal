@@ -38,12 +38,18 @@ const (
 	conditionActive             = "Active"
 	conditionDrifted            = "Drifted"
 	conditionContractsFulfilled = "ContractsFulfilled"
+	conditionHealthy            = "Healthy"
 
 	reasonManagedExternally = "ManagedExternally"
 	reasonSuspended         = "Suspended"
 	reasonDependentsRemain  = "DependentsRemain"
+	reasonDeadline          = "ProgressDeadlineExceeded"
 	reasonWatchForbidden    = "WatchForbidden"
 	reasonCheckForbidden    = "DriftCheckForbidden"
+	reasonDependencies      = "DependenciesNotReady"
+	reasonDeleting          = "DeletionInProgress"
+	reasonDeletionBlocked   = "DeletionBlocked"
+	reasonDeletionNoAccount = "DeletionSAMissing"
 
 	controllerGroup = "opmodel.dev"
 )
@@ -76,7 +82,8 @@ type Applied struct {
 	State   AppliedState
 	Reason  string
 	Message string
-	// Since is the deciding condition's last transition.
+	// Since is the deciding condition's last transition; zero where no
+	// condition records this state yet.
 	Since time.Time
 	// Retrying is set on a Failed state the controller is still retrying
 	// (Reconciling=True beside Ready=False).
@@ -89,8 +96,9 @@ type Applied struct {
 
 // ReadApplied reads the applied state of a ModuleInstance, ModulePackage,
 // Platform or TransformerRegistration from its conditions and spec. The
-// first match wins: a CLI owner, suspension, Stalled, Ready=False,
-// Reconciling or Ready=Unknown, a Ready=True written for an older generation
+// first match wins: a CLI owner, suspension (except while the object is being
+// deleted), Stalled, a Ready=False that only
+// waits (Reconciling), any other Ready=False, Reconciling or Ready=Unknown, a Ready=True written for an older generation
 // (Reconciling), Ready=True. Failure counters are never read: the drift
 // counter climbs on healthy instances.
 //
@@ -109,51 +117,112 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 	notes := appliedNotes(conds)
 
 	if state, ok := deliberateState(u, ready); ok {
-		return fromCondition(state, ready, notes)
+		a := fromCondition(state, ready, notes)
+		if ready.Reason != string(state) {
+			// Somebody just chose it, and the condition is about what was before.
+			a.Since = time.Time{}
+		}
+		return a
 	}
 
 	switch {
+	case ready.Reason == reasonSuspended:
+		// Nobody suspends it any more.
+		return notLookedYet(u, ready, notes)
 	case stalled.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateStalled, stalled, notes)
+	case readyWaits(u, ready):
+		return fromCondition(AppliedStateReconciling, ready, notes)
 	case ready.Status == metav1.ConditionFalse:
 		a := fromCondition(AppliedStateFailed, ready, notes)
 		a.Retrying = reconciling.Status == metav1.ConditionTrue
 		return a
 	case reconciling.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateReconciling, reconciling, notes)
-	case ready.Status == metav1.ConditionUnknown:
-		return fromCondition(AppliedStateReconciling, ready, notes)
-	case staleReady(u, ready):
-		// The spec changed and the controller has not reported on it yet.
-		a := fromCondition(AppliedStateReconciling, ready, notes)
-		a.Message = fmt.Sprintf("generation %d not reconciled yet; Ready=True is for generation %d", u.GetGeneration(), ready.ObservedGeneration)
-		return a
-	case ready.Status == metav1.ConditionTrue:
-		return fromCondition(AppliedStateApplied, ready, notes)
 	case !hasReady:
 		return Applied{State: AppliedStateUnknown, Message: "no Ready condition yet", Notes: notes}
-	default:
-		return fromCondition(AppliedStateUnknown, ready, notes)
 	}
+	return readyAlone(u, ready, notes)
+}
+
+// readyAlone is the state where only Ready, which did not fail, has a say.
+func readyAlone(u *unstructured.Unstructured, ready Condition, notes []Condition) Applied {
+	switch {
+	case ready.Status == metav1.ConditionUnknown:
+		return fromCondition(AppliedStateReconciling, ready, notes)
+	case ready.Status == metav1.ConditionTrue && older(u, ready):
+		return notLookedYet(u, ready, notes)
+	case ready.Status == metav1.ConditionTrue:
+		return fromCondition(AppliedStateApplied, ready, notes)
+	}
+	return fromCondition(AppliedStateUnknown, ready, notes)
 }
 
 // deliberateState reports a state a person chose: the CLI owns the object,
-// or it is suspended. Both are neutral and win over every condition.
+// or it is suspended. Both are neutral and win over every condition. A word
+// about a suspension that is older than the spec does not count: whoever takes
+// spec.suspend away would read that the namespace suspends the object. Nor does
+// a suspension hold up a deletion: the controller looks at the deletion first.
 func deliberateState(u *unstructured.Unstructured, ready Condition) (AppliedState, bool) {
 	switch {
 	case stringAt(u.Object, "spec", "owner") == "cli" || ready.Reason == reasonManagedExternally:
 		return AppliedStateManagedExternally, true
-	case boolAt(u.Object, "spec", "suspend") || ready.Reason == reasonSuspended:
+	case ready.Reason == reasonDeleting || ready.Reason == reasonDeletionBlocked || ready.Reason == reasonDeletionNoAccount:
+		return "", false
+	case boolAt(u.Object, "spec", "suspend") || ready.Reason == reasonSuspended && !older(u, ready):
 		return AppliedStateSuspended, true
 	default:
 		return "", false
 	}
 }
 
-// staleReady reports a Ready=True written for an older generation than the
-// object's. A condition without observedGeneration is not judged.
-func staleReady(u *unstructured.Unstructured, ready Condition) bool {
-	return ready.Status == metav1.ConditionTrue && ready.ObservedGeneration > 0 && ready.ObservedGeneration < u.GetGeneration()
+// readyWaits reports a Ready=False that is no fault of the object: it waits for
+// a package it depends on, or its deletion goes on. A package that names a
+// dependency in another namespace, which the controller refuses, waits for ever
+// under the same reason, so that one stays a failure.
+func readyWaits(u *unstructured.Unstructured, ready Condition) bool {
+	if ready.Status != metav1.ConditionFalse {
+		return false
+	}
+	switch ready.Reason {
+	case reasonDeleting:
+		return true
+	case reasonDependencies:
+		return !dependsElsewhere(u)
+	}
+	return false
+}
+
+// dependsElsewhere reports a spec.dependsOn that names an object of another
+// namespace than the object's own.
+func dependsElsewhere(u *unstructured.Unstructured) bool {
+	raw, _, err := unstructured.NestedSlice(u.Object, "spec", "dependsOn")
+	if err != nil {
+		return false
+	}
+	for _, d := range raw {
+		if m, ok := d.(map[string]any); ok {
+			if ns := stringAt(m, "namespace"); ns != "" && ns != u.GetNamespace() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// older reports a condition written for an older generation than the object's.
+// One without observedGeneration is not judged.
+func older(u *unstructured.Unstructured, c Condition) bool {
+	return c.ObservedGeneration > 0 && c.ObservedGeneration < u.GetGeneration()
+}
+
+// notLookedYet is the state after the spec changed, before the controller
+// reports on it.
+func notLookedYet(u *unstructured.Unstructured, ready Condition, notes []Note) Applied {
+	a := fromCondition(AppliedStateReconciling, ready, notes)
+	a.Since = time.Time{}
+	a.Message = fmt.Sprintf("generation %d not reconciled yet; Ready=%s is for generation %d", u.GetGeneration(), ready.Status, ready.ObservedGeneration)
+	return a
 }
 
 func fromCondition(state AppliedState, c Condition, notes []Note) Applied {

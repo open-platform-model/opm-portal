@@ -57,6 +57,14 @@ var Kinds = []Kind{
 	{schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "Deployment"}, "deployments", true},
 	{schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "ReplicaSet"}, "replicasets", true},
 	{schema.GroupVersionKind{Group: "batch", Version: "v1", Kind: "Job"}, "jobs", true},
+	{schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "StatefulSet"}, "statefulsets", true},
+	{schema.GroupVersionKind{Group: "apps", Version: "v1", Kind: "DaemonSet"}, "daemonsets", true},
+	{schema.GroupVersionKind{Group: "batch", Version: "v1", Kind: "CronJob"}, "cronjobs", true},
+	{schema.GroupVersionKind{Version: "v1", Kind: "PersistentVolumeClaim"}, "persistentvolumeclaims", true},
+	{schema.GroupVersionKind{Group: "autoscaling", Version: "v2", Kind: "HorizontalPodAutoscaler"}, "horizontalpodautoscalers", true},
+	{schema.GroupVersionKind{Group: "policy", Version: "v1", Kind: "PodDisruptionBudget"}, "poddisruptionbudgets", true},
+	{schema.GroupVersionKind{Group: "networking.k8s.io", Version: "v1", Kind: "NetworkPolicy"}, "networkpolicies", true},
+	{schema.GroupVersionKind{Group: "gateway.networking.k8s.io", Version: "v1", Kind: "HTTPRoute"}, "httproutes", true},
 	{schema.GroupVersionKind{Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"}, "customresourcedefinitions", false},
 	{schema.GroupVersionKind{Group: "admissionregistration.k8s.io", Version: "v1", Kind: "ValidatingWebhookConfiguration"}, "validatingwebhookconfigurations", false},
 	{schema.GroupVersionKind{Group: "admissionregistration.k8s.io", Version: "v1", Kind: "MutatingWebhookConfiguration"}, "mutatingwebhookconfigurations", false},
@@ -71,17 +79,33 @@ var Kinds = []Kind{
 	{schema.GroupVersionKind{Group: opmGroup, Version: "v1alpha1", Kind: "TransformerRegistration"}, "transformerregistrations", false},
 }
 
+// decoded holds the objects of every List file read so far, by path. Hundreds
+// of tests load the same captures, and decoding them took a third of the time.
+var decoded = struct {
+	sync.Mutex
+	lists map[string][]*unstructured.Unstructured
+}{lists: map[string][]*unstructured.Unstructured{}}
+
 // LoadList decodes a List file the way client-go decodes objects (integers
-// as int64), which kstatus requires.
+// as int64), which kstatus requires. Each caller gets copies of its own.
 func LoadList(t testing.TB, path string) []*unstructured.Unstructured {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("reading %s: %v", path, err)
+	decoded.Lock()
+	defer decoded.Unlock()
+	objs, ok := decoded.lists[path]
+	if !ok {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("reading %s: %v", path, err)
+		}
+		if objs, err = decodeList(raw); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		decoded.lists[path] = objs
 	}
-	out, err := decodeList(raw)
-	if err != nil {
-		t.Fatalf("%s: %v", path, err)
+	out := make([]*unstructured.Unstructured, len(objs))
+	for i, o := range objs {
+		out[i] = o.DeepCopy()
 	}
 	return out
 }
@@ -213,6 +237,16 @@ type Reviews struct {
 	rule  Rule
 	fail  bool // every review fails, as an unreachable API server would
 	asked []authorizationv1.ResourceAttributes
+	// silent names the reviews that run into their time limit.
+	silent func(authorizationv1.ResourceAttributes) bool
+}
+
+// SetSilent lets every later review that fn names run into its time limit, as
+// under a cluster that does not answer. Nil ends that.
+func (r *Reviews) SetSilent(fn func(authorizationv1.ResourceAttributes) bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.silent = fn
 }
 
 // SetFail makes every later review fail, or work again.
@@ -254,7 +288,11 @@ func NewChecker(t testing.TB, self authz.Identity, fn Rule, opts authz.Options) 
 		r.mu.Lock()
 		r.asked = append(r.asked, ra)
 		allowed, fail := r.rule(self.Username, ra), r.fail
+		silent := r.silent != nil && r.silent(ra)
 		r.mu.Unlock()
+		if silent {
+			return true, nil, fmt.Errorf("posting the review: %w", context.DeadlineExceeded)
+		}
 		if fail {
 			return true, nil, errors.New("connection refused")
 		}

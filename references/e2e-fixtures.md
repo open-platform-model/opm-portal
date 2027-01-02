@@ -29,12 +29,13 @@ The nightly `E2E` workflow runs `e2e:up`, `e2e:capture`, `e2e:local`, `e2e:m1` a
 
 `task e2e:capture` snapshots the cluster into `testdata/clusters/f1/`. It needs yq and jq. The files are generated: never hand-edit one.
 
-`task e2e:capture:check` first tests its own checker, then checks the captures. It refuses any file under `testdata/clusters/`, at any depth, that holds one of these, or that does not parse:
+`task e2e:capture:check` first tests its own checker and what the capture and the dump strip, then checks the captures. It refuses any file under `testdata/clusters/`, at any depth, that holds one of these, or that does not parse:
 
 - a Secret,
 - `managedFields`,
 - the `kubectl.kubernetes.io/last-applied-configuration` annotation,
-- `spec.values`.
+- `spec.values`,
+- `values` in an entry of `status.revisions`.
 
 The rule exists because a capture is committed and public. `task check` runs this gate. Moving a pin in `test/e2e/versions.env` means you must recapture.
 
@@ -43,7 +44,7 @@ The rule exists because a capture is committed and public. `task check` runs thi
 | Suite | Update command | Directory |
 | --- | --- | --- |
 | Read API | `go test ./internal/api -update` | `internal/api/testdata/golden/` |
-| UI | `go test ./internal/ui -update` | `internal/ui/testdata/golden/` (each page's `<main>`, or a fragment) |
+| UI | `go test ./internal/ui -update` | `internal/ui/testdata/golden/` (each page's `<main>`) |
 
 Read the diff before you commit. A golden that changes without a reason in your change is a regression, not an update.
 

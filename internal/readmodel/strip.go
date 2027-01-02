@@ -9,8 +9,9 @@ import (
 // spec.values included (capture, observation 14).
 const lastAppliedAnnotation = "kubectl.kubernetes.io/last-applied-configuration"
 
-// valuesKinds are the OPM kinds whose spec.values the portal never holds
-// (portal:D8:R2).
+// valuesKinds are the OPM kinds whose settings the portal never holds: those of
+// today in spec.values and those of earlier versions in status.revisions
+// (portal:D8:R2/R7).
 var valuesKinds = map[schema.GroupKind]bool{
 	{Group: opmGroup, Kind: "ModuleInstance"}: true,
 	{Group: opmGroup, Kind: "ModulePackage"}:  true,
@@ -41,9 +42,9 @@ func stripTransform(obj any) (any, error) {
 }
 
 // strip removes, in place, everything the read model must not hold: managed
-// fields and the last-applied annotation from every object, spec.values from
-// ModuleInstances and ModulePackages (portal:D8:R2/R3), and the bulky fields of
-// droppedFields. Objects reach it freshly decoded, so nothing else shares
+// fields and the last-applied annotation from every object, the settings of
+// today and of earlier versions from ModuleInstances and ModulePackages
+// (portal:D8:R2/R3/R7), and the bulky fields of droppedFields. Objects reach it freshly decoded, so nothing else shares
 // them.
 func strip(u *unstructured.Unstructured) {
 	stripWithheld(u)
@@ -58,7 +59,8 @@ func strip(u *unstructured.Unstructured) {
 
 // stripWithheld removes, in place, what the portal never serves: managed
 // fields and the last-applied annotation from every object, and spec.values
-// from ModuleInstances and ModulePackages. It keeps everything else, so an
+// and the values of each earlier version from ModuleInstances and
+// ModulePackages. It keeps everything else, so an
 // object read for a YAML view shows what kubectl shows.
 func stripWithheld(u *unstructured.Unstructured) {
 	unstructured.RemoveNestedField(u.Object, "metadata", "managedFields")
@@ -70,7 +72,36 @@ func stripWithheld(u *unstructured.Unstructured) {
 	}
 	if valuesKinds[u.GroupVersionKind().GroupKind()] {
 		unstructured.RemoveNestedField(u.Object, "spec", "values")
+		dropEarlierValues(u)
 	}
+}
+
+// dropEarlierValues removes the values of every entry of status.revisions, the
+// versions of an app that ran before, and keeps the rest of the entry. A list
+// or an entry of another form goes whole: the portal cannot tell where the
+// settings are in it.
+func dropEarlierValues(u *unstructured.Unstructured) {
+	status, ok := u.Object["status"].(map[string]any)
+	if !ok {
+		return
+	}
+	revisions, found := status["revisions"]
+	if !found {
+		return
+	}
+	list, ok := revisions.([]any)
+	if !ok {
+		delete(status, "revisions")
+		return
+	}
+	kept := make([]any, 0, len(list))
+	for _, r := range list {
+		if entry, ok := r.(map[string]any); ok {
+			delete(entry, "values")
+			kept = append(kept, entry)
+		}
+	}
+	status["revisions"] = kept
 }
 
 // dropCRDSchemas removes spec.versions[].schema, which is most of a CRD's

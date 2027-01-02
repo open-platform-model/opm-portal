@@ -83,9 +83,15 @@ The portal's own workload health, computed from live objects and rolled up worst
 components to the instance. Unreadable objects are excluded and the result is marked partial.
 _Avoid_: readiness, status, Applied
 
+**Flapping**:
+A container crashes again and again: it was started again at least twice and has not run for ten minutes since, or the cluster
+waits before the next start. It stands beside Degraded, and the container can be up at that moment.
+_Avoid_: Unstable, restarting
+
 **Pod rule**:
 The one rule beyond kstatus: a container waiting with an image-pull, crash-loop, container-config
-or invalid-image reason marks the Pod's owning workload Degraded.
+or invalid-image reason, one that crashes again and again, or a Pod that no node takes, marks the
+Pod's owning workload Degraded.
 _Avoid_: pod check, probe
 
 **Managed externally**:

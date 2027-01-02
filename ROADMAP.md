@@ -4,13 +4,13 @@ The plan and progress of the portal, from the local read-only milestone to the m
 beyond. The design and its decisions live in [docs/DESIGN.md](docs/DESIGN.md), cited as
 `portal:Dn`; each change is planned as an OpenSpec change under `openspec/changes/`.
 
-Last updated: 2027-01-01 (`explain-drift-and-wait-reasons` built: the new reasons of undoing and waiting are explained, and the Applied card shows notes; before that, 2026-12-31: `show-effective-prune` built: the pages of a package and an instance show which prune value counts and what decided it; before that, 2026-12-19: `portal-major-reason` built: the reason table explains `CoreMajorMismatch`; before that, 2026-11-01: `add-glossary` archived, `GLOSSARY.md` added; before that, 2026-10-21: F1 recaptured on the released controller; before that, 2026-10-19: `split-long-requirements` built in four sections and archived, `--strict` back in `task openspec:check`; before that, 2026-10-12: `show-service-endpoints` built in five sections, reviewed and archived; on 2026-10-11 `add-shell-states-and-cluster-name` built in four sections and in review; `add-inventory-revision` built, reviewed and archived; `align-graph` built, reviewed and archived, main merged in: groups per kind family, drawing, selection, fit, zoom and full screen; `align-owner-pages` and `align-platform-installed-catalog` merged (PR 48, PR 47) and archived; `align-shell-and-tokens` merged (PR 44); phone-width test and contrast fix added).
+Last updated: 2027-01-02 (`redesign-ui-with-loom` built in six sections: every page in the design system of Loom, Home begins with what is wrong, and changes by hand, waiting, what stays and earlier versions are shown; before that, 2027-01-01: `explain-drift-and-wait-reasons` built: the new reasons of undoing and waiting are explained, and the Applied card shows notes; before that, 2026-12-31: `show-effective-prune` built: the pages of a package and an instance show which prune value counts and what decided it; before that, 2026-12-19: `portal-major-reason` built: the reason table explains `CoreMajorMismatch`; before that, 2026-11-01: `add-glossary` archived, `GLOSSARY.md` added; before that, 2026-10-21: F1 recaptured on the released controller; before that, 2026-10-19: `split-long-requirements` built in four sections and archived, `--strict` back in `task openspec:check`; before that, 2026-10-12: `show-service-endpoints` built in five sections, reviewed and archived; on 2026-10-11 `add-shell-states-and-cluster-name` built in four sections and in review; `add-inventory-revision` built, reviewed and archived; `align-graph` built, reviewed and archived, main merged in: groups per kind family, drawing, selection, fit, zoom and full screen; `align-owner-pages` and `align-platform-installed-catalog` merged (PR 48, PR 47) and archived; `align-shell-and-tokens` merged (PR 44); phone-width test and contrast fix added).
 
 ## Where it stands
 
 | Area | State |
 | --- | --- |
-| Now: V1, the local read-only portal | M1 done and hardened; first release (0.1.0) pending |
+| Now: V1, the local read-only portal | M1 done and hardened; 0.2.0 is out; the redesign follows |
 | Future: in-cluster mode with OIDC sign-in | Not scheduled; OIDC removed, authorizer and safeguards dormant on main |
 | Future: the marketplace (V2) | Not scheduled; waits on enhancement 0027 |
 | Future: advanced features | Not scheduled; ideas, ranked |
@@ -67,110 +67,25 @@ cluster state; F1 holds an accepted, active registration on a released controlle
 | 93 | Reason row for `CoreMajorMismatch` (`portal-major-reason`): the Platform page and the read API explain the controller's refusal of a platform built on another `opmodel.dev/core` major, with a next step; the web-ui list of Platform `Ready` reasons gains `CoreMajorMismatch` |
 | 96 | Prune decision of a package and an instance (`show-effective-prune`): the read API serves the controller's `status.prune` as `effectivePrune`, and both pages show the value that counts, what decided it and the controller's message about a wrong value of the annotation. Left open: a new F1 capture with controller 1.8.0, the first that writes `status.prune` |
 | 98 | Reasons of undoing and waiting (`explain-drift-and-wait-reasons`): `JobFailed`, `DriftUndoGivenUp`, `InSync`, `WatchForbidden`, `DependencyNotHealthy`, `DriftCheckForbidden` as a note, `NotTakenOver` and nine older reasons get a meaning; the Applied card shows the notes of the applied state, among them a missing right to watch. To follow: a capture of these conditions, once a released controller writes them |
+| 95 | Settings of earlier versions hidden (`hide-earlier-values`): the YAML view, the read API, the capture and the failure dump leave out `status.revisions[].values` of an instance or package (portal:D8:R7), before a controller writes that list |
+| 97 | The redesign (`redesign-ui-with-loom`): every page in the design system of Loom, theme Graphite (portal:D19); Home with what is wrong first, Installed as one table, pages for providers and catalogs (portal:D17); the graph by level with components that fold (portal:D4:R5); the contents of OPM's catalogs in the binary (portal:D21); changes by hand, who suspends an app, what a package waits for, the keep mark, and the tab Versions (portal:D22); packages and the events of Pods follow live. Closes the rest of issues 21, 23 and 37 except the two that stay below |
 
 
 ### Next in V1
 
-1. **First release, 0.1.0** (PR 18), held until OpenSpec change `follow-controller-rename` merges:
-   the read API names the controller (owner `controller`, `controllerVersion`), pages and docs say
-   "controller", the e2e cluster installs with `opm controller install`, and F1 is captured on the
-   released controller v1.0.0-beta.9 and cli v1.0.0-beta.12.
-2. **Canvas alignment** (planned 2026-10-06; four OpenSpec changes closing the verified gaps
-   between the owner's canvas and the live pages,
-   [evidence 05](docs/design/evidence/05-canvas-gap-report/); portal:D19, D20, D4:R5 as amended,
-   D9:R6, D14:R7):
-   - `align-shell-and-tokens` (merged as PR 44; reviewed in three parts, fixed and archived; the gate for the other three, which start from it): fixes
-     the empty details panel after a graph node is selected, and lands the flat look (no grid,
-     shadows or heading marks, an 1840 px column), tone and kind chip tokens in light and dark, one
-     square badge for both axes with the Applied words kept, underline tabs with counts, a worded
-     live mark, and the shared state block and the dismissable tip (portal:D19). Amendments to the plan:
-     contrast pairs for every new token and portal:D19:R7, forced-colours borders on badges, tabs,
-     the state block and the tip, the details panel in the phone test, and no entrance animation. The
-     review moved the tip trigger to a native button and made a tab count that goes unreadable leave
-     the page on the next refresh.
-     Open deviation for the owner's review: the Catalog page's Events tab carries no count where
-     the canvas shows one, since counting it would add a read on every tab (portal:D19:R4, a
-     planner reading, not a ruling).
-   - `align-platform-installed-catalog` (merged as PR 47; reviewed, fixed and archived; built on top of the gate): Platform and Catalog
-     state blocks with reason counts, filter selects that list the values present with counts and
-     apply as you type (portal:D14:R7), Installed counted across namespaces with a package's source
-     in the Module filter, events tables, and the Catalog page with its short-name headline, origin
-     pill, source and the "refused since" time. What it uncovered: option counts are live reads, so
-     a reader who may list only some namespaces gets no count for the lists locked to them and
-     types a namespace; the count announced after a filter change had to come from the form that
-     made the request, since the Platform page holds two counts, and each filter form's Apply button
-     needed a stable id so that tabbing out of a text field kept the user's place; the canvas Catalog block says
-     "Pulled <version> from the registry", but nothing the portal reads records a pull, so the
-     block says "In the resolved registry at <version>"; the events Age keeps the relative form
-     ("5m ago") with the absolute time in `title`; the Catalog page has no per-catalog resolve time
-     until the controller records one (portal:OQ26). Open for the owner: any canvas copy above that
-     the owner overturns.
-   - `align-owner-pages` (merged as PR 48; built in six sections, reviewed, fixed and archived),
-     after the gate, beside `align-graph`: Applied, Health and Provider as state
-     blocks, Resources and Events as tables, the details panel at rest, the Events tab merged
-     over the inventory (`scope=all`, portal:D9:R6), Logs and YAML picked with a select, the
-     Provider tab as a facts grid with a conditions table and a table of what it provides, and
-     `prune` on packages. What it uncovered is item 4 below.
-   - `align-graph` (built in six sections, reviewed and archived on its branch; the PR is next), beside `align-owner-pages`: configuration grouped per kind
-     family and opened one at a time in a frame (portal:D4:R5), three-line nodes, elbow edges, a
-     legend, selection apart from the spotlight, registration standing on its node, and the
-     package's source read as the caller (portal:D20). It and `align-owner-pages` share files,
-     no requirement, and one function, `ownerTabsOf`, where both read the `node` and `focus`
-     parameters; the split is in both proposals. The visual check against the canvas boards left
-     eight divergences kept on purpose, in the change's design.md under "Visual check": among them
-     the group frame header is small at the 0.6 fit floor, the graph pane is capped at 760 px and
-     scrolls, the band keeps half-row gaps under `group=off`, and the Applied words stay. Open for the owner:
-     the registration panel names the provider only from the controller's verdict, since the
-     instance graph carries no `providerRef`.
-   - `add-inventory-revision` (built in two sections on top of `align-owner-pages` and
-     `align-graph`; reviewed, fixed and archived): `inventoryRevision`, the controller's `status.inventory.revision`,
-     is a new optional field on `Instance` and its list items, and the details panel of an
-     instance's own node reads "Inventory" and "Inventory revision". Left for later: the revision
-     on packages waits on a page that shows it (owner ruling, 2026-10-11), and "in N components"
-     after the object count waits on the owner.
-   - `add-shell-states-and-cluster-name` (built in four sections; in review): relative times keep
-     counting against the server's clock, a request open for a second draws a bar on the header
-     and marks the details panel busy, a lost stream or an expired session shows a banner with the
-     age of the data on screen and a Reload link (the banner stays until a resync has read the
-     cluster again), the header names a kubeconfig entry that differs from the context, the sticky
-     header never covers a focused element, and the details panel follows its page while a YAML or
-     Events view says when it was read. What it uncovered: absolute times are still `title` only
-     (a visible absolute time touches the state block and the history table, which other changes
-     own); a stall watchdog for a half-open connection needs the heartbeat interval on the page;
-     and a closed log region says "no longer live" only to a pointer reader (`sse:closed` adds a
-     class and a `title`).
-   - `show-service-endpoints` (built in five sections; reviewed, fixed and archived): a Service's details panel
-     shows "Endpoints N ready", the cluster's count of ready endpoints from its EndpointSlices, or
-     "Could not be read" when the caller or the portal may not list them or the list failed; the
-     portal's role gains `list` on `endpointslices` and nothing else (portal:D11:R7), and the count is
-     read only for the instance and package graphs. What it uncovered: a watch on EndpointSlices
-     needs `watch` and a held informer, a second widening of the role that was refused; F1 holds no
-     slice, so the tests add a recorded one, and a recapture would move every golden; the count is not
-     on the hover card or in the lists; "Could not be read" covers three causes and a distinct mark
-     for each waits on the owner; on a Service with `publishNotReadyAddresses` the count can include
-     Pods that are not ready.
-3. **A `packages` stream topic**, so the Installed list follows package changes live as it
-   follows instances; until then package rows refresh on navigation.
-4. **What `align-owner-pages` uncovered, none blocking:**
-   - The merged feed costs 6 to 26 ms more than the owner's own feed for cert-manager at the pace
-     of a person, on a kind cluster (95th percentile over 50 reads, measured twice: before the
-     build and on the built read). Back to back it costs 281 ms, which is the reading client's
-     rate limit (50 requests a second, 14 lists a read). A configurable rate, or a short cache of
-     the merged feed per owner, is the follow-up for a portal with many readers of one large owner
-     (design.md "Scale and refresh").
-   - The Events tab and its count refresh with the owner's own events, so an event about a child
-     alone shows on the next page read. A live refresh of child events needs a stream topic per
-     reached object or a merged topic; none is built.
-   - `CapText` and its 512-code-point cap on an event note are in `internal/readmodel/cap.go`,
-     added here first; `align-graph` adopts them for any new cluster text it serves.
-5. **Follow-ups, none blocking:** issue 23 items 1 and 3 (provider health on the Platform page,
-   graph defaults from real use); issue 21 item 3 (replace the meta-refresh hand-off page) and
-   item 4 (the loopback cookie risk, accepted and documented).
-6. **Phone-width test and contrast fix** (`fix-contrast-and-add-phone-check`, before the canvas
-   alignment): `TestBrowserPhone` holds every F1 page to 360 px wide in three browsers; light muted
-   text and the border of filter fields pass WCAG 2.2 AA, held by a token-pair test and recorded as
-   portal:D19:R6. Two light-theme pairs, `--healthy` and `--degraded` on their fills, fail today and
-   stay in a pending list that `align-shell-and-tokens` closes with its `--<tone>-ink` tokens (merged).
+1. **Captures of the new states.** The pages of a change by hand, a suspended namespace, a package
+   that waits and earlier versions are tested with constructed conditions. Recapture F1 when a
+   released controller writes them.
+2. **The merged feed of a large app.** It costs 6 to 26 ms more than the app's own feed for
+   cert-manager at the pace of a person, and 281 ms back to back, which is the reading client's rate
+   limit (50 requests a second, 14 lists a read). A configurable rate, or a short cache for each app, is
+   the follow-up for a portal with many readers of one large app.
+3. **Follow-ups, none blocking:** the cookie of a loopback address is sent to every port of it (issue
+   21, accepted and documented), and issue 33.
+
+The canvas alignment of 2026-10 (`align-shell-and-tokens`, `align-platform-installed-catalog`,
+`align-owner-pages`, `align-graph` and what followed it) is done. The redesign above replaced its look; what
+each change uncovered is in its folder under `openspec/changes/archive/`.
 
 ## Future plans
 
@@ -273,9 +188,9 @@ What it would take, in order, each step gated:
 
 Left out of the web UI redesign until a source exists, not ranked below:
 
-- **A Platform health** (portal:OQ22): the Platform page shows no health for the Platform itself.
-- **Catalog contents** (portal:OQ25): definitions, their descriptions and documentation links,
-  and the transformers a catalog ships, on the Catalog page and the Provider tab.
+- **A Platform health** (portal:OQ22): Home shows no health for the Platform itself.
+- **The transformers of a catalog**, and the contents of a catalog that is not one of OPM's
+  (portal:OQ4): the pages show the contents of OPM's own catalogs only (portal:D21).
 - **Controller follow-ups**: the controller accepting a ModulePackage as a provider (portal:OQ23,
   [opm-controller#254](https://github.com/open-platform-model/opm-controller/issues/254)), and
   packages recording the contracts their render used (portal:OQ24).

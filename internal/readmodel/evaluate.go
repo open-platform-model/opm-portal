@@ -3,6 +3,8 @@ package readmodel
 import (
 	"context"
 	"sort"
+	"sync"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -67,22 +69,32 @@ func (e *evaluator) inventoryHealth(ctx context.Context, owner *unstructured.Uns
 		fresh = append(fresh, started...)
 	}
 	waitSynced(ctx, e.m.cfg.SyncTimeout, fresh...)
+	// Most lookups read what is held, and a few read the cluster. Those wait
+	// beside each other, so that many of them do not add up.
+	slots := make(chan struct{}, e.m.cfg.PollWorkers)
+	var wg sync.WaitGroup
 	for kind, idx := range byKind {
 		k := held[kind]
 		for _, i := range idx {
-			held := e.m.lookup(ctx, k, refs[i])
-			entries[i].Object = held.object
-			entries[i].Access = held.access
-			entries[i].EvaluatedAt = held.evaluatedAt
-			entries[i].Live = held.live
+			slots <- struct{}{}
+			wg.Go(func() {
+				defer func() { <-slots }()
+				held := e.m.lookup(ctx, k, refs[i])
+				entries[i].Object = held.object
+				entries[i].Access = held.access
+				entries[i].EvaluatedAt = held.evaluatedAt
+				entries[i].Live = held.live
+			})
 		}
 	}
+	wg.Wait()
 	children, access := e.childrenOf(ctx, owner.GetName(), entries)
-	res := health.Evaluate(health.Input{Entries: entries, Children: children, ChildrenAccess: access})
+	now := e.m.cfg.Now()
+	res := health.Evaluate(health.Input{Now: now, Entries: entries, Children: children, ChildrenAccess: access})
 	if access != health.AccessOK {
 		return evaluation{Result: res, entries: entries}
 	}
-	return evaluation{Result: res, children: runtimeChildren(entries, children), entries: entries}
+	return evaluation{Result: res, children: runtimeChildren(entries, children, now), entries: entries}
 }
 
 // maxOwnerHops bounds the controller walk from a child up to an inventory
@@ -92,7 +104,7 @@ const maxOwnerHops = 8
 // runtimeChildren returns, per entry, the children whose chain of
 // controller owner references reaches it, sorted by kind and name. A child
 // whose chain reaches no inventory object is left out.
-func runtimeChildren(entries []health.Entry, children []*unstructured.Unstructured) [][]RuntimeChild {
+func runtimeChildren(entries []health.Entry, children []*unstructured.Unstructured, now time.Time) [][]RuntimeChild {
 	out := make([][]RuntimeChild, len(entries))
 	inventoryByUID := make(map[types.UID]int, len(entries))
 	for i := range entries {
@@ -117,7 +129,7 @@ func runtimeChildren(entries []health.Entry, children []*unstructured.Unstructur
 		out[i] = append(out[i], RuntimeChild{
 			Ref:        refOf(c),
 			Owner:      ObjectRef{Group: gvk.Group, Version: gvk.Version, Kind: gvk.Kind, Namespace: c.GetNamespace(), Name: owner.Name},
-			Health:     health.Object(c),
+			Health:     health.Object(c, now),
 			Replicas:   replicasOf(c),
 			Containers: containersOf(c),
 		})
@@ -268,12 +280,29 @@ func componentsOf(ev evaluation) []Component {
 			out = append(out, Component{Name: o.Ref.Component, Health: summaries[o.Ref.Component]})
 		}
 		obj := inventoryObject(o)
-		if obj.Access == health.AccessOK && i < len(ev.children) {
-			obj.Children = ev.children[i]
+		if obj.Access == health.AccessOK {
+			if i < len(ev.children) {
+				obj.Children = ev.children[i]
+			}
+			if i < len(ev.entries) {
+				obj.Keep = kept(ev.entries[i].Object)
+			}
 		}
 		out[at].Objects = append(out[at].Objects, obj)
 	}
 	return out
+}
+
+// keepAnnotation marks an object that OPM never deletes, with this exact value.
+const (
+	keepAnnotation = "opmodel.dev/keep"
+	keepValue      = "true"
+)
+
+// kept reports whether u has the keep mark. Any other value does not count: the
+// controller takes only this one.
+func kept(u *unstructured.Unstructured) bool {
+	return u != nil && u.GetAnnotations()[keepAnnotation] == keepValue
 }
 
 // inventoryObject copies an evaluated entry into the view. An entry the

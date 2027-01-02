@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Main}}
+<header class="head"><h1>Providers</h1><span class="shown" id="shown" data-follow="{{.Follow}}">{{.Count}}</span></header>
+<div class="stack">
+{{template "chips" .Filters}}
+<section class="stack" id="list" aria-label="Providers" data-follow="{{.Follow}}">
+  {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .PlatformLocked}}<div class="notice" data-locked="platform">{{template "icon/lock" 18}}<p><b>Providers are locked.</b> You may not read the Platform, which lists them.</p></div>
+  {{else if .ClaimsLocked}}<div class="notice" data-locked="claims">{{template "icon/lock" 18}}<p><b>Providers are locked.</b> You may not list the claims of the providers.</p></div>
+  {{else if .Rows}}
+  <div class="sheet table apps brought">
+  <table>
+    <thead><tr><th scope="col">Provider</th><th scope="col">State</th><th scope="col">Brings</th><th scope="col">With the catalog</th></tr></thead>
+    <tbody data-keep-order>
+    {{range .Rows}}
+    <tr data-key="claim/{{.Registration}}">
+      <th scope="row"><span class="named"><span class="type">{{template "icon/plug" 18}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="claim/{{.Registration}}">{{.Name}}</a><small>{{if .Held}}{{.Namespace}}{{range .Others}}, <a class="link" href="{{.Href}}">{{.Text}}</a>{{end}}{{else if .Partial}}held by an app that you may not read{{else}}no app holds this claim{{end}}{{with .Names}}<span class="line">It names {{.}} as its provider</span>{{end}}</small></span></span></th>
+      <td>{{template "standing" .Standing}}{{with .Why}}<small class="under mono">{{.}}</small>{{end}}{{with .Used}}<small class="under">{{.}}</small>{{end}}</td>
+      <td class="using" data-label="Brings">{{if .Nothing}}<span class="muted">{{.Nothing}}</span>{{else}}{{range .Brings}}<span class="mono line">{{template "contract" .}}</span>{{end}}{{end}}</td>
+      <td class="from" data-label="With the catalog"><a class="link mono" href="{{.CatalogHref}}">{{template "breakable" .Catalog}}</a><small>{{.Version}}</small></td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  {{else if .Filters.Active}}<div class="empty"><b>Nothing matches</b><a class="link" href="{{.Filters.Clear}}" data-filters-explicit>Show all providers</a></div>
+  {{else}}<div class="empty"><b>There is no provider</b>A provider is an app that brings something that other apps can use.</div>{{end}}
+</section>
+</div>
+{{end}}{{end}}

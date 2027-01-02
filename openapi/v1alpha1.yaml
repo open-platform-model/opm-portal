@@ -16,8 +16,9 @@ info:
     fields they do not know and treat every enumerated string (x-extensible-enum) as open,
     showing an unknown value as unknown.
 
-    Never served: an instance's or package's spec.values, Secret data, and the
-    kubectl.kubernetes.io/last-applied-configuration annotation. Values rendered into
+    Never served: an instance's or package's spec.values, the values of its earlier versions in
+    status.revisions, Secret data, and the kubectl.kubernetes.io/last-applied-configuration
+    annotation. Values rendered into
     non-Secret objects, such as a ConfigMap or a container's environment, stay readable to
     anyone who may read those objects, here as in kubectl.
 
@@ -100,6 +101,10 @@ paths:
         - $ref: '#/components/parameters/namespace'
         - $ref: '#/components/parameters/name'
         - $ref: '#/components/parameters/expand'
+        - $ref: '#/components/parameters/graphComponents'
+        - $ref: '#/components/parameters/close'
+        - $ref: '#/components/parameters/first'
+        - $ref: '#/components/parameters/showNode'
         - $ref: '#/components/parameters/showScaledDown'
       responses:
         '200':
@@ -141,15 +146,15 @@ paths:
   /clusters/{cluster}/instances/{namespace}/{name}/object:
     get:
       operationId: getInstanceObject
-      summary: One object a instance's inventory reaches, for a YAML view
+      summary: The instance itself or one object its inventory reaches, for a YAML view
       description: |
-        The object named by the query parameters, which must be in the instance's inventory or a
-        ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
+        The object named by the query parameters, which must be the instance itself, in its inventory
+        or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
-        or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
-        object: get on the instance, then get on the object. Any object no inventory reaches, a
-        kind the cluster does not serve, and every core Secret are refused with the forbidden
-        problem.
+        or, on a ModuleInstance or ModulePackage, spec.values and the values of each entry of
+        status.revisions. Authorized like the events of one object: get on the instance, then get
+        on the object. Any object no inventory reaches, a kind the cluster does not serve, and
+        every core Secret are refused with the forbidden problem.
       parameters:
         - $ref: '#/components/parameters/cluster'
         - $ref: '#/components/parameters/namespace'
@@ -209,6 +214,10 @@ paths:
         - $ref: '#/components/parameters/namespace'
         - $ref: '#/components/parameters/name'
         - $ref: '#/components/parameters/expand'
+        - $ref: '#/components/parameters/graphComponents'
+        - $ref: '#/components/parameters/close'
+        - $ref: '#/components/parameters/first'
+        - $ref: '#/components/parameters/showNode'
         - $ref: '#/components/parameters/showScaledDown'
       responses:
         '200':
@@ -249,15 +258,15 @@ paths:
   /clusters/{cluster}/packages/{namespace}/{name}/object:
     get:
       operationId: getPackageObject
-      summary: One object a package's inventory reaches, for a YAML view
+      summary: The package itself or one object its inventory reaches, for a YAML view
       description: |
-        The object named by the query parameters, which must be in the package's inventory or a
-        ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
+        The object named by the query parameters, which must be the package itself, in its inventory
+        or a ReplicaSet, Pod or Job below an inventory object, as the cluster serves it, without
         metadata.managedFields, the kubectl.kubernetes.io/last-applied-configuration annotation
-        or, on a ModuleInstance or ModulePackage, spec.values. Authorized like the events of one
-        object: get on the package, then get on the object. Any object no inventory reaches, a
-        kind the cluster does not serve, and every core Secret are refused with the forbidden
-        problem.
+        or, on a ModuleInstance or ModulePackage, spec.values and the values of each entry of
+        status.revisions. Authorized like the events of one object: get on the package, then get
+        on the object. Any object no inventory reaches, a kind the cluster does not serve, and
+        every core Secret are refused with the forbidden problem.
       parameters:
         - $ref: '#/components/parameters/cluster'
         - $ref: '#/components/parameters/namespace'
@@ -343,11 +352,15 @@ paths:
       summary: A server-sent-events stream of the named topics
       description: |
         Topics: platform, instances, instances:<namespace>, instance:<namespace>/<name>,
-        package:<namespace>/<name>, and events:<platform | instance:... | package:... |
-        registration:<name>>. Each topic carries one document, the one its GET returns:
-        Platform, InstanceList, Instance, Package or EventList, rendered for the caller. A
-        registration's change reaches the instance and package topics (and, for instances, the
-        instance lists) of the owners whose inventory holds it, so their providerOf follows it;
+        packages, packages:<namespace>, package:<namespace>/<name>, events:<platform |
+        instance:... | package:... | registration:<name>>, and activity:<instance:... |
+        package:...>. Each topic carries one document, the one its GET returns: Platform,
+        InstanceList, Instance, PackageList, Package or EventList, rendered for the caller. An
+        activity: topic carries the events of the app and of everything below it, as its events
+        resource gives them with scope=all. For those who follow it already they
+        are read at most once in 5 seconds. A
+        registration's change reaches the instance and package topics, and the lists, of the
+        owners whose inventory holds it, so their providerOf follows it;
         a change to an owner that holds or held a registration reaches platform, so heldBy
         follows it. A
         snapshot event carries {topic, items: [document]}; upsert, delete and k8sevent events
@@ -445,13 +458,62 @@ components:
       name: expand
       in: query
       required: false
-      description: The id of a group node to show expanded. Repeatable.
+      description: |
+        The id of a group node to show expanded, with components also of a component, or all. Repeatable.
+        An id the graph does not have is ignored.
       schema:
         type: array
         items:
           type: string
       style: form
       explode: true
+    graphComponents:
+      name: components
+      in: query
+      required: false
+      description: |
+        Asks for a graph by level: one column for the app, its components, their objects, what stands
+        between an object and its Pods, and the Pods. fold folds each component to one box when the app
+        has more than 40 boxes, except a broken one, which is Degraded or Missing or holds a refused
+        claim; folded and open do the one or the other whatever the size is. Without it the graph is the
+        one of before, and close, first and show do nothing.
+      schema:
+        type: string
+        enum: [fold, folded, open]
+    close:
+      name: close
+      in: query
+      required: false
+      description: |
+        With components, the id of a component or group to fold, or all. Repeatable. expand wins for the
+        same id.
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+    first:
+      name: first
+      in: query
+      required: false
+      description: |
+        With components, the ids of the components and families that the caller shows already, in their
+        order. Repeatable. The components come first in this order, and one of them is open only when
+        expand or show opens it. A component that stands in an open family is named after the family. Without first, a broken component of configuration stands alone and open.
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+    showNode:
+      name: show
+      in: query
+      required: false
+      description: With components, the id of one node. What holds it is open.
+      schema:
+        type: string
     showScaledDown:
       name: showScaledDown
       in: query
@@ -560,6 +622,9 @@ components:
             informational. unknown for every other Unknown status or a type the portal does not know.
           type: string
           x-extensible-enum: [normal, abnormal, progressing, informational, unknown]
+        title:
+          description: "The failure that the reason names, in a few words; absent for a reason that is no failure or that the portal does not know."
+          type: string
         meaning:
           description: "What the reason means, in the portal's words; absent for a reason the portal does not know."
           type: string
@@ -580,6 +645,7 @@ components:
           description: "The deciding condition's message, or the portal's note on it, in local mode. Absent in-cluster: the controller does not remove secret values from its text."
           type: string
         since:
+          description: "When the deciding condition took its value. Absent while no condition records this state yet."
           type: string
           format: date-time
         retrying:
@@ -627,6 +693,9 @@ components:
         live:
           description: "False when a counted object is refreshed by polling rather than watched."
           type: boolean
+        flapping:
+          description: "A counted object has a container that crashes again and again, and that can be up at this moment; absent otherwise."
+          type: boolean
     ObjectHealth:
       type: object
       required: [state]
@@ -636,9 +705,18 @@ components:
           type: string
         reason:
           type: string
+        title:
+          description: "The reason in a few words; absent for a reason the portal does not know."
+          type: string
         message:
           description: "Why the object has its state. For an opmodel.dev object it is the controller's Ready message, absent in-cluster."
           type: string
+        nextStep:
+          description: "What a person can do about the reason; absent where the portal knows nothing to do."
+          type: string
+        flapping:
+          description: "A container of it crashes again and again, and can be up at this moment; absent otherwise."
+          type: boolean
     Digests:
       type: object
       properties:
@@ -704,6 +782,9 @@ components:
           type: string
         health:
           $ref: '#/components/schemas/ObjectHealth'
+        keep:
+          description: "true when the object has the annotation opmodel.dev/keep: \"true\", by which OPM never deletes it; absent otherwise, and for an object the caller could not read."
+          type: boolean
         childrenUnread:
           type: boolean
         evaluatedAt:
@@ -746,6 +827,9 @@ components:
           description: "Who applies the instance. A cli instance is read-only to the controller and its reconcile state is ManagedExternally. An absent spec.owner is served as controller. A spec.owner value other than the two listed is served as written; a client shows it as unknown and maps it to neither."
           x-extensible-enum: [controller, cli]
           type: string
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -832,6 +916,9 @@ components:
           $ref: '#/components/schemas/Module'
         owner:
           type: string
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -876,6 +963,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Component'
+        revisions:
+          description: "The versions that status.revisions records, newest first; absent when it records none."
+          type: array
+          items:
+            $ref: '#/components/schemas/Revision'
+    Revision:
+      type: object
+      description: "One version of an instance that was applied. Its settings are never served."
+      required: [revision, module]
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        module:
+          $ref: '#/components/schemas/Module'
+        appliedAt:
+          type: string
+          format: date-time
+        healthyAt:
+          description: "When the version was first seen healthy; absent when it never was."
+          type: string
+          format: date-time
+        restoredFrom:
+          description: "The number of the earlier version that this one brought back; absent when it is no way back."
+          type: integer
+        restore:
+          description: "Whether the instance alone can build this version again. Exact: it can. PackageFields: files of the instance set something beside the settings. LocalModule: the module came from files. TooLarge: the settings were too large to keep. Absent: nobody checked it."
+          x-extensible-enum: [Exact, PackageFields, LocalModule, TooLarge]
+          type: string
+        packageFields:
+          description: "With PackageFields, the object and the path of each such field, at most 20, never a value. Left out in-cluster."
+          type: array
+          items:
+            type: string
     SourceRef:
       type: object
       required: [kind, name]
@@ -915,6 +1036,9 @@ components:
           type: boolean
         effectivePrune:
           $ref: '#/components/schemas/EffectivePrune'
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -1026,6 +1150,9 @@ components:
           type: boolean
         effectivePrune:
           $ref: '#/components/schemas/EffectivePrune'
+        suspended:
+          description: "true when the object itself sets spec.suspend; absent otherwise. What else suspends it, such as its namespace, is in reconcile alone."
+          type: boolean
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -1286,6 +1413,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GraphEdge'
+        folding:
+          description: "With components: how much of the app the graph shows."
+          $ref: '#/components/schemas/GraphFolding'
     GraphLayout:
       type: object
       required: [width, height, nodeWidth, nodeHeight, columns]
@@ -1302,6 +1432,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GraphColumn'
+        frames:
+          description: "With components: a frame around what each open family holds."
+          type: array
+          items:
+            $ref: '#/components/schemas/GraphFrame'
     GraphColumn:
       type: object
       required: [title, x]
@@ -1310,6 +1445,62 @@ components:
           type: string
         x:
           type: integer
+        width:
+          description: "With components: the width of the boxes of this column."
+          type: integer
+    GraphFrame:
+      type: object
+      required: [group, x, "y", width, height]
+      properties:
+        group:
+          description: "The id of the open family."
+          type: string
+        x:
+          type: integer
+        "y":
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+    GraphFolding:
+      type: object
+      required: [folds, shown, total]
+      properties:
+        folds:
+          description: "The components of the app fold."
+          type: boolean
+        shown:
+          description: "The boxes in the graph. An open family is no box."
+          type: integer
+        total:
+          description: "The boxes with everything open."
+          type: integer
+    GraphFold:
+      type: object
+      required: [open, objects, pods]
+      properties:
+        open:
+          type: boolean
+        objects:
+          type: integer
+        objectsState:
+          description: "The worst health among the objects, absent when none could be read."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        pods:
+          type: integer
+        podsState:
+          description: "The worst health among the Pods."
+          x-extensible-enum: [Healthy, Progressing, Degraded, Missing, Unknown]
+          type: string
+        podsUnread:
+          description: "The Pods of an object in it could not be read, so `pods` leaves them out."
+          type: boolean
+        claim:
+          description: "The verdict of a claim that it holds and that is not accepted."
+          x-extensible-enum: [Refused, Pending, RemovalBlocked, Unknown]
+          type: string
     GraphHealth:
       type: object
       required: [state]
@@ -1325,6 +1516,9 @@ components:
         partial:
           type: boolean
         notLive:
+          type: boolean
+        flapping:
+          description: "A container at or below the node crashes again and again; absent otherwise."
           type: boolean
         counts:
           $ref: '#/components/schemas/HealthCounts'
@@ -1430,6 +1624,9 @@ components:
           type: string
         missing:
           type: boolean
+        keep:
+          description: "true when the object has the annotation opmodel.dev/keep: \"true\", by which OPM never deletes it; absent otherwise, and for an object the caller could not read."
+          type: boolean
         health:
           $ref: '#/components/schemas/GraphHealth'
         reconcile:
@@ -1470,6 +1667,12 @@ components:
           description: "True when the ready endpoints of a Service could not be read: the caller or the portal may not list its EndpointSlices, or the list failed. Never present with endpointsReady."
           type: boolean
         hiddenScaledDown:
+          type: integer
+        fold:
+          description: "With components: what a component or a family stands for, on each that can fold."
+          $ref: '#/components/schemas/GraphFold'
+        height:
+          description: "With components: the height of the box."
           type: integer
         column:
           type: integer
@@ -1526,7 +1729,7 @@ components:
           $ref: '#/components/schemas/ObjectRef'
     Object:
       type: object
-      description: One object an inventory reaches, stripped of managed fields, the last-applied annotation and spec.values.
+      description: One object an inventory reaches, stripped of managed fields, the last-applied annotation, spec.values and the values of earlier versions in status.revisions.
       required: [apiVersion, kind, ref, object]
       properties:
         apiVersion:

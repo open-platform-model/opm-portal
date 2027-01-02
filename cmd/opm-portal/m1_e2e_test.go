@@ -6,8 +6,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -31,7 +33,7 @@ import (
 // stream, and checks what milestone 1 promises: the Platform shows the
 // accepted and the refused claim, the instance list keeps Applied and
 // Health apart, an image break turns Health Degraded within seconds while
-// Applied stays, a CLI-owned instance reads Managed externally, and a
+// Applied stays, a CLI-owned instance reads By the CLI, and a
 // namespace-scoped identity sees its namespace and locked items only.
 
 const (
@@ -65,6 +67,10 @@ func TestM1(t *testing.T) {
 	t.Run("podinfo's Service reports its ready endpoints", func(t *testing.T) {
 		s.serviceEndpoints(t, restConfig(t, kubeconfig, kubeContext))
 	})
+	t.Run("Providers and Catalogs list what the cluster holds", s.providersAndCatalogs)
+	t.Run("a provider leads to the app that uses it and back", s.providerToAppAndBack)
+	t.Run("the conditions of an app are those of the cluster", s.conditionsOfAnApp)
+	t.Run("the log on the tab Logs carries the lines of the container", s.logOfAContainer)
 	t.Run("image break turns health degraded while applied stays", func(t *testing.T) {
 		s.imageBreak(t, restConfig(t, kubeconfig, kubeContext))
 	})
@@ -112,11 +118,103 @@ func (s m1Session) platformClaims(t *testing.T) {
 	if !contributed {
 		t.Errorf("no catalog %s contributed by %s in %+v", backupCatalog, acceptedClaim, pf.Catalogs)
 	}
-	// The landing page shows both claims with their verdicts.
+	// Home counts both claims, and has a row for the one that was refused, which
+	// no app holds.
 	page := get(s.ctx, t, s.browser, s.base+"/", nil)
-	for _, want := range []string{acceptedClaim, refusedClaim, "Refused", "CatalogUnresolved"} {
-		if !strings.Contains(page.body, want) {
-			t.Errorf("the Platform page does not show %q", want)
+	if !strings.Contains(page.body, "1 accepted, 1 refused") {
+		t.Error("Home does not count one claim that is accepted and one that was refused")
+	}
+	if row := between(page.body, `data-key="claim/`+refusedClaim+`"`, "</a>"); !strings.Contains(row, "no app holds") {
+		t.Errorf("Home does not say that no app holds %s: %q", refusedClaim, row)
+	}
+}
+
+// lineWith is the line of a table whose data-key is key, or nothing.
+func lineWith(body, key string) string {
+	return between(body, `data-key="`+html.EscapeString(key)+`"`, "</tr>")
+}
+
+// providersAndCatalogs: the page Providers lists both claims with their
+// verdicts, and the page Catalogs each catalog of the Platform; the one that
+// only the refused claim names is not in use.
+func (s m1Session) providersAndCatalogs(t *testing.T) {
+	var pf v1.Platform
+	getJSON(s.ctx, t, s.browser, s.api("/platform"), &pf)
+	providers := get(s.ctx, t, s.browser, s.base+"/providers", nil)
+	for claim, word := range map[string]string{acceptedClaim: "Accepted", refusedClaim: "Refused"} {
+		if line := lineWith(providers.body, "claim/"+claim); providers.status != http.StatusOK || !strings.Contains(line, word) {
+			t.Errorf("/providers: %d, the line of %s does not say %s:\n%s", providers.status, claim, word, line)
+		}
+	}
+	catalogs := get(s.ctx, t, s.browser, s.base+"/catalogs", nil)
+	if len(pf.Catalogs) == 0 {
+		t.Error("the Platform names no catalog, so this checks nothing")
+	}
+	for i := range pf.Catalogs {
+		if line := lineWith(catalogs.body, "catalog/"+pf.Catalogs[i].Catalog); catalogs.status != http.StatusOK || !strings.Contains(line, "In use") {
+			t.Errorf("/catalogs: %d, the line of %s does not say In use:\n%s", catalogs.status, pf.Catalogs[i].Catalog, line)
+		}
+	}
+	if !strings.Contains(catalogs.body, "Not in use") {
+		t.Error("/catalogs does not show the catalog of the refused claim as not in use")
+	}
+}
+
+// providerToAppAndBack: the tab Provider lists the consumer under "Used by",
+// and the consumer names the provider beside the contract that it uses.
+func (s m1Session) providerToAppAndBack(t *testing.T) {
+	const provider, consumer = "/instances/default/backup-provider", "/instances/default/backup-consumer"
+	page := get(s.ctx, t, s.browser, s.base+provider+"?tab=provider", nil)
+	if claim := between(page.body, `data-registration="`+acceptedClaim+`"`, "</article>"); page.status != http.StatusOK || !strings.Contains(claim, "Accepted") || !strings.Contains(claim, `data-contract="`) {
+		t.Errorf("the tab Provider: %d, the claim does not say that it is accepted and what it provides:\n%s", page.status, claim)
+	}
+	if line := lineWith(page.body, "instance/default/backup-consumer"); !strings.Contains(line, `href="`+consumer+`"`) {
+		t.Errorf("the tab Provider does not lead to its consumer:\n%s", line)
+	}
+	if strings.Contains(page.body, `data-key="instance/default/podinfo"`) {
+		t.Error("the tab Provider lists podinfo, which uses nothing of it")
+	}
+	app := get(s.ctx, t, s.browser, s.base+consumer, nil)
+	about := between(app.body, `id="about"`, "</section>")
+	if app.status != http.StatusOK || !strings.Contains(about, `href="`+provider) {
+		t.Errorf("the consumer: %d, what it uses does not lead back to the provider:\n%s", app.status, about)
+	}
+}
+
+// conditionsOfAnApp: each condition that the read API serves is a line, with
+// the word and the reason of the cluster.
+func (s m1Session) conditionsOfAnApp(t *testing.T) {
+	var mi v1.Instance
+	getJSON(s.ctx, t, s.browser, s.api("/instances/default/podinfo"), &mi)
+	if len(mi.Conditions) == 0 {
+		t.Fatal("podinfo has no conditions, so this checks nothing")
+	}
+	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=conditions", nil)
+	for i := range mi.Conditions {
+		c := &mi.Conditions[i]
+		line := between(page.body, `data-condition="`+html.EscapeString(c.Type)+`"`, "</tr>")
+		if page.status != http.StatusOK || !strings.Contains(line, c.Status) || !strings.Contains(line, html.EscapeString(c.Reason)) {
+			t.Errorf("the tab Conditions: %d, the line of %s lacks %s or %q:\n%s", page.status, c.Type, c.Status, c.Reason, line)
+		}
+	}
+}
+
+// logOfAContainer: the topic that the tab Logs names carries the lines that
+// the container wrote.
+func (s m1Session) logOfAContainer(t *testing.T) {
+	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=logs", nil)
+	m := regexp.MustCompile(`data-log-topic="([^"]+)"`).FindStringSubmatch(between(page.body, `id="logs"`, "</section>"))
+	if m == nil {
+		t.Fatalf("the tab Logs: %d, it names no log to follow", page.status)
+	}
+	events := openStream(s.ctx, t, s.browser, s.base, html.UnescapeString(m[1]))
+	for deadline := time.Now().Add(30 * time.Second); ; {
+		e := events.next(t, time.Until(deadline))
+		if e.name == "closed" {
+			t.Fatalf("%s was closed: %s", m[1], e.data)
+		}
+		if e.name == "log" && strings.Contains(e.data, `"type":"line"`) {
+			return
 		}
 	}
 }
@@ -266,15 +364,17 @@ func (s m1Session) cliOwned(t *testing.T) {
 		t.Errorf("web/web: health %q over %d components; want a computed Healthy", mi.Health.State, len(mi.Components))
 	}
 	page := get(s.ctx, t, s.browser, s.base+"/instances/web/web", nil)
-	if page.status != http.StatusOK || !strings.Contains(page.body, "Managed externally") {
-		t.Errorf("the web/web page: %d, does not read Managed externally", page.status)
+	for _, want := range []string{"By the CLI", "opm-cli"} {
+		if page.status != http.StatusOK || !strings.Contains(page.body, want) {
+			t.Errorf("the web/web page: %d, does not read %s", page.status, want)
+		}
 	}
 }
 
 // clusterAndInstalled: the Cluster document names the fixture's context,
 // the kubeconfig's user and a Kubernetes version (portal:D18), and
-// Installed lists instances and packages together with the provider badge
-// on backup-provider (portal:D17:R1).
+// Installed lists instances and packages together, names the claim of
+// backup-provider and the state of each app (portal:D17:R1).
 func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 	var c v1.Cluster
 	getJSON(s.ctx, t, s.browser, s.api(""), &c)
@@ -284,7 +384,8 @@ func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 	}
 	page := get(s.ctx, t, s.browser, s.base+"/installed", nil)
 	for _, want := range []string{`href="/instances/default/podinfo"`, `href="/packages/pkg/podinfo"`, `href="/instances/web/web"`,
-		`class="prov prov-active"`, "<td data-label=\"Owner\">cli</td>", c.KubernetesVersion} {
+		`data-key="instance/default/backup-provider"`, `data-key="package/pkg/podinfo"`, `<svg class="state" data-state="`, "By the CLI",
+		c.KubernetesVersion, c.Context} {
 		if !strings.Contains(page.body, want) {
 			t.Errorf("/installed lacks %s", want)
 		}
@@ -295,7 +396,8 @@ func (s m1Session) clusterAndInstalled(t *testing.T, kubeContext string) {
 		t.Errorf("/instances?namespace=default: %d; want 308 to Installed", res.status)
 	}
 	filtered := get(s.ctx, t, s.browser, s.base+"/installed?kind=instance&namespace=default", nil)
-	if !strings.Contains(filtered.body, `<span class="fchip-label">Kind:</span> Instance`) || strings.Contains(filtered.body, `href="/packages/pkg/podinfo"`) {
+	if !strings.Contains(filtered.body, `data-key="instance/default/podinfo"`) || strings.Contains(filtered.body, `data-key="package/`) ||
+		strings.Contains(filtered.body, `data-key="instance/web/`) {
 		t.Errorf("/installed?kind=instance&namespace=default is not filtered")
 	}
 }
@@ -332,7 +434,7 @@ func (s m1Session) restForbidden(t *testing.T) {
 			t.Errorf("%s: %d %.200s; want 403 forbidden", path, res.status, res.body)
 		}
 	}
-	if page := get(s.ctx, t, s.browser, s.base+"/installed", nil); !strings.Contains(page.body, "You may not list ModuleInstances in every namespace") {
+	if page := get(s.ctx, t, s.browser, s.base+"/installed", nil); !strings.Contains(page.body, `data-locked="instances"`) {
 		t.Errorf("the cluster-wide Installed list does not lock its instances")
 	}
 }
@@ -355,17 +457,45 @@ func (s m1Session) lockedObjects(t *testing.T) {
 	if objects == 0 || !mi.Health.Partial {
 		t.Errorf("podinfo: %d objects, partial %t; want its objects listed and its health partial", objects, mi.Health.Partial)
 	}
-	// Object rows live on the Resources tab (a table row with the row-locked
-	// class) and nodes on the Graph tab;
-	// each renders what the reader may not read locked.
-	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=resources", nil)
-	if rows := strings.Count(page.body, ` row-locked"`); page.status != http.StatusOK || rows != objects {
-		t.Errorf("podinfo's Resources tab: %d with %d locked object rows; want 200 with %d", page.status, rows, objects)
+	// The tree of the Overview holds each object with a lock, and no state.
+	overview := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo", nil)
+	if locked := lockedLines(overview.body); overview.status != http.StatusOK || locked != objects {
+		t.Errorf("podinfo's Overview: %d with %d locked objects in its tree; want 200 with %d", overview.status, locked, objects)
 	}
 	graph := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=graph", nil)
-	if nodes := strings.Count(graph.body, `class="node kind-object locked`); graph.status != http.StatusOK || nodes != objects {
-		t.Errorf("podinfo's Graph tab: %d with %d locked object nodes; want 200 with %d", graph.status, nodes, objects)
+	if boxes := lockedBoxes(graph.body); graph.status != http.StatusOK || boxes != objects {
+		t.Errorf("podinfo's Graph tab: %d with %d locked boxes of objects; want 200 with %d", graph.status, boxes, objects)
 	}
+	// The pages of the Platform say that it may not be read, and name nothing.
+	for _, path := range []string{"/providers", "/catalogs"} {
+		page := get(s.ctx, t, s.browser, s.base+path, nil)
+		if main := between(page.body, `id="main"`, "</main>"); !strings.Contains(strings.ToLower(main), "locked") || strings.Contains(main, `data-key="`) {
+			t.Errorf("%s: %d; want a page that says locked and lists nothing:\n%s", path, page.status, main)
+		}
+	}
+}
+
+// lockedBoxes counts the boxes of objects in a graph that say locked.
+func lockedBoxes(body string) int {
+	n := 0
+	for _, box := range regexp.MustCompile(`<a\b[^>]*\bdata-node="obj:[^>]*>`).FindAllString(body, -1) {
+		if strings.Contains(box, `data-state="locked"`) {
+			n++
+		}
+	}
+	return n
+}
+
+// lockedLines counts the objects in the tree of an Overview that are locked
+// and show no state.
+func lockedLines(body string) int {
+	n := 0
+	for _, after := range regexp.MustCompile(`<li[^>]* data-node="obj:`).Split(body, -1)[1:] {
+		if line, _, _ := strings.Cut(after, "</li>"); strings.Contains(line, "Locked") && !strings.Contains(line, "Healthy") {
+			n++
+		}
+	}
+	return n
 }
 
 // streamScoped: on the stream, default's list is followed and the
@@ -442,6 +572,7 @@ func (s m1Session) imageBreak(t *testing.T, cfg *rest.Config) {
 	// applied, and Degraded stays while the Pod cannot pull.
 	events.holdApplied(t, 5*time.Second)
 	s.podPullWarningsShow(t)
+	s.overviewSaysWhatIsWrong(t)
 	var list v1.InstanceList
 	getJSON(s.ctx, t, s.browser, s.api("/instances?namespace=default"), &list)
 	for i := range list.Items {
@@ -452,9 +583,42 @@ func (s m1Session) imageBreak(t *testing.T, cfg *rest.Config) {
 	}
 }
 
-// podPullWarningsShow (align-owner-pages, 6.4): while the image is broken,
-// the merged feed of podinfo and its Events tab list a Warning about a Pod
-// with no resource filter set. The Pod's own events reach podinfo only
+// overviewSaysWhatIsWrong: while the image is broken, the page of podinfo
+// begins with the sentence, and "Show the Pod" opens the details of the Pod
+// that cannot pull it, with the message of the cluster.
+func (s m1Session) overviewSaysWhatIsWrong(t *testing.T) {
+	t.Helper()
+	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo", nil)
+	trouble := between(page.body, `data-by="health"`, "</article>")
+	for _, want := range []string{"A container image cannot be pulled", brokenTag} {
+		if page.status != http.StatusOK || !strings.Contains(trouble, want) {
+			t.Errorf("podinfo's Overview: %d, the part for the health lacks %q:\n%s", page.status, want, trouble)
+		}
+	}
+	m := regexp.MustCompile(`href="([^"]+)"[^>]*>\s*Show the Pod\s*<`).FindStringSubmatch(trouble)
+	if m == nil {
+		t.Error("podinfo's Overview has no link \"Show the Pod\"")
+		return
+	}
+	details := between(get(s.ctx, t, s.browser, s.base+html.UnescapeString(m[1]), nil).body, `id="details"`, "</aside>")
+	if !strings.Contains(details, "Pod") || !strings.Contains(details, brokenTag) {
+		t.Errorf("%s does not open the details of the Pod that cannot pull its image:\n%s", m[1], details)
+	}
+}
+
+// between is what stands in body from the first from to the next to after it,
+// or nothing.
+func between(body, from, to string) string {
+	_, after, found := strings.Cut(body, from)
+	if !found {
+		return ""
+	}
+	part, _, _ := strings.Cut(after, to)
+	return part
+}
+
+// podPullWarningsShow: while the image is broken, the merged feed of podinfo
+// and its Events tab list a Warning about a Pod with no resource filter set. The Pod's own events reach podinfo only
 // through the merged read, so a missing line means the merge dropped them.
 func (s m1Session) podPullWarningsShow(t *testing.T) {
 	t.Helper()
@@ -478,9 +642,12 @@ func (s m1Session) podPullWarningsShow(t *testing.T) {
 		}
 	}
 	page := get(s.ctx, t, s.browser, s.base+"/instances/default/podinfo?tab=events", nil)
-	if page.status != http.StatusOK || !strings.Contains(page.body, pod) || !strings.Contains(page.body, "Warning") {
-		t.Errorf("podinfo's Events tab, with no resource filter, does not show the Warning about Pod %s: %d", pod, page.status)
+	for _, line := range strings.Split(between(page.body, `id="events"`, "</section>"), "<tr")[1:] {
+		if strings.Contains(line, `data-type="Warning"`) && strings.Contains(line, pod) {
+			return
+		}
 	}
+	t.Errorf("podinfo's Events tab, with no resource filter, does not show the Warning about Pod %s: %d", pod, page.status)
 }
 
 type sseEvent struct{ name, data string }

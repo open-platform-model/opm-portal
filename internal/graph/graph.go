@@ -135,6 +135,34 @@ type Graph struct {
 	Nodes []Node `json:"nodes"`
 	// Edges are sorted by id.
 	Edges []Edge `json:"edges"`
+	// Folding is set on a graph by level (levels.go).
+	Folding *Folding `json:"folding,omitempty"`
+}
+
+// Folding is how much of an app a graph by level shows.
+type Folding struct {
+	// Folds: the components of the app fold.
+	Folds bool `json:"folds"`
+	// Shown counts the boxes, and Total those with everything open. An open
+	// family is no box.
+	Shown int `json:"shown"`
+	Total int `json:"total"`
+}
+
+// NodeFold is what a component or a family of a graph by level stands for.
+type NodeFold struct {
+	Open    bool `json:"open"`
+	Objects int  `json:"objects"`
+	// ObjectsState and PodsState are the worst health among them, empty when
+	// none could be read.
+	ObjectsState health.State `json:"objectsState,omitempty"`
+	Pods         int          `json:"pods"`
+	PodsState    health.State `json:"podsState,omitempty"`
+	// PodsUnread: the Pods of an object in it could not be read, so Pods
+	// leaves them out.
+	PodsUnread bool `json:"podsUnread,omitempty"`
+	// Claim is the verdict of a claim it holds that is not accepted.
+	Claim health.Verdict `json:"claim,omitempty"`
 }
 
 // Layout is the size of a laid-out graph and its columns.
@@ -144,12 +172,25 @@ type Layout struct {
 	NodeWidth  int      `json:"nodeWidth"`
 	NodeHeight int      `json:"nodeHeight"`
 	Columns    []Column `json:"columns"`
+	// Frames are drawn around the open families of a graph by level.
+	Frames []Frame `json:"frames,omitempty"`
+}
+
+// Frame is drawn around the components of an open family.
+type Frame struct {
+	Group  string `json:"group"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 // Column is one column of a layout. Columns that hold no node are left out.
 type Column struct {
 	Title string `json:"title"`
 	X     int    `json:"x"`
+	// Width is the width of the column's boxes in a graph by level.
+	Width int `json:"width,omitempty"`
 }
 
 // Ref names the Kubernetes object a node stands for.
@@ -169,8 +210,10 @@ type Health struct {
 	// Partial: something below was left out because it could not be read.
 	Partial bool `json:"partial,omitempty"`
 	// NotLive: something below is refreshed by polling.
-	NotLive bool    `json:"notLive,omitempty"`
-	Counts  *Counts `json:"counts,omitempty"`
+	NotLive bool `json:"notLive,omitempty"`
+	// Flapping: a container at or below the node crashes again and again.
+	Flapping bool    `json:"flapping,omitempty"`
+	Counts   *Counts `json:"counts,omitempty"`
 }
 
 // Counts tallies what a summary counted, by health state and by access.
@@ -271,7 +314,9 @@ type Node struct {
 	// for no read (a catalog, a module, a group).
 	Access health.Access `json:"access,omitempty"`
 	// Missing: the object was read and does not exist.
-	Missing bool     `json:"missing,omitempty"`
+	Missing bool `json:"missing,omitempty"`
+	// Keep: the object stays in the cluster when its app goes.
+	Keep    bool     `json:"keep,omitempty"`
 	Health  *Health  `json:"health,omitempty"`
 	Applied *Applied `json:"applied,omitempty"`
 
@@ -313,6 +358,11 @@ type Node struct {
 	// this node.
 	HiddenScaledDown int `json:"hiddenScaledDown,omitempty"`
 
+	// Fold is what a component or a family of a graph by level can fold.
+	Fold *NodeFold `json:"fold,omitempty"`
+	// Height is the height of the box in a graph by level.
+	Height int `json:"height,omitempty"`
+
 	Column int `json:"column"`
 	Row    int `json:"row"`
 	X      int `json:"x"`
@@ -346,12 +396,24 @@ type Point struct {
 
 // Options adjust what a graph shows.
 type Options struct {
-	// Expand holds the ids of group nodes to show expanded.
+	// Expand holds the ids of group nodes to show expanded, in a graph by
+	// level also of components, or All.
 	Expand []string
+	// Components asks for a graph by level. The next three are read only then.
+	Components Components
+	// Close holds the ids to fold, or All. Expand wins over it.
+	Close []string
+	// First holds the components and families that the reader sees already, in
+	// the order on the screen: the components come first and stay as they are. A component named after its
+	// family stands in it.
+	First []string
+	// Show is a node whose family, component and Pods are open.
+	Show string
 	// ShowScaledDown shows ReplicaSets scaled to zero instead of hiding
 	// them behind a count.
 	ShowScaledDown bool
-	// NodeCap is the most nodes a graph holds; 0 means DefaultNodeCap,
+	// NodeCap is the most nodes a graph holds; 0 means DefaultNodeCap, or
+	// LevelNodeCap in a graph by level,
 	// and a cap below MinNodeCap is MinNodeCap, room for the root and the
 	// summary.
 	NodeCap int

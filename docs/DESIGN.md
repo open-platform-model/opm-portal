@@ -16,6 +16,8 @@ D3 and D4:R5 and widens OQ25. The never-merged enhancements PR 101 drafted
 the same answers under other numbers (for OQ20 and for the version floor); those
 numbers were never adopted, and this file's are the only ones. D11:R7 (2026-10-12) lets the role
 list EndpointSlices for the ready count of a Service (OpenSpec change `show-service-endpoints`).
+D21 and D22 (2027-01-02) come with the redesign in Loom's design system (OpenSpec change
+`redesign-ui-with-loom`), which also amends D3, D4:R5, D9, D14, D17, D18 and D19 and closes OQ25.
 
 ## Citing this record
 
@@ -74,9 +76,13 @@ never state (D9). Kubernetes 1.34 is the floor (D12).
 **The browser keeps only display preferences (D14).** A theme choice and remembered filters live
 in the browser; a link with filters in it always wins. **A provider is whoever holds the claim
 (D15)**, instance or package, and the controller's verdict on it is shown as it is. **"Uses" is
-what a render used (D16)**, never drawn as an edge. The redesigned pages show only what the
-cluster records (D17), and name the cluster, the reader and the server version (D18). Local
-mode listens on a fixed default port so the browser's preferences survive a restart (D14).
+what a render used (D16)**, never drawn as an edge. The pages begin with what is wrong, show only
+what the cluster records (D17), name the cluster, the reader and the server version (D18), and take
+their look from Loom's design system (D19). Local mode listens on a fixed default port so the
+browser's preferences survive a restart (D14).
+
+**What a catalog holds comes with the binary (D21)**, from signed documentation bundles. **A change
+by hand is told calmly (D22)**, as is who suspends an app and what a package waits for.
 
 ## Problem
 
@@ -333,9 +339,12 @@ rolled up worst-of through components to the instance, with unreadable objects e
 result marked partial. The Pod rule exists because an image-pull failure stays invisible to both
 the controller and kstatus for the whole progress deadline: a container waiting with `ErrImagePull`,
 `ImagePullBackOff`, `CrashLoopBackOff`, `CreateContainerConfigError` or `InvalidImageName` marks
-the Pod's owning workload Degraded. A CLI-owned instance shows its applied state as managed
-externally, in a neutral style, and its health is still computed from the inventory the CLI wrote.
-The controller's failure counters and drift flag are diagnostics, never health.
+the Pod's owning workload Degraded. So does one that crashes again and again, also between two
+crashes: the kubelet says `CrashLoopBackOff` only for a part of that time, and while the container runs for a few seconds
+everything looks well. Such an app is **flapping**, and says so beside Degraded. And so does a Pod that no node takes. A CLI-owned instance shows its applied state as "By the CLI",
+without an error style, and its health is still computed from the inventory the CLI wrote.
+The controller's failure counters and drift flag are diagnostics, never health. On the pages the two
+are named **Controller** and **Health**, each a circle with a word.
 
 **Requirements:**
 
@@ -343,7 +352,10 @@ The controller's failure counters and drift flag are diagnostics, never health.
   is derived from the other, and a `Ready=True` instance is never labelled healthy.
 - R2: A Pod whose container waits with an image-pull, crash-loop, container-config or invalid-image
   reason marks its owning workload, and so its component and instance, Degraded, even while the
-  workload's own conditions report it available.
+  workload's own conditions report it available. The same holds for a container that was started again
+  at least twice and whose last run ended in a crash after less than ten minutes, until it has run for ten
+  minutes, and for a Pod that has been unschedulable for 15 seconds. What crashes again and again also
+  says that it is flapping, beside its state and never in place of it.
 - R3: In the scripted image break (the instance's image set to a tag that does not exist, so the
   new Pod cannot pull while the old replicas keep serving), the instance's health is Degraded within
   seconds of the new Pod reporting its waiting reason, while its applied state stays Applied.
@@ -351,13 +363,16 @@ The controller's failure counters and drift flag are diagnostics, never health.
   it is partial; a Secret is never read and does not make a result partial.
 - R5: An object whose health is refreshed by polling rather than by a watch shows when it was last
   evaluated, and the instance's health says it is not live.
-- R6: A CLI-owned instance shows its applied state as managed externally, without an error style,
+- R6: A CLI-owned instance shows its applied state as "By the CLI", without an error style,
   and shows workload health computed from its inventory.
-- R7: The controller's failure counters and drift flag never change either axis.
+- R7: The controller's failure counters and drift flag never change either axis. When the
+  controller gave up undoing a change by hand, the word of its state is "Undo failed" (D22:R2).
 - R8: A Platform reporting unfulfilled provider contracts is shown as information, not as a
   failure.
 - R9: An instance page and its graph are answered from state the portal already holds; their
   response time does not grow with one Kubernetes read per inventory object.
+- R10: The watches hold only objects with the label of an instance. An object that they do not hold is
+  read by its name before it counts as missing; when it is there, it is shown as not live.
 
 **Alternatives considered:**
 
@@ -368,8 +383,14 @@ The controller's failure counters and drift flag are diagnostics, never health.
   the break.
 - **Failure counters as a health hint.** The drift counter climbs on healthy instances because the
   controller's drift check ignores the instance's ServiceAccount (opm-controller issue 209).
-- **Wait for a controller `Healthy` condition.** No health wait exists or is planned (enhancement 0015: readiness means apply success), and
-  health in the controller is OQ3, not a V1 prerequisite.
+- **Wait for a controller `Healthy` condition.** None existed when this was decided. Since 1.9.0 the controller
+  has one, and looks at an app that works every 5 to 10 minutes only, so a crash between two looks does not
+  show there.
+- **A state "Flapping"** in place of Degraded. It would be a fifth word for health, and an app where something else is
+  broken too could have only one of the two (owner decision 2027-01-02).
+- **Wait for `CrashLoopBackOff` alone** (this decision until 2027-01-02). On Kubernetes 1.36 a container that
+  exits after twelve seconds stood as "Error" for most of the pause: the app came and went on Home, and
+  counted as well while the container ran.
 - **Health computed per request** (one read per inventory object). Measured at 7.4 to 9.4 s for
   cert-manager's graph at client-go's default rate limit.
 - **No runtime health for configuration objects** (the canvas's "configuration has no runtime
@@ -387,7 +408,7 @@ unfulfilled contract is reported, never refused), which R8 follows. Owner decisi
 capture a CLI-owned instance on the throwaway cluster. Configuration objects keep kstatus health on
 the graph and in group roll-ups: supervisor ruling 2026-10-06, pending the owner. On instance and
 package graphs a TransformerRegistration node's fill and outline carry the claim's standing rather
-than its kstatus health, which its card and panel still show as a badge; the applied square stays
+than its kstatus health, which its details still show in words; the applied square stays
 the node's only applied mark, so R1 holds (planner, 2026-10-06, OpenSpec change `align-graph`,
 pending the supervisor and the owner).
 
@@ -413,8 +434,9 @@ accepted, active claim whose removal is blocked by dependents. A blocked removal
 Configuration-only components are grouped by default per kind family: CRDs
 (`apiextensions.k8s.io`), RBAC (`rbac.authorization.k8s.io`), webhook configuration
 (`admissionregistration.k8s.io`) and other configuration, one expandable node per family that
-folds two or more objects, opened one at a time unless the user opens them all. A component that holds a TransformerRegistration
-is never folded.
+folds two or more objects. The pages draw the graph by level, one column for the app, its
+components, its objects and what the cluster made of them, and in an app of more than 40 boxes each
+component folds too. What is broken stands open. Any number may be open at once.
 
 **Requirements:**
 
@@ -423,15 +445,19 @@ is never folded.
 - R2: Where two sources for the same relation disagree (a registration's provider reference and the
   provider's inventory), the graph shows the disagreement instead of picking one.
 - R3: V1 shows no edge from an instance to a contract; the contracts an instance's render used are
-  listed on the instance as plain text, labelled as the render's contracts, not its provider demand.
+  listed on the instance, each a link to its documentation where that is known (D21), labelled as the
+  render's contracts, not its provider demand.
 - R4: A registration shows whether it was accepted and whether it is active as two separate states,
   taken from its `status.accepted` and `status.active`; a refused registration shows its refusal
   reason and message.
 - R5: Components that own no workload are grouped by default into one expandable node per kind
   family (CRDs, RBAC, webhook configuration, other configuration), sorted by the API group of
-  their objects, when the family holds two or more objects; opening a family group closes the
-  others, Expand all opens every family, and an open group's members and their objects are shown
-  together, apart from every other node.
+  their objects, when the family holds two or more objects. An open family stands in a frame, apart
+  from every other node. In an app of more than 40 boxes each component folds into one node that
+  says how many objects and Pods it holds and the worst state among them, and a component that is
+  broken stands first and is open until the reader folds it, also one that holds only configuration and
+  would be in a family otherwise. On an open page nothing leaves or enters a family. Opening one closes no other. The address says what is
+  open, and the tree of the page Overview opens and folds the same.
 - R6: Graph node identifiers are stable across portal restarts and do not change when the
   underlying object is deleted and recreated.
 - R7: A registration that is being deleted while instances still demand its contracts is shown as
@@ -455,6 +481,9 @@ is never folded.
 - **One expandable node for all configuration components** (R5 until 2026-10-06). cert-manager's
   17 configuration components folded into one node, so RBAC, CRDs and webhook configuration could
   not be opened apart ([evidence 05](design/evidence/05-canvas-gap-report/), gap graph-01).
+- **One family open at a time** (R5 until 2027-01-02). In a large app the reader compares two
+  components, and a live update must not fold what somebody reads.
+- **Everything drawn at once.** An app of 418 boxes gave a picture that nobody could read.
 - **Families by component-name pattern** (`-rbac`, `-role`, `webhook-*`), as the canvas mock
   groups. Names are the module author's choice; the API group of the inventory's objects is
   recorded (R1).
@@ -470,7 +499,8 @@ configuration: "Groups per kind (Recommended)" (groups per kind family, an accor
 at a time, a dotted frame, Collapse and Overview, zoom to the group;
 [evidence 05](design/evidence/05-canvas-gap-report/), gaps graph-01, graph-04, graph-06,
 graph-21). Families keyed by API group rather than component names: supervisor ruling 2026-10-06,
-pending the owner.
+pending the owner. The columns by level, the folding of each component and several open at once:
+owner decisions 2026-12-31 ("By level", "Each component folds"), on mocks of a real large app.
 
 ### D5: Milestone 1 runs locally, and the user's kubeconfig is the boundary
 
@@ -499,7 +529,8 @@ reviews are the only objects local mode creates; the API server evaluates them a
 - R4: A request whose `Host` header names anything other than the loopback address and port is
   refused.
 - R5: A user who cannot list the OPM kinds cluster-wide can still use the portal on the namespaces
-  they can read.
+  they can read. Started with `--namespaces`, Home and Installed read the apps of each of these, and say that
+  they cover only them.
 - R6: In local mode the only create requests the portal sends are `selfsubjectaccessreviews` and
   `selfsubjectreviews`; it sends no other create, update, patch or delete.
 - R7: In local mode every read is preceded by an allowed SelfSubjectAccessReview for the
@@ -665,9 +696,10 @@ it shows no instance's `spec.values`: users supply plain values that unification
 only inside the module's schema, and modules still take plain-string passwords, so no marker in the
 stored values identifies what to hide. The `kubectl.kubernetes.io/last-applied-configuration`
 annotation is stripped from every object the portal serves, because a client-side apply copies the
-full values into it. Hiding `spec.values` does not hide what the values became: a value a module
-renders into a non-Secret object is shown in that object's YAML view to any user whose RBAC lets
-them read it, exactly as `kubectl` would show it. Keeping a value out of reach means rendering it
+full values into it. The settings of earlier versions, which a ModuleInstance can record in
+`status.revisions`, are the same settings of another day and are hidden too. Hiding `spec.values`
+does not hide what the values became: a value a module renders into a non-Secret object is shown in
+that object's YAML view to any user whose RBAC lets them read it, exactly as `kubectl` would show it. Keeping a value out of reach means rendering it
 into a Secret. The controller's embedded kernel does not redact secret paths in the text it writes,
 so in-cluster the portal shows the reason of every condition, history entry, registration verdict
 and event the controller writes, and never the controller's message text; local mode shows that text
@@ -692,6 +724,9 @@ is shown in both modes.
   other controllers' event notes and the kstatus health messages of rendered workloads are shown.
   This holds until the kernel redacts that text.
 - R6: In local mode, condition, event and history messages are shown verbatim.
+- R7: No API document, YAML view or page in V1 contains the `values` of an entry of an instance's
+  or package's `status.revisions`. The other fields of an entry, such as the module version and the
+  times, are shown in the YAML view. A list or an entry of another form is left out whole.
 
 **Alternatives considered:**
 
@@ -725,7 +760,7 @@ diagnostics and carry the remediation users need.
 
 **Kind:** contract
 
-**Decision:** Status badges and the durable part of the timeline come from conditions and
+**Decision:** The states and the durable part of the timeline come from conditions and
 `status.history`. Kubernetes events are a recent-activity feed with the API server's roughly
 one-hour lifetime, labelled as such, and no displayed state is inferred from them. The portal
 deduplicates events itself: the recorder folds a repeat into `series` only when it regards the same
@@ -737,8 +772,8 @@ TransformerRegistrations, which Kubernetes records in namespace `default`, appea
 pages. Render warnings the controller records only as events are labelled on the instance page as
 expiring with the feed. On an instance's or package's page the feed opens on the events of the
 owner and of every object and runtime child its inventory reaches that the reader may read, merged
-newest first, so a Pod's warnings show without first picking the Pod. Filters narrow it. The
-Applied card's warning counts stay on the owner's own events. The merged feed is read with one
+newest first, so a Pod's warnings show without first picking the Pod. Filters narrow it, and the
+feed follows live: a new event of a Pod shows without a reload. The merged feed is read with one
 list per event namespace and regarded kind, never one read per object, and objects whose events
 the reader may not read are left out with a mark that the feed is partial.
 
@@ -979,8 +1014,8 @@ Supervisor ruling 2026-10-05 on the manifest's shape, which waits for the owner'
 **Kind:** policy
 
 **Decision:** The web UI may keep two kinds of state in the viewer's browser, in `localStorage`:
-a theme choice (Light, Dark or System), and the filters last shown on each list view (Installed,
-and the Platform page's Providers and Catalogs tabs). Instance and package pages remember nothing.
+a theme choice (Light, Dark or System, which the page calls "As the computer"), and the filters last
+shown on Installed. Every other page remembers nothing.
 Filters live in the page's URL query, which is their source of truth: when a URL carries any of a
 view's filters, the view shows exactly those, whatever is stored; when it carries none, the view
 opens with the filters stored for it, if any, without first painting the unfiltered view, and the
@@ -1027,9 +1062,11 @@ stored there, which is why only filter queries and the theme are stored.
 - **Preferences in a server-side store or a second cookie.** The portal keeps no state beyond
   sessions, and in-cluster mode would need per-user storage; a cookie would send preferences with
   every request for the server to parse.
-- **Filters only in browser storage.** A count on the Platform page could not hand off a filtered
+- **Filters only in browser storage.** A count on Home could not hand off a filtered
   view as a plain link, and a shared link would show the receiver's own filters.
 - **Filters only in the URL.** Nothing is remembered between visits.
+- **Remember the filters of Providers and Catalogs too** (until 2027-01-02). Both lists are short,
+  and a remembered filter hid rows that the reader did not think of.
 - **Keep the random default port** (`127.0.0.1:0`, the behaviour before this decision). Every
   restart is a new origin, so everything stored is lost.
 
@@ -1146,29 +1183,29 @@ whose `requiredContracts` meet the claim's `spec.provides`). Packages recording 
 
 **Kind:** scope
 
-**Decision:** The web UI has two top-level views, **Platform** and **Installed** (ModuleInstances
-and ModulePackages in one list), and a page per instance, package and catalog. Page text says
+**Decision:** The web UI has four top-level pages: **Home**, which begins with what is wrong,
+**Installed** (ModuleInstances and ModulePackages in one table), **Providers** and **Catalogs**, and a
+page per instance, package and catalog. What is wrong is told in a sentence, with the message of the
+cluster and the object it is about. Every count on Home opens the list it counts. Page text says
 "controller" for opm-controller, "Providers" for TransformerRegistrations and the instances and
 packages that hold them, and "Installed" for instances and packages; the read API uses the same
-name (`controllerVersion`, owner `controller`). The redesign shows only what the cluster records.
-It leaves out, until a source exists: catalog contents (definitions, their descriptions and documentation links, and
-transformers; OQ25), so the canvas's catalog Definitions, Contracts, Transformers and Used by
-tabs and a provided contract's kind and status; a catalog's registry and digest, which the
-Platform does not record (OQ26); a health for the Platform itself (OQ22); the transformer behind each
-object (OQ5); and on graph hover cards, an object's own applied age and warning-event count, which
-would need a time per inventory entry and an events read per node. The Catalog page also has no
-YAML tab: the portal serves raw YAML only for inventory objects (D8). The Platform page shows the registrations and catalogs as filterable rows instead of
-the platform graph; the read API keeps serving `platform/graph`.
+name (`controllerVersion`, owner `controller`). The pages show only what the cluster records, and
+what a catalog holds as D21 says. They leave out, until a source exists: a catalog's registry and
+digest, which the Platform does not record (OQ26); a health for the Platform itself (OQ22); and the
+transformer behind each object (OQ5). The pages show the registrations and catalogs as lists
+instead of the platform graph; the read API keeps serving `platform/graph`.
 
 **Requirements:**
 
-- R1: The main navigation is Platform and Installed; the former `/instances` and `/packages` pages
-  redirect to Installed filtered by kind, keeping a namespace filter.
+- R1: The main navigation is Home, Installed, Providers and Catalogs. The former addresses
+  (`/instances`, `/packages` and the tabs of the Platform page) lead to their new place and keep
+  their filters.
 - R2: Page text names the controller, Providers and Installed; read API field and enum names are
   unchanged by this decision.
-- R3: The Catalog page shows only what the Platform and the registrations record: path, version,
-  source, enablement, claimants, the contributing registration, the claiming providers and the
-  Platform's conditions; it shows no definition, description or transformer.
+- R3: The page of a catalog shows what the Platform and the registrations record (path, version,
+  source, enablement, claimants, the contributing registration and the claiming providers), who
+  uses it (D16), and its contents (D21). Of a catalog or version that the portal does not know it
+  says so, and shows no contents.
 - R4: No page shows a Platform health until one has a source.
 
 **Alternatives considered:**
@@ -1176,27 +1213,30 @@ the platform graph; the read API keeps serving `platform/graph`.
 - **Draw the reviewed canvas in full, with placeholders** where data is missing. Shows invented
   facts (Principle IV).
 - **Keep Instances and Packages as two views.** Two lists answer one question, what is installed.
+- **Begin with the Platform** (until 2027-01-02). The first page described the Platform, and who
+  looks after the cluster had to search for the app that is broken.
 - **Keep the platform graph on the Platform page.** At a handful of catalogs and registrations the
   rows carry the same joins, with filters, and the graph remains in the API for any client.
 
-**Rationale:** The canvas the owner reviewed is the target; cutting it to recorded data keeps D3's
-and D4's promises. Words a platform team uses beat kind names on the page, while the API keeps its
-contract.
+**Rationale:** Whoever opens the portal wants to know what is wrong, so that comes first. Showing
+recorded data only keeps D3's and D4's promises. Words a platform team uses beat kind names on the
+page, while the API keeps its contract.
 
 **Source:** Owner decision 2026-10-05 on catalog contents ("Defer those tabs"). Navigation,
 vocabulary, the Platform health omission and the platform graph's removal from the Platform page:
 supervisor ruling 2026-10-05 from the owner-reviewed canvas
 ([evidence 03](design/evidence/03-ui-canvas/)), pending the owner. The wire rename is the
-controller rename plan's portal change (PORTAL-1).
+controller rename plan's portal change (PORTAL-1). Home, the four pages, the sentences and the
+counts that open a list: owner decisions 2026-12-31, on a mock that the owner tried.
 
 ### D18: Every page names the cluster, the reader and the server version
 
 **Kind:** contract
 
 **Decision:** The read API serves a `Cluster` document at `/api/v1alpha1/clusters/{cluster}`, and
-every page header shows it: the kubeconfig context and the name of its cluster entry (or that the
-portal runs with in-cluster credentials), the username the caller reads as, and the Kubernetes
-version of the API server. The version is read once at start from the API server's `/version`, a
+every page shows it: the side names the cluster, its menu the kubeconfig context, the name of its
+cluster entry (or that the portal runs with in-cluster credentials) and the Kubernetes version of the
+API server, and a second menu the username the caller reads as. The version is read once at start from the API server's `/version`, a
 non-resource path, the way the portal already reads the discovery documents `/api` and `/apis`:
 without an access review. Both are open to every authenticated identity through the built-in
 `system:public-info-viewer` and `system:discovery` roles and say nothing about any object; with
@@ -1223,93 +1263,71 @@ kubeconfig: no server URL, no user entry, no credential. The username is the cal
   to know which cluster and identity the portal reads with, and none of the facts come from the
   Platform object.
 - **The kubelet version from Node objects.** A new kind to read, with a list grant on Nodes.
-- **No identity in the header.** A user with several kubeconfigs cannot tell which one the portal
+- **No identity on the page.** A user with several kubeconfigs cannot tell which one the portal
   reads with.
 
 **Rationale:** A read-only portal is trusted only as far as the reader knows what it is reading
-and as whom; three short facts in the header settle that on every page.
+and as whom; a few short facts, one press away on every page, settle that.
 
 **Source:** Supervisor rulings 2026-10-05, pending the owner: the header facts, from the canvas's
 identity card and "reading as" mark ([evidence 03](design/evidence/03-ui-canvas/)); reading
 `/version` like discovery, without a review. The supervisor's brief placed the version and context
 in the Platform document; the separate document is the writer's proposal for the reason above.
+The side with its two menus in place of the header: owner decision 2026-12-31.
 
-### D19: The pages follow the reviewed canvas's flat look
+### D19: The pages take their look from Loom's design system
 
 **Kind:** scope
 
 **Depends:** D3, D17
 
-**Decision:** The web UI is drawn as the owner-reviewed canvas draws it ([evidence
-03](design/evidence/03-ui-canvas/)). The page background is one flat colour. Panels and cards are
-flat: a 1 px border, no shadow, no corner mark. Headings are plain. The page column is at most 1840
-px wide. Every colour is a token, and each status tone has a border, an ink, a background and a
-tint, in light and dark, with the canvas's values. The Applied and Health axes share one square
-badge. The axis is named by the place the badge stands (a column head, a group label, a card's
-eyebrow or a label beside it) and in the badge's accessible name. The Applied badge keeps the
-controller's state words (Applied, Reconciling, Failed, Stalled, Suspended, Managed externally), not
-the canvas's "Ready" and "Not ready". Tabs are underline tabs. A tab shows a count only when the
-page already holds it and it covers everything the tab lists. Each summary of one axis or standing
-is drawn with one shared state block, whose time is a recorded time or none. Lists the canvas draws
-as tables (Resources, Events) are tables, graph edges are orthogonal elbows, and the instance and
-package pages show their conditions below the tab panels. What the canvas draws without a source
-stays out, as D17 says.
+**Decision:** The web UI uses the design system of Loom, the owner's other project, unchanged: its
+stylesheet, letters and icons are copies from one named commit of loom-design, in the theme Graphite,
+light, dark or as the computer. So the two look like relatives. What the portal needs beside them stands in one
+stylesheet of its own, which names colours only by Loom's variables. A state is a circle with a word,
+finished, at work, stopped, wrong or not known, and never a colour alone. Red stands only for what is
+wrong. Each state has the name of its axis before it or above it. A tab shows a count only when the
+page already holds it and it covers everything the tab lists. Lists are tables, and on the phone
+each row stands by itself.
 
 **Requirements:**
 
-- R1: No page has a background pattern, a panel shadow, a corner mark or a heading marker, and the
-  page column is at most 1840 px wide. The graph pane's own grid is part of the graph, not the page
-  background.
-- R2: Every colour is a token defined for light and for dark. Each status tone has a border, ink,
-  background and tint token.
-- R3: Applied and Health badges share one shape. Every badge names its axis in its accessible name.
-  Where an applied and a health badge stand together, each stands where visible text names its
-  axis; a health stamp alone on a per-object line names its axis in its accessible name. The
-  Applied badge reads the controller's state words, never "Ready" or "Not ready", and D3:R1 holds.
+- R1: Every copied file is the same byte for byte as in the commit that is named beside it, and a
+  test fails when one differs. A change of the look is made in loom-design and copied.
+- R2: The portal's own stylesheet sets no colour that is not a variable of Loom's. A test holds it.
+- R3: Every state shows a circle and its word, or the circle has a name that a screen reader reads.
+  Where the two states of an app stand together, each has visible text that names it. A value that
+  the portal does not know reads "Not known" and never as fine. D3:R1 holds.
 - R4: A tab count is shown only when the page holds it without another read and it covers everything
   the tab lists; otherwise the tab shows none.
-- R5: A summary block shows a time only when its source records one for that state.
-- R6: Where a canvas value fails WCAG 2.2 AA, the floor wins. Text in the muted ink token has a
-  contrast ratio of at least 4.5:1 against every surface token it is drawn on, and the border of a
-  text input or select, empty or filled, has a ratio of at least 3:1 against its field fill and the
-  surfaces it is drawn on, in the light and the dark theme. A test of token pairs in `internal/ui`
-  holds the floor. The web-ui requirements "Muted text meets WCAG 2.2 AA contrast in both themes"
-  and "Text inputs and selects have a boundary of at least 3:1" state it.
-- R7: R6's floor holds for every token pair the redesign adds. Text in a tone's ink token has a
-  contrast ratio of at least 4.5:1 on that tone's background and tint, and so do links in the accent
-  colours on the page and surface colours, and the muted and secondary ink on every tint, in the
-  light and the dark theme. Text is never drawn in a tone's border token on its fill. The same test
-  of token pairs holds it, and a canvas value that fails yields to it.
+- R5: A state shows a time only when its source records one for it.
+- R6: Text has a contrast ratio of at least 4.5:1 against what it stands on, and the line of a field
+  and the lines of a circle at least 3:1, in light and in dark (WCAG 2.2 AA). A test computes it from the
+  copied colours, and the browser tests measure it on the pages. A colour of Loom that fails is
+  corrected in loom-design.
+- R7: withdrawn 2027-01-02: it held the ink and tint of each tone, which the pages no longer have.
 
 **Alternatives considered:**
 
+- **The reviewed canvas's flat look** (this decision until 2027-01-02): a sticky header, square
+  badges, state blocks and a stylesheet of the portal's own. It was a second design system to keep,
+  and its words, such as "Applied | Applied", did not say what is wrong ([evidence
+  03](design/evidence/03-ui-canvas/)).
 - **Keep the drafting-table look** (blueprint grid, shadowed panels with registration marks, diamond
-  headings, mono labels, a 1500 px column), which the redesign shipped without recording it. D17
-  names the reviewed canvas as the target, and the canvas draws none of it ([evidence
+  headings, mono labels), which an earlier redesign shipped without recording it ([evidence
   05](design/evidence/05-canvas-gap-report/), section A).
-- **The canvas's "Ready" / "Not ready" for the Applied axis.** It folds Failed, Stalled and
+- **"Ready" / "Not ready" for the state of the controller.** It folds Failed, Stalled and
   Reconciling into one word, losing what D3 shows apart.
-- **Two badge shapes, one per axis** (the web-ui spec before this decision). The canvas draws one
-  shape, and the axis is already named by place and in each badge's accessible name.
+- **A link to Loom's published stylesheet.** The portal has to work without the internet.
+- **Another theme of Loom.** The owner looked at several on real pages and chose Graphite, so that the
+  only strong colour on a page is red.
 
-**Rationale:** The owner reviewed the canvas as the product's look. Following it in full, except
-where it would show an unrecorded fact or merge states the controller reports apart, keeps D3's and
-D17's promises.
+**Rationale:** One design system for both projects is less to keep and connects them. A circle
+with a word can be read at a glance and without colour.
 
-**Source:** Owner decision 2026-10-06, asked about the global look: "Follow the canvas
-(Recommended)": flat panels, no grid background or shadows, plain headings, 1840 px column. The
-Applied words (R3), tables for Resources and Events, elbow edges and the conditions below the tab
-panels are supervisor rulings 2026-10-06, pending the owner, as is "everything else follows the
-canvas". R4 (the tab-count rule) and R5 (the state block's recorded-time rule) are not supervisor
-rulings: the planner derived them from Principle IV and D7 and D17 (2026-10-06), pending the
-supervisor and the owner. R4 departs from the canvas in one place, the uncounted Events tab of the
-Catalog page, which is listed as an open deviation in `ROADMAP.md` and the OpenSpec change
-`align-shell-and-tokens`. Gaps measured in [evidence 05](design/evidence/05-canvas-gap-report/).
-R6 (the contrast floor) is the owner's decision of 2026-10-11 to record the floor under D19; the
-floor ranks above any canvas value. The OpenSpec change `fix-contrast-and-add-phone-check` carries
-it. R7 extends the floor to the pairs of the tone, link and state block tokens: the owner answered
-yes on 2026-10-11, and the proposal gate of the same day ruled that it is a new requirement that
-cites R6. The OpenSpec change `align-shell-and-tokens` carries it.
+**Source:** Owner decisions 2026-12-31 to 2027-01-01, on pictures and a mock ("I want to copy my
+design system from Loom"; the theme Graphite; circles also for what is fine). R4 and R5 come from
+Principle IV, D7 and D17. R6: owner decision 2026-10-11 to record the floor.
 
 ### D20: A package's source is read as the caller, and its own state is shown
 
@@ -1351,7 +1369,7 @@ controller watches it and re-reconciles the package, which refreshes the package
 
 **Alternatives considered:**
 
-- **Show the controller's reason only** (`SourceNotReady`). It is already on the Applied card and
+- **Show the controller's reason only** (`SourceNotReady`). It is already on the page of the app and
   says nothing about the source object; on F1 the only sign that Flux is missing was the
   controller's message.
 - **Read whatever kind `spec.sourceRef` names.** A spec field would steer which objects the portal
@@ -1381,6 +1399,90 @@ R6 (the length cap) is the owner's decision of 2026-10-11 to record the cap as a
 under D20: the owner answered "yes". The three values (1024, 256 and 256 code points) are the
 supervisor's rulings of the same day on the E4 gate reviews. The OpenSpec change `align-graph`
 carries it.
+
+### D21: What a catalog holds comes with the binary, from signed bundles
+
+**Kind:** contract
+
+**Depends:** D17
+
+**Decision:** The cluster records a catalog by its path and version and nothing of what is in it. The
+portal therefore holds the contents of OPM's own catalogs: for each minor version from 4.5 on,
+each resource, trait and blueprint with its full name, its sentence, its page on the documentation
+site, and whether a provider has to bring it. The data are written from the signed
+documentation bundles of the catalog when somebody runs `task catalogs:update`, and are built into the
+binary. While it runs, the portal fetches nothing. A weekly workflow looks for a new version and
+opens an issue.
+
+**Requirements:**
+
+- R1: The data come only from bundles that docs-kit's publish workflow signed for the repository of
+  the catalog. One that cannot be verified fails the task and leaves the data as they were.
+- R2: The portal makes no request for these data while it runs.
+- R3: A version is known when its minor version is in the data. Of any other version the page says
+  that it is not known, and never shows the nearest one.
+- R4: Links to the documentation lead to the version that the Platform uses.
+
+**Alternatives considered:**
+
+- **Fetch the data while the portal runs.** It would need the internet and talk to somebody else
+  than the cluster.
+- **Fetch or evaluate the CUE module of the catalog.** A registry client and a second evaluation in
+  a program that only reads status (Principle I, D4).
+- **Wait for a contract inventory in the Platform's status** (OQ4). It would cover catalogs that are not
+  OPM's, and stays open for that reason.
+
+**Rationale:** Who opens a catalog asks what is in it and where that is explained. The documentation
+already answers both, signed and for each version.
+
+**Source:** Owner comment 2026-12-31 on the mock: the page of a catalog should show more of the
+catalog and link to its documentation, in the version that is used. It answers OQ25.
+
+### D22: What the controller reports beside its state is told calmly
+
+**Kind:** contract
+
+**Depends:** D3, D8, D17
+
+**Decision:** The controller reports more than whether an app was applied: that somebody changed an
+object by hand, that the app or its namespace is suspended, that a package waits for another one, that an app is being deleted,
+which objects stay when the app goes, whether the app prunes, and which versions ran before. None
+of these is a fault, so none is red. An app that was changed by hand is in a group of its own, "Changed by
+hand", on Home and in Installed, behind everything that is wrong or on its way. The page of the app
+says each in a sentence, with the message and what to do. An object with the keep mark has a pin and the word
+"stays". The versions stand in a tab, with the command that goes back to one; the portal only shows
+it, because it writes nothing (D1).
+
+**Requirements:**
+
+- R1: A change by hand changes neither state of the app (D3:R7). The app is counted once, in the first
+  group that fits.
+- R2: When the controller gave up undoing a change, the app counts as wrong and its Controller state
+  reads "Undo failed".
+- R3: A package that waits for another one counts as on its way, and its page leads to the other
+  one where the message names it.
+- R4: Who suspends an app is named: the app itself, its namespace, or both. A word of the controller
+  about a suspension that is older than the spec of the app does not count, so nobody who set
+  `spec.suspend` to false is sent to the namespace.
+- R5: "Prunes" shows the value that counts and who decided it, as the controller wrote it.
+- R6: The tab Versions never shows the settings of a version (D8:R7) and says so. It offers the
+  command only for a version that was healthy and that can be built again, and not for the one that
+  runs or one that somebody went back from, as far as the list shows that. `opm` also compares the
+  settings, which the portal never reads, so in rare lists the two name different versions.
+- R7: An app whose deletion goes on counts as on its way and has no fault, whatever is missing of it, also when it is
+  suspended: the controller deletes it all the same.
+  A deletion that is blocked is a fault.
+
+**Alternatives considered:**
+
+- **Count a change by hand as a fault.** Somebody who scales an app on purpose would make Home red.
+- **Say it only on the page of the app.** Nobody would look there, because the two states read fine.
+- **A button that goes back to a version.** A write (D1).
+
+**Rationale:** Red has to stay for what needs repair. The rest has to be found without a search.
+
+**Source:** Owner decisions 2027-01-02, on pictures: "On the app, and counted on Home", "Prunes: yes",
+the pin with its word, and a tab "Versions".
 
 ## Open questions
 
@@ -1415,12 +1517,11 @@ before the in-cluster release), `V2`, a named release or event it must precede, 
 - **OQ3: Should the controller report workload health, or does health stay a consumer concern?**
   Status: open. Blocking: deferrable. D3 computes health in the portal. A controller condition would
   let the CLI and other consumers share one answer; it would also be a health wait the controller has
-  deliberately not built. The redesign's canvas drew a health block for the Platform itself; it is
-  left out (D17:R4) and asked as OQ22.
+  deliberately not built. A health for the Platform itself is left out (D17:R4) and asked as OQ22.
 - **OQ9: Is a one-hour event feed enough, or should the portal or the controller persist events or
   extend status history?** Status: open. Blocking: deferrable. The controller keeps at most ten
-  history entries, so a run of failed retries pushes every earlier entry out. The redesign's
-  attempt dots show exactly those entries and say there are at most ten.
+  history entries, so a run of failed retries pushes every earlier entry out. The Overview shows
+  exactly those entries.
 - **OQ19: Should the controller record render warnings durably in status, not only as events?**
   Status: open. Blocking: deferrable. D9:R5 labels the gap on the instance page.
 - **OQ22: Should the Platform show a health of its own, and computed from what?** Status: open.
@@ -1432,11 +1533,10 @@ before the in-cluster release), `V2`, a named release or event it must precede, 
 
 - **OQ4: What shape should the Platform's contract inventory take in its status?** Status: open.
   Blocking: deferrable. It would let the Platform view draw which catalog defines which contract and
-  which provider fulfils it. The Catalog page's deferred definitions and contracts views wait on it
-  or on OQ25.
+  which provider fulfils it, and show the contents of a catalog that is not OPM's (D21).
 - **OQ5: Should each inventory entry record the transformer that produced it?** Status: open.
   Blocking: deferrable. It would give a transformer-to-object provenance edge, and the transformers
-  a provider ships, which the redesign leaves out (D17).
+  a provider ships, which the pages leave out (D17).
 - **OQ12: Should rendered objects and pod templates carry the instance uuid and namespace labels?**
   Status: open. Blocking: deferrable. V1 walks ownerReferences instead (D10), so this is a
   convenience for other consumers.
@@ -1463,14 +1563,10 @@ before the in-cluster release), `V2`, a named release or event it must precede, 
   until packages record them, D16:R2 shows "not recorded", and the controller's removal guard
   does not count packages as dependents either (it lists ModuleInstances only).
 - **OQ25: Where should the portal read a catalog's contents (definitions, their descriptions and
-  documentation links, transformers) and the catalog's own description from?** Status: open.
-  Blocking: deferrable. The owner deferred these views (D17). The canvas's Catalog page also draws
-  a one-sentence description of the catalog itself, which neither the Platform nor its registry
-  entries carry, so the page shows none (widened 2026-10-06, gap catalog-03 in
-  [evidence 05](design/evidence/05-canvas-gap-report/)). The portal may not fetch or evaluate CUE
-  to get them (Principle I, D4). Candidates: the Platform's contract inventory (OQ4), a catalog
-  index the controller or the publisher records (which could carry the catalog's own
-  description), or the documentation bundle's catalog pages.
+  documentation links, transformers) and the catalog's own description from?** Status:
+  resolved-by-D21 (the signed documentation bundles, built into the binary) for OPM's own
+  catalogs. The transformers of a catalog are not in them, and a catalog of somebody else waits on
+  OQ4.
 - **OQ26: Should the controller record, per resolved catalog, when it resolved and the digest it
   resolved to?** Status: open, tracked as
   [opm-controller#230](https://github.com/open-platform-model/opm-controller/issues/230). Blocking:

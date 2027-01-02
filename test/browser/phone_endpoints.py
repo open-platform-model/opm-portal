@@ -3,16 +3,16 @@
 Usage: python3 phone_endpoints.py <browser> <counted site URL> <unread site URL>
 
 Both sites are the portal's UI over the F1 capture plus the recorded EndpointSlice of podinfo's
-Service. On the first the caller may list EndpointSlices, so the panel reads `2 ready`; on the second
+Service. On the first the caller may list EndpointSlices, so the details read `2 ready`; on the second
 the caller may not, so it reads `Could not be read`. The viewport is 360 by 640 with the light colour
-scheme. For each site the script opens /instances/default/podinfo, selects podinfo's Service node from
-the keyboard, waits for the Endpoints fact and checks:
+scheme. For each site the script opens /instances/default/podinfo with the details of podinfo's
+Service, waits for the Endpoints fact and checks:
 
 1. The check can fail: on the first site the script adds an element 500 px wide and requires the
    measure (the larger of documentElement.scrollWidth and body.scrollWidth) to rise above 360.
 2. The Endpoints fact reads the wanted words, and the wanted words are the only ones: `2 ready` on the
    first site, `Could not be read` on the second, never `0 ready` there.
-3. The page's measure with the panel filled is at most 360, and the fact's label and value end at or
+3. The page's measure with the details open is at most 360, and the fact's label and value end at or
    before the right edge of the viewport.
 
 With OPM_PORTAL_BROWSER_SHOTS set, a failure saves a screenshot there.
@@ -25,8 +25,7 @@ from playwright.sync_api import expect, sync_playwright
 
 WIDTH = 360
 HEIGHT = 640
-PAGE = "/instances/default/podinfo"
-SERVICE = "obj:_/Service/default/podinfo-podinfo"
+PAGE = "/instances/default/podinfo?node=obj:_/Service/default/podinfo-podinfo"
 
 # The page policy forbids eval inside the page, not page.evaluate over the debugging protocol.
 MEASURE = "Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)"
@@ -42,7 +41,7 @@ INJECT = """
 REMOVE = "() => document.getElementById('phone-probe').remove()"
 FACT_RIGHT = """
 () => {
-  const dt = Array.from(document.querySelectorAll('#detail .facts dt')).find(e => e.textContent.trim() === 'Endpoints');
+  const dt = Array.from(document.querySelectorAll('#details .facts dt')).find(e => e.textContent.trim() === 'Endpoints');
   if (!dt) return null;
   return Math.max(dt.getBoundingClientRect().right, dt.nextElementSibling.getBoundingClientRect().right);
 }
@@ -65,9 +64,7 @@ def open_service_panel(page, base):
     page.goto(base + PAGE, wait_until="load")
     # A late font swap can widen a page: wait for the fonts, then keep 300 ms as a margin.
     page.evaluate("document.fonts.ready.then(() => true)")
-    page.locator(f'.node[data-node="{SERVICE}"]').first.focus()
-    page.keyboard.press("Enter")
-    expect(page.locator('#detail .facts dt:text-is("Endpoints") + dd')).to_be_visible()
+    expect(page.locator('#details .facts dt:text-is("Endpoints") + dd')).to_be_visible()
     page.wait_for_timeout(300)
 
 
@@ -90,10 +87,10 @@ def run(p, engine, sites):
 
         for index, (base, want) in enumerate(sites):
             open_service_panel(page, base)
-            text = page.locator('#detail .facts dt:text-is("Endpoints") + dd').first.text_content().strip()
+            text = page.locator('#details .facts dt:text-is("Endpoints") + dd').first.text_content().strip()
             width = page.evaluate(MEASURE)
             right = page.evaluate(FACT_RIGHT)
-            detail = page.locator("#detail").text_content()
+            detail = page.locator("#details").text_content()
             good = text == want and "0 ready" not in detail.replace(want, "") and width <= WIDTH and right is not None and right <= WIDTH
             print(f"{engine}: {'ok  ' if good else 'FAIL'} Endpoints {text!r} (want {want!r}), scrollWidth {width}, fact ends at {right}")
             if not good:

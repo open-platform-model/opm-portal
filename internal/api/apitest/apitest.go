@@ -5,6 +5,7 @@ package apitest
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"runtime"
@@ -117,6 +118,63 @@ func F1Broken(t testing.TB) []*unstructured.Unstructured {
 func F1PackageHolder(t testing.TB) []*unstructured.Unstructured {
 	t.Helper()
 	return readmodeltest.WithPackageHolder(t, F1(t))
+}
+
+// The constructed apps that F1WithCommerce and F1WithKiosk add, and how many
+// boxes the graph of each has.
+const (
+	CommerceNamespace = readmodeltest.CommerceNamespace
+	CommerceName      = readmodeltest.CommerceName
+	CommerceBoxes     = readmodeltest.CommerceBoxes
+	KioskNamespace    = readmodeltest.KioskNamespace
+	KioskName         = readmodeltest.KioskName
+	KioskBoxes        = readmodeltest.KioskBoxes
+)
+
+// F1WithCommerce is F1 with a very large app that has one broken component,
+// or with the same app after a rollout that healed it and broke another, as
+// readmodeltest.WithApp constructs it (not captured).
+func F1WithCommerce(t testing.TB, rolledOut bool) []*unstructured.Unstructured {
+	t.Helper()
+	a := readmodeltest.Commerce()
+	if rolledOut {
+		a = readmodeltest.CommerceRolledOut(t)
+	}
+	return readmodeltest.WithApp(t, F1(t), a)
+}
+
+// F1WithKiosk is F1 with an app that is just small enough to be open
+// completely, or with the same app and 5 more Pods, as readmodeltest.WithApp
+// constructs it (not captured).
+func F1WithKiosk(t testing.TB, grew bool) []*unstructured.Unstructured {
+	t.Helper()
+	return readmodeltest.WithApp(t, F1(t), readmodeltest.Kiosk(grew))
+}
+
+// F1WithHugeApp is F1 with an app of 110 components with two Pods each, which
+// has more boxes than the graph draws (not captured). BoxOfHugeApp is one that
+// it leaves out with everything open.
+func F1WithHugeApp(t testing.TB) []*unstructured.Unstructured {
+	t.Helper()
+	a := readmodeltest.App{Namespace: "commerce", Name: "commerce"}
+	for i := range 110 {
+		a.Components = append(a.Components, a.Workload(fmt.Sprintf("c%03d", i), "Deployment", "7d9f8b6c5", 2))
+	}
+	return readmodeltest.WithApp(t, F1(t), a)
+}
+
+// BoxOfHugeApp is a Pod of the last component of F1WithHugeApp.
+const BoxOfHugeApp = "obj:_/Pod/commerce/commerce-c109-7d9f8b6c5-x2kqp"
+
+// EarlierSetting starts every setting in F1WithRevisions.
+const EarlierSetting = readmodeltest.EarlierSetting
+
+// F1WithRevisions is F1 with earlier versions and their settings recorded on
+// default/podinfo, and a package pkg/installer whose inventory holds that
+// instance, as readmodeltest.WithRevisions constructs them (not captured).
+func F1WithRevisions(t testing.TB) []*unstructured.Unstructured {
+	t.Helper()
+	return readmodeltest.WithRevisions(t, F1(t))
 }
 
 // New serves the read API in local mode over objs. Reviews for Caller

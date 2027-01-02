@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
@@ -38,6 +39,9 @@ type Config struct {
 	// APIBase is the path of the cluster the pages read. Default
 	// /api/v1alpha1/clusters/default.
 	APIBase string
+	// Namespaces are the namespaces that the portal was told to keep to. Empty
+	// means all of them.
+	Namespaces []string
 	// Now is the clock relative times are shown against. Default time.Now.
 	Now func() time.Time
 	// Logger receives operational logs. Default: discarded.
@@ -90,16 +94,18 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) routes() {
-	h.mux.HandleFunc("/{$}", h.platformPage)
+	h.mux.HandleFunc("/{$}", h.homePage)
 	h.mux.HandleFunc("/installed", h.installedPage)
+	h.mux.HandleFunc("/providers", h.providersPage)
+	h.mux.HandleFunc("/catalogs", h.catalogsPage)
 	h.mux.HandleFunc("/catalog", h.catalogPage)
 	h.mux.HandleFunc("/instances", listRedirect(instanceKind.Topic))
 	h.mux.HandleFunc("/packages", listRedirect("package"))
 	for _, k := range []ownerKind{instanceKind, packageKind} {
 		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}", h.ownerPage(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/node", h.ownerNode(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/object", h.ownerObject(k))
-		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/events", h.ownerEvents(k))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/node", movedPart(k, ""))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/object", movedPart(k, viewYAML))
+		h.mux.HandleFunc("/"+k.Path+"/{namespace}/{name}/events", movedPart(k, viewEvents))
 	}
 	h.mux.HandleFunc("/static/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -122,12 +128,27 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	p.Path = r.URL.RequestURI()
+	// An open page also sends what its reader sees (see keepOf). That is no
+	// part of its address.
+	own := *r.URL
+	if q := own.Query(); q.Has("first") || q.Has("folds") {
+		q.Del("first")
+		q.Del("folds")
+		own.RawQuery = q.Encode()
+		if boosted(r) {
+			w.Header().Set("HX-Push-Url", own.RequestURI())
+		}
+	}
+	p.Path = own.RequestURI()
 	if p.Canonical == "" {
 		p.Canonical = r.URL.Path
 	}
 	p.StreamURL = h.cfg.APIBase + "/stream"
-	p.Header = h.header(r)
+	if p.read == nil {
+		p.read = h.readForHome(r, "")
+	}
+	p.Header = p.read.header
+	side(&p)
 	p.FilterSpec = filterSpec()
 	p.Now = h.cfg.Now().UTC().Format(time.RFC3339)
 	var buf bytes.Buffer
@@ -139,28 +160,8 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 	writeHTML(w, status, buf.Bytes(), h.log)
 }
 
-// renderFragment writes one fragment template: alone for htmx, inside the
-// layout for a plain request, so every fragment link also works without
-// script.
-func (h *Handler) renderFragment(w http.ResponseWriter, r *http.Request, status int, name string, p page) {
-	if r.Header.Get("HX-Request") != "true" || r.Header.Get("HX-Boosted") == "true" {
-		h.render(w, r, status, name, p)
-		return
-	}
-	t, ok := h.pages[name]
-	if !ok {
-		h.log.Error("no such fragment template", "fragment", name)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "content", p); err != nil {
-		h.log.Error("rendering a fragment", "fragment", name, "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	writeHTML(w, status, buf.Bytes(), h.log)
-}
+// boosted says that a link or a form of an open page asked for the page.
+func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true" }
 
 func writeHTML(w http.ResponseWriter, status int, body []byte, log *slog.Logger) {
 	hd := w.Header()
@@ -178,7 +179,7 @@ func writeHTML(w http.ResponseWriter, status int, body []byte, log *slog.Logger)
 // page is what the layout renders.
 type page struct {
 	Title string
-	// Nav names the active navigation entry: platform or installed.
+	// Nav names the active navigation entry, as navPages has it.
 	Nav string
 	// Header is what the page header says about the connection.
 	Header header
@@ -196,7 +197,17 @@ type page struct {
 	Canonical string
 	Path      string
 	StreamURL string
+	// NoSession: the reader is not signed in, so no stream is opened, which
+	// would be refused again and again.
+	NoSession bool
 	Main      any
+	// Faults is how many things are wrong, which stands beside Home, and
+	// SideFollow are the topics of that number.
+	Faults     int
+	SideFollow string
+
+	// read is what the page read already of what the side shows.
+	read *homeReads
 }
 
 // header is the connection the page header names: the cluster, the reader
@@ -210,18 +221,102 @@ type header struct {
 	Cluster string
 	// Entry is the name of the kubeconfig's cluster entry, only when it adds
 	// something: the source is a kubeconfig, the document carries a name and
-	// the name differs from Cluster (portal:D18:R1). Empty otherwise, and
-	// the pill then reads as it always did.
+	// the name differs from Cluster (portal:D18:R1). Empty otherwise.
 	Entry string
 	// Context keys what the browser remembers: the context name, or
 	// in-cluster.
 	Context string
 	// InCluster is true when the portal reads with the Pod's own credentials:
-	// there is no kubeconfig context, so the pill's tip does not call the
-	// mode one.
+	// there is no kubeconfig context, so the menu of the cluster does not
+	// call the mode one.
 	InCluster bool
 	Username  string
 	Version   string
+	// Controller is the version of the controller, from the Platform
+	// document; empty when it could not be read.
+	Controller string
+}
+
+// clusterFact is one line of the cluster menu. An empty value is not known.
+type clusterFact struct{ Name, Value string }
+
+// ClusterWord is the name of the cluster in the side.
+func (hd header) ClusterWord() string {
+	if !hd.OK || hd.Cluster == unknownWord {
+		return notKnown
+	}
+	return hd.Cluster
+}
+
+// Facts are the lines of the cluster menu.
+func (hd header) Facts() []clusterFact {
+	known := func(s string) string {
+		if s == unknownWord {
+			return ""
+		}
+		return s
+	}
+	out := []clusterFact{{"Context", known(hd.Cluster)}}
+	if hd.InCluster {
+		out[0] = clusterFact{"Reads from", "inside the cluster"}
+	}
+	if hd.Entry != "" {
+		out = append(out, clusterFact{"Cluster", hd.Entry})
+	}
+	return append(out, clusterFact{"Kubernetes", known(hd.Version)}, clusterFact{"Controller", known(hd.Controller)})
+}
+
+// Reader is who the portal reads as.
+func (hd header) Reader() string {
+	if hd.Username == "" {
+		return notKnown
+	}
+	return hd.Username
+}
+
+// Letter stands for the reader in the side.
+func (hd header) Letter() string {
+	for _, r := range hd.Username {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
+}
+
+// side fills in what the side shows of the cluster on every page: how many
+// things are wrong, and the version of the controller. The page follows both.
+func side(p *page) {
+	o := p.read
+	if o.signedOut() {
+		return
+	}
+	p.Header.Controller = o.plat.Doc.ControllerVersion
+	if o.known() {
+		p.Faults = len(o.faults())
+	}
+	p.SideFollow = strings.Join(o.topics(), " ")
+	p.Topics = append([]string(nil), p.Topics...)
+	for _, t := range o.topics() {
+		p.Topics = appendUnique(p.Topics, t)
+	}
+}
+
+// navPage is one page of the side and of the bar, with the size of its icon.
+type navPage struct {
+	Key, Href, Name string
+	Size            int
+}
+
+// navHome is the key of Home.
+const navHome = "home"
+
+// navPages are the pages of the side and of the bar.
+func navPages(size int) []navPage {
+	return []navPage{
+		{navHome, "/", "Home", size},
+		{"installed", "/installed", "Installed", size},
+		{"providers", "/providers", "Providers", size},
+		{"catalogs", "/catalogs", "Catalogs", size},
+	}
 }
 
 // header reads the Cluster document for the caller of r.

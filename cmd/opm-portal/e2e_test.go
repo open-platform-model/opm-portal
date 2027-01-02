@@ -273,10 +273,10 @@ func launch(ctx context.Context, t *testing.T, link *url.URL) (browser *http.Cli
 	browser = &http.Client{Jar: jar, Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
-	// The launch answers with the landing page itself, the Platform
+	// The launch answers with the landing page itself, Home
 	// (TestBrowserLaunch drives that in real browsers).
-	if res := get(ctx, t, browser, link.String(), nil); res.status != http.StatusOK || !strings.Contains(res.body, "<title>Platform · OPM Portal</title>") {
-		t.Fatalf("launch: %d %.300s; want 200 with the Platform page", res.status, res.body)
+	if res := get(ctx, t, browser, link.String(), nil); res.status != http.StatusOK || !strings.Contains(res.body, "<title>Home · OPM Portal</title>") {
+		t.Fatalf("launch: %d %.300s; want 200 with Home", res.status, res.body)
 	}
 	cookies := jar.Cookies(link)
 	if len(cookies) != 1 || !strings.HasPrefix(cookies[0].Name, "opm-portal-") {

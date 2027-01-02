@@ -9,6 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"github.com/open-platform-model/opm-portal/internal/authz"
 	"github.com/open-platform-model/opm-portal/internal/health"
 )
 
@@ -59,6 +60,10 @@ func (p *poller) read(ctx context.Context, m *Model, namespace, name string) hel
 	}
 	p.mu.Unlock()
 	held := p.fetch(ctx, m, namespace, name)
+	if ctx.Err() != nil && held.access != health.AccessOK {
+		// Nobody waited for the answer, so the next read asks again.
+		return held
+	}
 	p.mu.Lock()
 	p.entries[key] = &polled{namespace: namespace, name: name, held: held, lastRead: m.cfg.Now()}
 	p.mu.Unlock()
@@ -71,9 +76,10 @@ func (p *poller) fetch(ctx context.Context, m *Model, namespace, name string) he
 	if !m.readerMay(ctx, "get", p.resource, namespace, name) {
 		return heldObject{access: health.AccessNotReadable, evaluatedAt: now}
 	}
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	limited, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
-	obj, err := m.cfg.Dynamic.Resource(p.resource).Namespace(namespace).Get(ctx, name, metav1.GetOptions{})
+	obj, err := m.cfg.Dynamic.Resource(p.resource).Namespace(namespace).Get(limited, name, metav1.GetOptions{})
+	authz.Waited(ctx, err)
 	switch {
 	case apierrors.IsNotFound(err):
 		return heldObject{access: health.AccessOK, evaluatedAt: now}

@@ -33,8 +33,8 @@ const (
 
 // The resources the API authorizes reads of.
 var (
-	instancesGVR     = stream.InstancesResource()
-	packagesGVR      = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "modulepackages"}
+	instancesGVR, _  = stream.ListResource(stream.KindInstances)
+	packagesGVR, _   = stream.ListResource(stream.KindPackages)
 	platformsGVR     = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "platforms"}
 	registrationsGVR = schema.GroupVersionResource{Group: opmGroup, Version: opmVersion, Resource: "transformerregistrations"}
 	eventsGVR        = schema.GroupVersionResource{Group: "events.k8s.io", Version: "v1", Resource: "events"}
@@ -215,14 +215,20 @@ func (s *Server) listPackages(ctx context.Context, p Principal, r *http.Request)
 	if err != nil {
 		return nil, err
 	}
+	return s.packageListDoc(ctx, p.Identity, ns)
+}
+
+// packageListDoc is the PackageList the caller may list in namespace, as
+// instanceListDoc is the InstanceList.
+func (s *Server) packageListDoc(ctx context.Context, who authz.Identity, namespace string) (v1.PackageList, error) {
 	doc := v1.PackageList{TypeMeta: meta(v1.KindPackageList), Access: v1.AccessForbidden, Items: []v1.PackageSummary{}}
-	g, ok, err := s.listGrant(ctx, p.Identity, packagesGVR, ns)
+	g, ok, err := s.listGrant(ctx, who, packagesGVR, namespace)
 	if err != nil || !ok {
 		return doc, err
 	}
-	items, err := s.cfg.Model.ListPackages(ctx, p.Identity, g, ns)
+	items, err := s.cfg.Model.ListPackages(ctx, who, g, namespace)
 	if err != nil {
-		return nil, err
+		return v1.PackageList{}, err
 	}
 	doc.Access = v1.AccessOK
 	for i := range items {
@@ -570,11 +576,14 @@ func (s *Server) ownerEventsDoc(ctx context.Context, who authz.Identity, o owner
 }
 
 // ownerReaches checks the owner exists and, when the request names an
-// object, that the owner's inventory reaches it. Only a named object needs
-// the inventory walked; the owner's own events need just its existence, so
-// a missing owner is still not found without evaluating its health.
+// object, that it is the owner itself or that the owner's inventory reaches
+// it. Only another object needs the inventory walked; the owner's own events
+// and document need just its existence, so a missing owner is still not found
+// without evaluating its health.
 func (s *Server) ownerReaches(ctx context.Context, who authz.Identity, g authz.Grant, o owner, about readmodel.ObjectRef, named bool) error {
-	if !named {
+	self := o.ref()
+	self.Version = about.Version
+	if !named || about == self {
 		if o.kind == kindModulePackage {
 			return s.cfg.Model.PackageExists(ctx, who, g, o.namespace, o.name)
 		}
@@ -645,11 +654,17 @@ func (s *Server) events(ctx context.Context, who authz.Identity, g authz.Grant, 
 	return eventListDoc(about, evs), nil
 }
 
-// graphOptions reads expand (repeatable) and showScaledDown. The node cap
-// keeps its default.
+// graphOptions reads expand, close and first (each repeatable), components,
+// show and showScaledDown. The node cap keeps its default.
 func graphOptions(r *http.Request) (graph.Options, error) {
 	q := r.URL.Query()
-	opts := graph.Options{Expand: q["expand"]}
+	opts := graph.Options{
+		Expand: q["expand"], Close: q["close"], First: q["first"], Show: q.Get("show"),
+		Components: graph.Components(q.Get("components")),
+	}
+	if !opts.Components.Valid() {
+		return graph.Options{}, badRequest("components is not fold, folded or open")
+	}
 	if v := q.Get("showScaledDown"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {

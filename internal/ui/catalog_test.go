@@ -2,379 +2,772 @@ package ui
 
 import (
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	authorizationv1 "k8s.io/api/authorization/v1"
+	"golang.org/x/net/html"
 
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
 )
 
-// TestBackupProvidersProviderTab (portal:D16:R3): the backup trait lists
-// backup-consumer and links to Installed filtered by it.
-func TestBackupProvidersProviderTab(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/backup-provider?tab=provider").body)
-	tab := between(main, `id="provider"`, "</section>")
-	for _, want := range []string{
-		`href="/instances/default/backup-consumer"`,
-		`href="/installed?uses=opmodel.dev%2Fcatalogs%2Fopm%2Ftraits%2Fbackup%40v1alpha1" title="Open Installed filtered to everything that uses opmodel.dev/catalogs/opm/traits/backup@v1alpha1">Show in Installed →</a>`,
-		"<dt>Contracts</dt><dd>1 provided, 1 in use</dd>", "This instance is also a provider: it registers a catalog with the platform",
-		`<h4 class="sec-h">Registration conditions</h4>`, `<span class="cond-badge tone-normal">True</span>`,
-		`<span class="contract-pill" title="opmodel.dev/catalogs/opm/traits/backup@v1alpha1">traits/backup@v1alpha1</span>`,
-		`href="/catalog?path=testing.opmodel.dev%2Fcatalogs%2Fcontroller%2Fbackup%40v0"`,
-		"In the Platform's resolved registry, contributed by this registration.",
-		">Ready</th>", ">Accepted</td>",
-	} {
-		if !strings.Contains(tab, want) {
-			t.Errorf("Provider tab lacks %s", want)
+// This file holds the page with the catalogs and the page of one catalog: what
+// it holds, where the portal knows that from, and what it says when it does
+// not know.
+
+// catalogAt is a catalog that the Platform subscribes to and has.
+func catalogAt(p *v1.Platform, path, version string) {
+	yes := true
+	p.Subscriptions = append(p.Subscriptions, v1.Subscription{Catalog: path, Version: version, Enable: &yes})
+	p.Catalogs = append(p.Catalogs, v1.Catalog{Catalog: path, Version: version, Enabled: true, Source: "Subscription"})
+}
+
+// using is a Platform that uses these versions of OPM's catalog, beside the
+// one of the backup provider, and these apps with the contracts they use.
+func using(t *testing.T, catalogs [][2]string, uses map[string][]string) *site {
+	t.Helper()
+	return having(t, apitest.F1(t), func(p *v1.Platform, is *v1.InstanceList) {
+		p.Subscriptions = nil
+		p.Catalogs = slices.DeleteFunc(p.Catalogs, func(c v1.Catalog) bool { return c.Catalog == opmCatalog })
+		for _, c := range catalogs {
+			catalogAt(p, c[0], c[1])
 		}
-	}
-	if !strings.Contains(main, `href="/instances/default/backup-provider?tab=provider" aria-current="page">Provider</a>`) {
-		t.Error("no current Provider tab")
-	}
-	// The standing is said once (portal:D4:R4): two marks, no success reason beside them.
-	if strings.Count(tab, ">accepted</span>") != 1 || strings.Count(tab, ">active</span>") != 1 || strings.Contains(tab, `<span class="mono">Accepted</span>`) {
-		t.Errorf("the standing is not said once:\n%s", between(tab, `class="pills"`, "</p>"))
-	}
-	if strings.Contains(tab, "prov-active") || strings.Contains(tab, "claim-badge") {
-		t.Error("the claim badge is still on the tab")
-	}
-	if strings.Contains(mainOf(newSite(t, apitest.F1(t), apitest.AllowAll).get(t, "/instances/default/podinfo").body), "?tab=provider") {
-		t.Error("an instance that holds no registration offers a Provider tab")
-	}
+		is.Items = nil
+		for name, contracts := range uses {
+			is.Items = append(is.Items, *app("shop", name, "Applied", "Healthy", func(it *v1.InstanceSummary) { it.RenderContracts = contracts }).instance)
+		}
+	})
 }
 
-// TestProviderTabWithThePlatformForbidden: the tab keeps the name and the
-// standing; conditions and catalog are locked; the page is no error.
-func TestProviderTabWithThePlatformForbidden(t *testing.T) {
-	res := newSite(t, apitest.F1(t), apitest.DenyResources("platforms")).get(t, "/instances/default/backup-provider?tab=provider")
-	tab := between(mainOf(res.body), `id="provider"`, "</section>")
-	if res.status != http.StatusOK || !strings.Contains(tab, "default.<wbr>backup-provider") || !strings.Contains(tab, ">accepted</span>") || !strings.Contains(tab, ">active</span>") ||
-		!strings.Contains(tab, "locked-panel") || strings.Contains(tab, "/catalog?path=") {
-		t.Errorf("Platform forbidden: %d\n%s", res.status, tab)
-	}
-}
+// opmName is the full name of a contract of OPM's catalog.
+func opmName(name string) string { return "opmodel.dev/catalogs/opm/" + name }
 
-// TestPackageHolderProviderTab (portal:D15:R3): a package holding a refused
-// claim shows Refused with the controller's reason, the providerRef
-// beside it, and nothing saying the refusal is wrong.
-func TestPackageHolderProviderTab(t *testing.T) {
-	s := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
-	main := mainOf(s.get(t, "/packages/pkg/provider?tab=provider").body)
-	card := between(main, `id="provider-card"`, "</section>")
-	if !strings.Contains(card, `<span class="sb-word">Refused</span>`) || !strings.Contains(card, "ProviderMismatch") {
-		t.Errorf("Provider card:\n%s", card)
-	}
-	tab := between(main, `id="provider"`, "</section>")
-	if !strings.Contains(tab, "names ModuleInstance <span class=\"mono\">pkg/provider</span>, not this package") ||
-		!strings.Contains(tab, "Claim names provider ModuleInstance pkg/provider, which does not exist") {
-		t.Errorf("Provider tab:\n%s", tab)
-	}
-	if !strings.Contains(between(main, `id="owner-head"`, "</h1>"), `Provider</span><span class="vh">standing: refused</span>`) {
-		t.Error("no Provider pill on the package")
-	}
-}
-
-const (
-	backupCatalog  = "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0"
-	refusedCatalog = "/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0"
-	opmCatalog     = "/catalog?path=opmodel.dev/catalogs/opm@v4"
+var (
+	oldContainer = opmName("resources/container@v1beta1")
+	newContainer = opmName("resources/container@v1beta2")
+	twoCatalogs  = [][2]string{{opmCatalog, "4.11.0"}, {opmFive, "5.0.0"}}
 )
 
-func TestCatalogPage(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	backup := mainOf(s.get(t, backupCatalog).body)
-	for _, want := range []string{`<span class="origin origin-registration">From a provider</span>`, `<dt>Enabled</dt><dd>yes</dd>`,
-		`<a class="mono" href="/instances/default/backup-provider?tab=provider">default.<wbr>backup-provider</a></dd>`,
-		`<span class="sb-word">Resolved</span>`, "does not record a catalog's definitions"} {
-		if !strings.Contains(backup, want) {
-			t.Errorf("backup catalog lacks %s", want)
-		}
-	}
-	refused := mainOf(s.get(t, refusedCatalog).body)
-	if !strings.Contains(refused, "origin-claim\">Claimed only") || !strings.Contains(refused, `<span class="sb-word">Unresolved</span>`) ||
-		!strings.Contains(refused, `<span class="mono">CatalogUnresolved</span>`) {
-		t.Errorf("refused claim's catalog:\n%s", between(refused, `id="catalog-resolved"`, "</section>"))
-	}
-	if res := s.get(t, "/catalog?path=example.com/nothing@v0"); res.status != http.StatusNotFound {
-		t.Errorf("unknown catalog: %d; want 404", res.status)
-	}
-	locked := newSite(t, apitest.F1(t), apitest.DenyResources("platforms"))
-	a := locked.get(t, backupCatalog)
-	b := locked.get(t, "/catalog?path=example.com/nothing@v0")
-	if a.status != http.StatusForbidden || b.status != http.StatusForbidden || mainOf(a.body) != mainOf(b.body) {
-		t.Errorf("Platform forbidden: %d and %d, bodies alike %v; want the same 403", a.status, b.status, mainOf(a.body) == mainOf(b.body))
-	}
-}
+// --- the page Catalogs ---
 
-// TestCatalogHeadlineIsTheShortName (catalog-01, catalog-02, catalog-24): the
-// h1 is the short name in the display font, the full path and version sit on
-// a line below, the Version row is gone, the breadcrumb ends with the short
-// name in ink, and the origin is a pill beside the "Catalog" eyebrow.
-func TestCatalogHeadlineIsTheShortName(t *testing.T) {
+// TestCatalogsOnF1: each catalog with its state in words, its version and
+// where it comes from, and a press leads to its page.
+func TestCatalogsOnF1(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, c := range []struct{ path, short, origin, class string }{
-		{backupCatalog, "backup", "From a provider", "origin-registration"},
-		{opmCatalog, "opm", "Subscribed", "origin-subscription"},
-		{refusedCatalog, "refused-claim-fixture-absent", "Claimed only", "origin-claim"},
+	if got := wordsOf(firstNode(parsed(t, s.get(t, "/catalogs").body), isTag("h1"))); got != "Catalogs" {
+		t.Errorf("the page is titled %q", got)
+	}
+	if got := listed(t, s, "/catalogs"); len(got) != 3 {
+		t.Errorf("the page lists %q, want three catalogs", got)
+	}
+	for path, want := range map[string]struct {
+		circle, word, version string
+		from                  []string
+	}{
+		opmCatalog:     {"done", "In use", "4.6.0", []string{"Platform subscribes"}},
+		backupCatalog:  {"done", "In use", "0.1.0", []string{"backup-provider"}},
+		refusedCatalog: {"planned", "Not in use", "0.1.0", []string{refusedClaim}},
 	} {
-		main := mainOf(s.get(t, c.path).body)
-		head := between(main, `id="catalog-head"`, "</section>")
-		for _, want := range []string{"<h1>" + c.short + "</h1>", `<p class="kicker">Catalog <span class="origin ` + c.class + `">` + c.origin + `</span></p>`, `<p class="catalog-path mono">`} {
-			if !strings.Contains(head, want) {
-				t.Errorf("%s: identity card lacks %s:\n%s", c.path, want, head)
-			}
+		row := lineOf(t, s, "/catalogs", "catalog/"+path)
+		if circle, word := stateIn(row); word != want.word || circle != want.circle {
+			t.Errorf("%s reads %q with the circle %q, want %q with %q", path, word, circle, want.word, want.circle)
 		}
-		if strings.Contains(head, "<dt>Version</dt>") || strings.Contains(head, `<h1 class="mono"`) {
-			t.Errorf("%s: the Version row or the mono headline is back:\n%s", c.path, head)
+		says(t, path, row, append([]string{path, want.version}, want.from...)...)
+		if u, err := url.Parse(opens(row)); err != nil || u.Path != "/catalog" || u.Query().Get("path") != path {
+			t.Errorf("the line of %s leads to %q", path, opens(row))
 		}
-		if !strings.Contains(main, `<span class="crumb-here" aria-current="page">`+c.short+`</span>`) {
-			t.Errorf("%s: the last breadcrumb is not the short name", c.path)
-		}
-	}
-	if line := between(mainOf(s.get(t, opmCatalog).body), `class="catalog-path mono"`, "</p>"); !strings.Contains(line, "· 4.") {
-		t.Errorf("the path line lacks the version: %s", line)
 	}
 }
 
-// TestCatalogShortFallsBackWhenTwoShareTheSegment: two catalogs with one last
-// segment show the longer form contractShort gives, not the bare segment.
-func TestCatalogShortFallsBackWhenTwoShareTheSegment(t *testing.T) {
-	all := []string{"a.dev/catalogs/x/backup@v0", "b.dev/catalogs/y/backup@v1", "a.dev/catalogs/opm@v4"}
+// TestTheStateOfACatalog: what the Platform wants and does not have is not
+// loaded, and what it switched off is not in use either.
+func TestTheStateOfACatalog(t *testing.T) {
+	off := false
+	s := having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) {
+		p.Subscriptions = append(p.Subscriptions,
+			v1.Subscription{Catalog: "example.com/wanted@v1", Version: "1.0.0"}, v1.Subscription{Catalog: "example.com/off@v1", Version: "2.0.0", Enable: &off})
+		p.Catalogs = append(p.Catalogs, v1.Catalog{Catalog: "example.com/stopped@v1", Version: "3.0.0", Enabled: false, Source: "Subscription"})
+	})
 	for path, want := range map[string]string{
-		"a.dev/catalogs/x/backup@v0": "x/backup@v0",
-		"b.dev/catalogs/y/backup@v1": "y/backup@v1",
-		"a.dev/catalogs/opm@v4":      "opm",
+		"example.com/wanted@v1": "Not loaded", "example.com/off@v1": "Switched off", "example.com/stopped@v1": "Switched off",
+		opmCatalog: "In use", refusedCatalog: "Not in use",
 	} {
-		if got := catalogShort(path, all); got != want {
-			t.Errorf("catalogShort(%s) = %q; want %q", path, got, want)
+		if circle, word := stateIn(lineOf(t, s, "/catalogs", "catalog/"+path)); word != want || circle == "" || (circle == "done") != (want == "In use") {
+			t.Errorf("%s reads %q with the circle %q, want %q", path, word, circle, want)
 		}
 	}
 }
 
-// TestCatalogSourceLinksItsRegistration (catalog-05, catalog-25): a
-// subscription reads "Platform subscription"; a contributed catalog names its
-// registration, linked to the one holder; a claimed-only catalog lists its
-// claimants; several holders follow the name as a muted "held by"; none leave
-// the name plain. Nothing reads "contributed, contributed by".
-func TestCatalogSourceLinksItsRegistration(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if d := between(mainOf(s.get(t, opmCatalog).body), "<dt>Source</dt>", "</dd>"); !strings.Contains(d, "Platform subscription") {
-		t.Errorf("subscription source: %s", d)
-	}
-	d := between(mainOf(s.get(t, backupCatalog).body), "<dt>Source</dt>", "</dd>")
-	if !strings.Contains(d, `<a class="mono" href="/instances/default/backup-provider?tab=provider">`) || strings.Contains(d, "contributed") {
-		t.Errorf("contributed source: %s", d)
-	}
-	if d := between(mainOf(s.get(t, refusedCatalog).body), "<dt>Source</dt>", "</dd>"); !strings.Contains(d, `<span class="mono">default.<wbr>refused-claim-fixture</span>`) || strings.Contains(d, "<a ") {
-		t.Errorf("claimed-only source with no holder: %s", d)
-	}
-
-	p := v1.Platform{RegistrationsAccess: v1.AccessOK, Registrations: []v1.Registration{
-		{Name: "many", Catalog: "c.dev/x@v1", Accepted: true, Active: true, Verdict: "Accepted",
-			HeldBy: []v1.ObjectRef{{Kind: "ModuleInstance", Namespace: "a", Name: "one"}, {Kind: "ModuleInstance", Namespace: "b", Name: "two"}}},
-		{Name: "single", Catalog: "c.dev/x@v1", Verdict: "Pending", HeldBy: []v1.ObjectRef{{Kind: "ModuleInstance", Namespace: "a", Name: "one"}}},
-	}}
-	rows, _ := catalogRows(&p, nil)
-	v := catalogViewOf(&p, rows[0], rows)
-	if len(v.SourceLinks) != 2 || v.SourceLinks[0].Href != "" || len(v.SourceLinks[0].Holders) != 2 || v.SourceLinks[1].Href == "" {
-		t.Fatalf("source links: %+v", v.SourceLinks)
-	}
-	got := renderPartial(t, "claim-link", v.SourceLinks[0])
-	if !strings.Contains(got, `<span class="muted">held by <a class="mono" href="/instances/a/one?tab=provider">a/one</a>, <a class="mono" href="/instances/b/two?tab=provider">b/two</a></span>`) || strings.Contains(got, `href="/instances/a/one?tab=provider">`+"many") {
-		t.Errorf("a name with several holders:\n%s", got)
-	}
-}
-
-// TestCatalogEnabledForACatalogTheRegistryLacks (catalog-07): a catalog the
-// registry does not hold reads "no: not in the registry", not "not recorded".
-func TestCatalogEnabledForACatalogTheRegistryLacks(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if d := between(mainOf(s.get(t, refusedCatalog).body), "<dt>Enabled</dt>", "</dd>"); !strings.Contains(d, "no: not in the registry") || strings.Contains(d, "not recorded") {
-		t.Errorf("unresolved Enabled: %s", d)
-	}
-}
-
-// TestCatalogBlockSaysSinceWhenTheClaimWasRefused (catalog-08, catalog-26):
-// the F1 refused claim reads "refused since" the time its Ready condition
-// turned False, names its reason with a count linking to the Events tab, and
-// says who claims it; a resolved catalog shows no time and "No resolution
-// errors".
-func TestCatalogBlockSaysSinceWhenTheClaimWasRefused(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	refusedMain := mainOf(s.get(t, refusedCatalog).body)
-	if !strings.Contains(refusedMain, `<section class="state-block hue-degraded" id="catalog-resolved"`) {
-		t.Error("the refused block is not in the degraded hue")
-	}
-	block := between(refusedMain, `id="catalog-resolved"`, "</section>")
-	for _, want := range []string{`refused since <time datetime="2026-10-21T16:04:50Z"`, `<span class="sb-word">Unresolved</span>`,
-		"Not in the resolved registry. Claimed by default.refused-claim-fixture",
-		`reason=CatalogUnresolved&amp;tab=events" class="hue-degraded"><strong>1</strong> <span class="mono">CatalogUnresolved</span>`} {
-		if !strings.Contains(block, want) {
-			t.Errorf("refused block lacks %s:\n%s", want, block)
-		}
-	}
-	for _, c := range []struct{ path, summary string }{
-		{backupCatalog, "In the resolved registry at 0.1.0, contributed by its provider&#39;s registration"},
-		{opmCatalog, "from the Platform&#39;s subscription"},
-	} {
-		main := mainOf(s.get(t, c.path).body)
-		block := between(main, `id="catalog-resolved"`, "</section>")
-		if !strings.Contains(block, c.summary) || !strings.Contains(block, "No resolution errors") || strings.Contains(block, "sb-when") ||
-			!strings.Contains(main, `<section class="state-block hue-applied" id="catalog-resolved"`) {
-			t.Errorf("%s: resolved block:\n%s", c.path, block)
+// TestTwoVersionsOfACatalog: each has a line and a page of its own.
+func TestTwoVersionsOfACatalog(t *testing.T) {
+	s := using(t, twoCatalogs, nil)
+	for _, c := range twoCatalogs {
+		row := lineOf(t, s, "/catalogs", "catalog/"+c[0])
+		says(t, c[0], row, "In use", c[1])
+		head := findByID(parsed(t, s.get(t, catalogPage(c[0])).body), "catalog-head")
+		if !strings.Contains(wordsOf(head), c[1]) || !strings.Contains(strings.ReplaceAll(wordsOf(head), " ", ""), c[0]) {
+			t.Errorf("the page of %s says %q", c[0], wordsOf(head))
 		}
 	}
 }
 
-// TestCatalogBlockOfAnUnresolvedSubscription: a subscription the registry
-// lacks shows the Platform's Ready reason with no count and "since" the time
-// that condition changed; a claim whose registration has no Ready condition
-// falls back to the Platform's own "since".
-func TestCatalogBlockOfAnUnresolvedSubscription(t *testing.T) {
-	ready := time.Date(2026, 10, 5, 8, 0, 0, 0, time.UTC)
-	since := time.Date(2026, 10, 4, 7, 0, 0, 0, time.UTC)
-	p := v1.Platform{RegistrationsAccess: v1.AccessOK, Reconcile: v1.Reconcile{Since: &since},
-		Subscriptions: []v1.Subscription{{Catalog: "c.dev/sub@v1", Version: "1.0.0"}},
-		Conditions:    []v1.Condition{{Type: "Ready", Status: "False", Reason: "CatalogsUnresolved", LastTransitionTime: &ready}},
-		Registrations: []v1.Registration{{Name: "cl", Catalog: "c.dev/claim@v1", Verdict: "Refused", Reason: "CatalogUnresolved"}}}
-	rows, _ := catalogRows(&p, nil)
-	sub, claim := catalogViewOf(&p, rows[0], rows).Block, catalogViewOf(&p, rows[1], rows).Block
-	if sub.State != "Unresolved" || sub.WhenText != "since" || sub.When == nil || !sub.When.Equal(ready) ||
-		len(sub.Reasons) != 1 || sub.Reasons[0].Text != "CatalogsUnresolved" || sub.Reasons[0].N != 0 || !strings.Contains(sub.Reasons[0].Href, "reason=CatalogsUnresolved&tab=events") {
-		t.Errorf("subscription block: %+v", sub)
-	}
-	if claim.WhenText != "refused since" || claim.When == nil || !claim.When.Equal(since) || len(claim.Reasons) != 1 || claim.Reasons[0].N != 1 {
-		t.Errorf("claim block with no Ready condition: %+v", claim)
-	}
+// TestCatalogsThatMayNotBeRead: without the Platform the page is locked and
+// names none. Without the claims it has those of the Platform, and says that
+// the rest is locked. None at all says so.
+func TestCatalogsThatMayNotBeRead(t *testing.T) {
+	res := newSite(t, apitest.F1(t), apitest.DenyResources("platforms")).get(t, "/catalogs")
+	main := findByID(parsed(t, res.body), "main")
+	says(t, "without the Platform", main, "Catalogs", "locked")
+	saysNot(t, "without the Platform", main, opmCatalog, backupCatalog, refusedCatalog, "no catalog")
+
+	s := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations"))
+	says(t, "without the claims", lineOf(t, s, "/catalogs", "catalog/"+opmCatalog), "In use")
+	main = findByID(parsed(t, s.get(t, "/catalogs").body), "main")
+	says(t, "without the claims", main, "locked")
+
+	s = having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) {
+		p.Subscriptions, p.Catalogs, p.Registrations = nil, []v1.Catalog{}, []v1.Registration{}
+	})
+	main = findByID(parsed(t, s.get(t, "/catalogs").body), "main")
+	says(t, "no catalog at all", main, "no catalog")
 }
 
-// TestPlatformLinksToTheNewPages: provider holders open their Provider
-// tab; catalogs open the Catalog page.
-func TestPlatformLinksToTheNewPages(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	if !strings.Contains(mainOf(s.get(t, "/").body), `<a class="mono" href="/instances/default/backup-provider?tab=provider">default/backup-provider</a>`) {
-		t.Error("the provider row's holder does not open its Provider tab")
-	}
-	if !strings.Contains(mainOf(s.get(t, "/?tab=catalogs").body), `href="/catalog?path=opmodel.dev%2Fcatalogs%2Fopm%40v4"`) {
-		t.Error("the catalog row does not open the Catalog page")
-	}
-}
+// --- what no provider brings ---
 
-// TestUsedByForANamespaceReader: a caller who may list instances only in
-// default still sees backup-consumer use the backup trait, marked as
-// possibly incomplete; one who may list none sees the list locked, with no
-// incomplete note under it.
-func TestUsedByForANamespaceReader(t *testing.T) {
-	onlyDefault := func(_ string, ra authorizationv1.ResourceAttributes) bool {
-		return ra.Resource != "moduleinstances" || ra.Verb != "list" || ra.Namespace == "default"
-	}
-	tab := between(mainOf(newSite(t, apitest.F1(t), onlyDefault).get(t, "/instances/default/backup-provider?tab=provider").body), `id="provider"`, "</section>")
-	if !strings.Contains(tab, `href="/instances/default/backup-consumer"`) || !strings.Contains(tab, "may be incomplete") {
-		t.Errorf("namespace reader's Used by:\n%s", tab)
-	}
-	noList := func(_ string, ra authorizationv1.ResourceAttributes) bool {
-		return ra.Resource != "moduleinstances" || ra.Verb != "list"
-	}
-	locked := between(mainOf(newSite(t, apitest.F1(t), noList).get(t, "/instances/default/backup-provider?tab=provider").body), `id="provider"`, "</section>")
-	if !strings.Contains(locked, "you may not list instances") || strings.Contains(locked, "may be incomplete") {
-		t.Errorf("no instance listable: Used by:\n%s", locked)
-	}
-}
-
-// TestCatalogClaimsLockedWithRegistrations: the Claims tab is locked, not
-// empty, when the caller may not list registrations.
-func TestCatalogClaimsLockedWithRegistrations(t *testing.T) {
-	main := mainOf(newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, "/catalog?path=opmodel.dev/catalogs/opm@v4").body)
-	claims := between(main, `id="claims"`, "</section>")
-	if !strings.Contains(claims, "locked-panel") || strings.Contains(claims, "No registration you may read") {
-		t.Errorf("Claims tab:\n%s", claims)
-	}
-}
-
-// TestCatalogTabsCarryTheirCounts (portal:D19:R3, portal:D7): Claims shows
-// the claiming registrations, and an empty count span when they are locked;
-// Events never carries a count, because the page reads events only on that tab.
-func TestCatalogTabsCarryTheirCounts(t *testing.T) {
-	const path = "/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0"
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for _, p := range []string{path, path + "&tab=events"} {
-		tabs := tabsOf(mainOf(s.get(t, p).body))
-		if !strings.Contains(tabs, `Claims <span class="tab-n" id="tab-n-claims" data-follow="platform">1</span>`) || !strings.Contains(tabs, `>Events</a>`) {
-			t.Errorf("%s: tabs:\n%s", p, tabs)
-		}
-	}
-	locked := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations"))
-	tabs := tabsOf(mainOf(locked.get(t, "/catalog?path=opmodel.dev/catalogs/opm@v4").body))
-	if !strings.Contains(tabs, `Claims<span class="tab-n" id="tab-n-claims" data-follow="platform"></span></a>`) || strings.Contains(tabs, "tab-n-events") {
-		t.Errorf("the locked claims keep an empty followed count span and Events none:\n%s", tabs)
-	}
-}
-
-// TestCatalogEventsTab (catalog-18, catalog-19): the Events tab lists the
-// events of the Platform and the claimants as a table without the Resource
-// column, with a Type select whose options carry their counts, and "Showing x
-// of N" in its own followed region.
-func TestCatalogEventsTab(t *testing.T) {
-	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	for path, shown := range map[string]string{backupCatalog: "Showing <strong>1</strong> of 1", refusedCatalog: "Showing <strong>2</strong> of 2"} {
-		main := mainOf(s.get(t, path+"&tab=events").body)
-		panel := between(main, `id="events-panel"`, "</section>")
-		for _, want := range []string{`<table class="table rows events-table">`, `<option value="" selected>Any type</option>`, `<option value="Normal">Normal (`, `<option value="Warning">Warning (`,
-			`<p class="shown" id="events-shown" data-follow="events:platform events:registration:`, shown} {
-			if !strings.Contains(panel, want) {
-				t.Errorf("%s: Events tab lacks %s:\n%s", path, want, panel)
+// missingOf serves F1 with this status and message of ContractsFulfilled.
+func missingOf(t *testing.T, status, message string) *html.Node {
+	t.Helper()
+	s := having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) {
+		for i := range p.Conditions {
+			if p.Conditions[i].Type == "ContractsFulfilled" {
+				p.Conditions[i].Status, p.Conditions[i].Message = status, message
 			}
 		}
-		if strings.Contains(panel, "c-resource") || strings.Contains(panel, ">Resource<") {
-			t.Errorf("%s: the Events table keeps a Resource column", path)
-		}
-	}
+	})
+	return findByID(parsed(t, s.get(t, "/catalogs").body), "missing")
 }
 
-// TestCatalogEventsReasonDeepLink: the reason link of the Resolved block opens
-// the Events tab filtered to it; the form keeps path, tab and reason as hidden
-// fields, so a Type choice keeps the reason; the Type field is not hidden; and
-// a Type that leaves no event says so.
-func TestCatalogEventsReasonDeepLink(t *testing.T) {
+// foldedIn is what stands in the folded parts of n.
+func foldedIn(n *html.Node) string {
+	out := ""
+	for _, d := range descendants(n, func(e *html.Node) bool { return e.Data == "details" && !hasAttr(e, "open") }) {
+		out += wordsOf(d) + " "
+	}
+	return out
+}
+
+// TestWhatNoProviderBrings: the name of each contract, as something that
+// waits, with the message of the controller folded below.
+func TestWhatNoProviderBrings(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
-	link := strings.TrimPrefix(between(mainOf(s.get(t, refusedCatalog).body), `class="sb-reasons"><a href="`, `" class=`), `class="sb-reasons"><a href="`)
-	if !strings.HasSuffix(link, "reason=CatalogUnresolved&amp;tab=events") {
-		t.Fatalf("the reason link: %s", link)
+	n := findByID(parsed(t, s.get(t, "/catalogs").body), "missing")
+	if n == nil {
+		t.Fatal("the page has no #missing")
 	}
-	main := mainOf(s.get(t, refusedCatalog+"&tab=events&reason=CatalogUnresolved").body)
-	panel := between(main, `id="events-panel"`, "</section>")
-	for _, want := range []string{`<input type="hidden" name="path" value="testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0">`,
-		`<input type="hidden" name="reason" value="CatalogUnresolved">`, `<input type="hidden" name="tab" value="events">`,
-		`aria-label="Remove Reason filter"><span class="fchip-label">Reason:</span> CatalogUnresolved`, "Showing <strong>1</strong> of 2", `<td data-label="Reason" class="mono ev-reason">CatalogUnresolved</td>`} {
-		if !strings.Contains(panel, want) {
-			t.Errorf("deep link lacks %s:\n%s", want, panel)
+	if got := descendants(n, func(e *html.Node) bool { return hasAttr(e, "data-contract") }); len(got) != 1 || attr(got[0], "data-contract") != backupCommand || !strings.Contains(wordsOf(got[0]), "backup-command@v1alpha1") {
+		t.Errorf("it names %d contracts, want backup-command: %s", len(got), wordsOf(n))
+	}
+	says(t, "the notice", n, "no provider", "yet")
+	const message = "is defined by an enabled catalog and implemented by nothing on the platform"
+	if !strings.Contains(foldedIn(n), message) || strings.Count(wordsOf(n), message) != 1 {
+		t.Errorf("the message of the controller is not folded: %s", wordsOf(n))
+	}
+	// Without an id a live update closes it again.
+	for _, e := range descendants(n, isTag("details")) {
+		if attr(e, "id") == "" {
+			t.Error("the message folds without an id")
 		}
 	}
-	if strings.Contains(panel, `type="hidden" name="type"`) || strings.Contains(panel, "Normal</td>") {
-		t.Error("the Type field is hidden too, or a Normal event passes the reason filter")
+	if hasAttr(n, "role") || firstNode(n, func(e *html.Node) bool { return isCircle(e) && attr(e, "data-state") == "error" }) != nil {
+		t.Error("what waits is told as an error")
 	}
-	// Choosing a Type submits the form: its fields are the hidden ones and the select.
-	warn := mainOf(s.get(t, refusedCatalog+"&tab=events&reason=CatalogUnresolved&type=Warning").body)
-	if p := between(warn, `id="events-panel"`, "</section>"); !strings.Contains(p, `name="reason" value="CatalogUnresolved"`) || !strings.Contains(p, `<option value="Warning" selected>`) || !strings.Contains(p, "Showing <strong>1</strong> of 2") {
-		t.Errorf("Type=Warning with the reason:\n%s", p)
+	if list := findByID(parsed(t, s.get(t, "/catalogs").body), "list"); findByID(list, "missing") != nil {
+		t.Error("the notice stands in the table and not below it")
 	}
-	none := mainOf(s.get(t, refusedCatalog+"&tab=events&reason=CatalogUnresolved&type=Normal").body)
-	if p := between(none, `id="events-panel"`, "</section>"); !strings.Contains(p, "No events match this filter.") || !strings.Contains(p, "Showing <strong>0</strong> of 2") {
-		t.Errorf("Type=Normal with the reason:\n%s", p)
+	two := missingOf(t, "False", "2 provider-fulfilled contracts are defined by an enabled catalog and implemented by nothing on the platform; a module demanding one will not resolve until a provider registers:\n"+
+		"  "+backupCommand+" (defined by "+opmCatalog+")\n  "+opmName("traits/backup@v1alpha2")+" (defined by "+opmFive+")")
+	contracts := descendants(two, func(e *html.Node) bool { return hasAttr(e, "data-contract") })
+	got := make([]string, 0, len(contracts))
+	for _, e := range contracts {
+		got = append(got, attr(e, "data-contract"))
+	}
+	if !slices.Equal(got, []string{backupCommand, opmName("traits/backup@v1alpha2")}) {
+		t.Errorf("of two contracts it names %q", got)
 	}
 }
 
-// TestCatalogEventsWithRegistrationsForbidden: a caller who may not list
-// registrations sees the Platform's events only, the Claims tab locked and no
-// error.
-func TestCatalogEventsWithRegistrationsForbidden(t *testing.T) {
-	res := newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")).get(t, opmCatalog+"&tab=events")
-	main := mainOf(res.body)
-	if res.status != http.StatusOK || !strings.Contains(main, `<table class="table rows events-table">`) || strings.Contains(main, "events:registration:") ||
-		!strings.Contains(main, `data-follow="events:platform"`) {
-		t.Errorf("registrations forbidden: %d\n%s", res.status, between(main, `id="events-panel"`, "</section>"))
+// TestNothingIsMissing: no notice when every contract has a provider.
+func TestNothingIsMissing(t *testing.T) {
+	if n := missingOf(t, "True", "every provider-fulfilled contract is implemented"); n != nil {
+		t.Errorf("nothing is missing, and the page says %q", wordsOf(n))
+	}
+}
+
+// TestAMessageInAnotherForm: the notice says what it knows and shows the
+// message whole. In a cluster there is no message at all.
+func TestAMessageInAnotherForm(t *testing.T) {
+	const message = "some contracts wait; see the log of the controller for their names"
+	n := missingOf(t, "False", message)
+	says(t, "a message in another form", n, "contracts", "no provider", message)
+	if strings.Contains(foldedIn(n), message) {
+		t.Error("the message is folded, and nothing else says what is missing")
+	}
+	if firstNode(n, func(e *html.Node) bool { return hasAttr(e, "data-contract") }) != nil {
+		t.Errorf("the notice names a contract out of a message that it does not know: %s", wordsOf(n))
+	}
+	in := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
+	n = findByID(parsed(t, in.get(t, "/catalogs").body), "missing")
+	says(t, "in a cluster", n, "contracts", "no provider")
+	saysNot(t, "in a cluster", n, "implemented by nothing", "backup-command")
+}
+
+// TestOldFiltersOfCatalogs: links from before still do what they did.
+func TestOldFiltersOfCatalogs(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	all := listed(t, s, "/catalogs")
+	opm, backup, refused := "catalog/"+opmCatalog, "catalog/"+backupCatalog, "catalog/"+refusedCatalog
+	fit := func(want ...string) []string {
+		out := []string{}
+		for _, k := range all {
+			if slices.Contains(want, k) {
+				out = append(out, k)
+			}
+		}
+		return out
+	}
+	checkOldFilters(t, s, "/catalogs", 3, []oldFilter{
+		{"/catalogs?csource=subscription", fit(opm), "Subscription", "/catalogs"},
+		{"/catalogs?csource=registration", fit(backup), "Source:", "/catalogs"},
+		{"/catalogs?csource=claim", fit(refused), "Source:", "/catalogs"},
+		{"/catalogs?claimed=yes", fit(backup, refused), "Claimed", "/catalogs"},
+		{"/catalogs?claimed=no", fit(opm), "Claimed", "/catalogs"},
+		{"/catalogs?cq=backup", fit(backup), "backup", "/catalogs"},
+		{"/catalogs?cq=testing&claimed=yes", fit(backup, refused), "testing", "/catalogs?claimed=yes"},
+	})
+}
+
+// --- the page of one catalog ---
+
+// catalogOf is the page of a catalog, taken apart.
+type catalogOf struct {
+	body           string
+	main, head     *html.Node
+	trouble, about *html.Node
+	contents       *html.Node
+}
+
+func catalogPageAt(t *testing.T, s *site, address string) catalogOf {
+	t.Helper()
+	res := s.get(t, address)
+	if res.status != http.StatusOK {
+		t.Fatalf("GET %s = %d", address, res.status)
+	}
+	c := catalogOf{body: res.body, main: findByID(parsed(t, res.body), "main")}
+	c.head, c.trouble, c.about, c.contents = findByID(c.main, "catalog-head"), findByID(c.main, "trouble"), findByID(c.main, "about"), findByID(c.main, "contents")
+	if c.head == nil || c.head.Data != "header" || !hasClass(c.head, "head") {
+		t.Fatalf("%s has no header.head#catalog-head", address)
+	}
+	return c
+}
+
+// contentsAt is the page of a catalog with its contents, which have to be
+// there, and "About" beside them.
+func contentsAt(t *testing.T, s *site, address string) catalogOf {
+	t.Helper()
+	c := catalogPageAt(t, s, address)
+	if c.contents == nil || c.about == nil {
+		t.Fatalf("%s has no #contents or no #about", address)
+	}
+	return c
+}
+
+// members are the lines of the contents by the full name of their contract.
+func (c catalogOf) members() map[string]*html.Node {
+	out := map[string]*html.Node{}
+	for _, li := range descendants(c.contents, func(e *html.Node) bool { return e.Data == "li" && hasAttr(e, "data-member") }) {
+		out[attr(li, "data-member")] = li
+	}
+	return out
+}
+
+// TestTheHeadOfACatalog: back to all of them, its short name as the title, its
+// whole path and version, and the documentation of this version.
+func TestTheHeadOfACatalog(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for path, want := range map[string]struct{ title, version, docs string }{
+		opmCatalog: {"opm", "4.6.0", docsOfOPM + "4.6/"}, backupCatalog: {"backup", "0.1.0", ""}, refusedCatalog: {"refused-claim-fixture-absent", "0.1.0", ""},
+	} {
+		c := catalogPageAt(t, s, catalogPage(path))
+		if back := firstNode(c.head, withClass("back")); back == nil || attr(back, "href") != "/catalogs" || wordsOf(back)+namesOf(back) == "" {
+			t.Errorf("%s: the head has no named link back to Catalogs", path)
+		}
+		if got := wordsOf(firstNode(c.head, isTag("h1"))); !strings.HasPrefix(got, want.title) {
+			t.Errorf("%s is titled %q", path, got)
+		}
+		says(t, path, c.head, want.version)
+		if !strings.Contains(strings.ReplaceAll(wordsOf(c.head), " ", ""), path) {
+			t.Errorf("the head of %s lacks its path: %s", path, wordsOf(c.head))
+		}
+		if got := docLink(t, c.head); got != want.docs {
+			t.Errorf("%s leads to the documentation at %q, want %q", path, got, want.docs)
+		}
+		labels, open, _ := stripOf(t, c.body)
+		if !slices.Equal(labels, []string{"Contents", "Used by", "Events"}) || open != "Contents" {
+			t.Errorf("%s has the tabs %q with %q open", path, labels, open)
+		}
+		for _, label := range labels {
+			if got := tabCount(t, c.body, label); got != "" {
+				t.Errorf("%s: the tab %s counts %q", path, label, got)
+			}
+		}
+	}
+}
+
+// TestTheTabsOfACatalog: the old tab of the claims, and one that there is not,
+// open the contents. The path stays in each link.
+func TestTheTabsOfACatalog(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	for tab, want := range map[string]string{"": "Contents", "contents": "Contents", "claims": "Contents", "nonsense": "Contents", "users": "Used by", "events": "Events"} {
+		c := catalogPageAt(t, s, catalogPage(opmCatalog)+"&tab="+tab)
+		_, open, links := stripOf(t, c.body)
+		if open != want {
+			t.Errorf("tab=%s opens %q, want %q", tab, open, want)
+		}
+		for label, a := range links {
+			if q := query(t, a); q.Get("path") != opmCatalog {
+				t.Errorf("tab=%s: the tab %s leads to %s", tab, label, attr(a, "href"))
+			}
+		}
+		parts := map[string]bool{"Contents": c.contents != nil, "Used by": findByID(c.main, "users") != nil, "Events": findByID(c.main, "events") != nil}
+		for label, there := range parts {
+			if there != (label == want) {
+				t.Errorf("tab=%s: the part of %q is there: %t", tab, label, there)
+			}
+		}
+	}
+}
+
+// TestTheContentsOfTwoVersions: each page has the members of its own version
+// with their sentence and their page, in groups, without any request for them.
+func TestTheContentsOfTwoVersions(t *testing.T) {
+	s := using(t, twoCatalogs, nil)
+	for _, tc := range []struct{ path, docs, has, lacks string }{
+		{opmCatalog, docsOfOPM + "4.11/", oldContainer, newContainer}, {opmFive, docsOfOPM + "5.0/", newContainer, oldContainer},
+	} {
+		c := contentsAt(t, s, catalogPage(tc.path))
+		members := c.members()
+		if members[tc.has] == nil || members[tc.lacks] != nil || len(members) != 44 {
+			t.Errorf("%s has %d members, %s: %t, %s: %t", tc.path, len(members), tc.has, members[tc.has] != nil, tc.lacks, members[tc.lacks] != nil)
+			continue
+		}
+		says(t, tc.has, members[tc.has], "container", tc.has[strings.Index(tc.has, "@")+1:], "The main container of a workload: image, ports, environment, probes and resources")
+		for name, li := range members {
+			kindAndName, _, _ := strings.Cut(strings.TrimPrefix(name, opmName("")), "@")
+			if got := docLink(t, li); got != tc.docs+kindAndName+"/" {
+				t.Errorf("%s leads to %q, want %q", name, got, tc.docs+kindAndName+"/")
+			}
+		}
+		checkGroups(t, c)
+		if got := docLink(t, c.head); got != tc.docs {
+			t.Errorf("%s: the button leads to %q, want %q", tc.path, got, tc.docs)
+		}
+	}
+}
+
+// checkGroups: 13 resources, 26 traits and 5 blueprints, each below a heading.
+func checkGroups(t *testing.T, c catalogOf) {
+	t.Helper()
+	groups := map[string]int{}
+	for _, sec := range descendants(c.contents, func(e *html.Node) bool { return e.Data == "section" && hasAttr(e, "data-kind") }) {
+		groups[attr(sec, "data-kind")] = len(descendants(sec, func(e *html.Node) bool { return hasAttr(e, "data-member") }))
+		if firstNode(sec, func(e *html.Node) bool { return e.Data == "h2" || e.Data == "h3" }) == nil {
+			t.Errorf("the group %s has no heading", attr(sec, "data-kind"))
+		}
+	}
+	if groups["resource"] != 13 || groups["trait"] != 26 || groups["blueprint"] != 5 || len(groups) != 3 {
+		t.Errorf("the groups hold %v, want 13 resources, 26 traits and 5 blueprints", groups)
+	}
+}
+
+// TestAContractThatAProviderBrings: which app does, or that none does here.
+// Any other contract says nothing of a provider.
+func TestAContractThatAProviderBrings(t *testing.T) {
+	members := contentsAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), catalogPage(opmCatalog)).members()
+	for contract, want := range map[string]string{backupTrait: "provided by backup-provider", backupCommand: "no provider"} {
+		if members[contract] == nil {
+			t.Fatalf("the contents lack %s", contract)
+		}
+		says(t, contract, members[contract], want)
+	}
+	saysNot(t, "a contract of the catalog itself", members[oldContainer], "provide")
+	// Without the claims nobody knows whether one brings it.
+	members = contentsAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")), catalogPage(opmCatalog)).members()
+	saysNot(t, "a contract of a provider without the claims", members[backupCommand], "no provider")
+	// A claim that was refused, or that is not active, brings nothing.
+	s := claimed(t, apitest.F1(t), func(r *v1.Registration) { r.Verdict, r.Accepted, r.Active = "Refused", false, false })
+	saysNot(t, "a contract whose claim was refused", contentsAt(t, s, catalogPage(opmCatalog)).members()[backupTrait], "provided by")
+}
+
+// TestHowManyAppsUseAContract: each says by how many, and leads to them. A
+// blueprint has no number, because the cluster does not record it.
+func TestHowManyAppsUseAContract(t *testing.T) {
+	s := using(t, twoCatalogs, map[string][]string{"one": {oldContainer, newContainer}, "two": {oldContainer}})
+	c := contentsAt(t, s, catalogPage(opmCatalog))
+	li := c.members()[oldContainer]
+	says(t, "a contract that two apps use", li, "2 apps")
+	to := firstNode(li, func(e *html.Node) bool { return e.Data == "a" && query(t, e).Get("tab") == "users" })
+	if to == nil || query(t, to).Get("contract") != oldContainer || query(t, to).Get("path") != opmCatalog {
+		t.Errorf("the number does not lead to the apps with this contract: %s", attr(to, "href"))
+	}
+	says(t, "the contract of the other version", contentsAt(t, s, catalogPage(opmFive)).members()[newContainer], "1 app")
+	for name, li := range c.members() {
+		if name != oldContainer && strings.Contains(wordsOf(li), " app") && firstNode(li, func(e *html.Node) bool { return e.Data == "a" && query(t, e).Get("tab") == "users" }) != nil {
+			t.Errorf("%s has a number, and no app uses it: %s", name, wordsOf(li))
+		}
+	}
+	blueprints := firstNode(c.contents, func(e *html.Node) bool { return attr(e, "data-kind") == "blueprint" })
+	says(t, "the group of the blueprints", blueprints, "records only the resources and traits")
+	for name, rule := range map[string]apitest.Rule{"one namespace": onlyInDefault("moduleinstances"), "none": apitest.DenyResources("moduleinstances")} {
+		c := contentsAt(t, newSite(t, apitest.F1(t), rule), catalogPage(opmCatalog))
+		if a := firstNode(c.contents, func(e *html.Node) bool { return e.Data == "a" && query(t, e).Has("contract") }); a != nil {
+			t.Errorf("%s: a contract says %q, and the list of apps is not whole", name, wordsOf(a))
+		}
+	}
+}
+
+// TestTheContentsAreFiltered: by a search in name and sentence, by kind, and
+// by whether an app here uses them. The filters stand in the address.
+func TestTheContentsAreFiltered(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	all := contentsAt(t, s, catalogPage(opmCatalog)).members()
+	used := map[string]bool{}
+	for _, it := range apiDoc[v1.InstanceList](t, s, "/instances").Items {
+		for _, c := range it.RenderContracts {
+			used[c] = true
+		}
+	}
+	isKind := func(kind string) func(string) bool {
+		return func(c string) bool { return strings.HasPrefix(c, opmName(kind+"s/")) }
+	}
+	for q, fits := range map[string]func(string) bool{
+		"q=ROUTE":             func(c string) bool { return strings.Contains(strings.ToLower(wordsOf(all[c])), "route") },
+		"q=persistent+state":  func(c string) bool { return strings.Contains(wordsOf(all[c]), "persistent state") },
+		"kind=trait":          isKind("trait"),
+		"kind=blueprint":      isKind("blueprint"),
+		"used=yes":            func(c string) bool { return used[c] },
+		"used=no":             func(c string) bool { return !used[c] && !isKind("blueprint")(c) },
+		"kind=trait&used=yes": func(c string) bool { return used[c] && isKind("trait")(c) },
+	} {
+		c := contentsAt(t, s, catalogPage(opmCatalog)+"&"+q)
+		got := c.members()
+		checkMembers(t, q, got, all, fits)
+		if strings.HasPrefix(q, "used=yes") {
+			for name, li := range got {
+				if firstNode(li, func(e *html.Node) bool { return e.Data == "a" && query(t, e).Get("tab") == "users" }) == nil {
+					t.Errorf("%s is used and has no number", name)
+				}
+			}
+		}
+	}
+	if got := len(contentsAt(t, s, catalogPage(opmCatalog)+"&kind=glowing").members()); got != len(all) {
+		t.Errorf("a kind that there is not leaves %d members, want all", got)
+	}
+}
+
+// checkMembers: of all members, got are exactly the ones that fit.
+func checkMembers(t *testing.T, q string, got, all map[string]*html.Node, fits func(string) bool) {
+	t.Helper()
+	want := 0
+	for name := range all {
+		if fits(name) {
+			want++
+		}
+		if (got[name] != nil) != fits(name) {
+			t.Errorf("%s lists %s: %t, want %t", q, name, got[name] != nil, fits(name))
+		}
+	}
+	if want == 0 || want == len(all) {
+		t.Fatalf("%s fits %d of %d, so the test checks nothing", q, want, len(all))
+	}
+}
+
+// TestTheFieldsOfTheContents: a field for each filter, in a form that stays at
+// this catalog.
+func TestTheFieldsOfTheContents(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	form := firstNode(contentsAt(t, s, catalogPage(opmCatalog)+"&used=yes&kind=trait&q=backup").main, isTag("form"))
+	if form == nil {
+		t.Fatal("the contents have no form")
+	}
+	for _, name := range []string{"q", "kind", "used"} {
+		if firstNode(form, func(e *html.Node) bool {
+			return (e.Data == "input" || e.Data == "select") && attr(e, "type") != "hidden" && attr(e, "name") == name
+		}) == nil {
+			t.Errorf("there is no field %s", name)
+		}
+	}
+	if kept := firstNode(form, func(e *html.Node) bool { return attr(e, "name") == "path" }); kept == nil || attr(kept, "value") != opmCatalog {
+		t.Error("the form forgets which catalog it is")
+	}
+}
+
+// TestUsedHereNeedsTheWholeList: who may not read all apps cannot be told which
+// contracts no app uses, so that filter is not offered and has no effect.
+func TestUsedHereNeedsTheWholeList(t *testing.T) {
+	for name, rule := range map[string]apitest.Rule{"one namespace": onlyInDefault("moduleinstances"), "none": apitest.DenyResources("moduleinstances")} {
+		s := newSite(t, apitest.F1(t), rule)
+		all := len(contentsAt(t, s, catalogPage(opmCatalog)).members())
+		for _, used := range []string{"yes", "no"} {
+			c := contentsAt(t, s, catalogPage(opmCatalog)+"&used="+used)
+			if got := len(c.members()); got != all || all == 0 {
+				t.Errorf("%s: used=%s leaves %d of %d contracts, and the portal cannot know", name, used, got, all)
+			}
+			if firstNode(c.main, func(e *html.Node) bool { return e.Data == "select" && attr(e, "name") == "used" }) != nil {
+				t.Errorf("%s: the field Used here is offered", name)
+			}
+		}
+	}
+}
+
+// TestNothingInTheContentsFits: the page says so and offers to clear the
+// filters.
+func TestNothingInTheContentsFits(t *testing.T) {
+	c := contentsAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), catalogPage(opmCatalog)+"&q=zzz&kind=trait")
+	if n := len(c.members()); n != 0 {
+		t.Errorf("a search for zzz finds %d", n)
+	}
+	says(t, "the empty contents", c.contents, "nothing", "clear")
+	clearing := firstNode(c.contents, func(e *html.Node) bool {
+		return e.Data == "a" && strings.Contains(strings.ToLower(wordsOf(e)+namesOf(e)), "clear")
+	})
+	if clearing == nil || query(t, clearing).Get("path") != opmCatalog || query(t, clearing).Has("q") || query(t, clearing).Has("kind") {
+		t.Errorf("to clear leads to %q", attr(clearing, "href"))
+	}
+}
+
+// TestAVersionThatThePortalDoesNotKnow: it says so, lists what the apps here
+// use, and leads to the overview of all versions. Nothing of another version
+// stands there.
+func TestAVersionThatThePortalDoesNotKnow(t *testing.T) {
+	for _, version := range []string{"5.99.0", "5.1.0-rc.1", ""} {
+		s := using(t, [][2]string{{opmFive, version}}, map[string][]string{"one": {newContainer}, "two": {opmName("traits/brand-new@v1beta2"), oldContainer}})
+		c := contentsAt(t, s, catalogPage(opmFive))
+		says(t, "version "+version, c.contents, "does not know")
+		members := c.members()
+		if members[newContainer] == nil || members[opmName("traits/brand-new@v1beta2")] == nil || len(members) > 3 {
+			t.Errorf("%s: it lists %d contracts, want what the apps here use", version, len(members))
+		}
+		for name, li := range members {
+			if strings.Contains(wordsOf(li), "The main container of a workload") {
+				t.Errorf("%s: %s has the sentence of another version", version, name)
+			}
+			if got := docLink(t, li); got != "" {
+				t.Errorf("%s: %s leads to %q", version, name, got)
+			}
+		}
+		if got := docLink(t, c.main); got != docsOfOPM {
+			t.Errorf("%s: the page leads to %q, want the overview %s", version, got, docsOfOPM)
+		}
+		if version != "" && !strings.Contains(wordsOf(c.head), version) {
+			t.Errorf("the head lacks the version %s", version)
+		}
+	}
+	// Who may not see the apps learns that, and not that none uses it.
+	c := contentsAt(t, mountUnknown(t, apitest.DenyResources("moduleinstances")), catalogPage(opmFive))
+	says(t, "an unknown version without the apps", c.contents, "does not know", "locked")
+	saysNot(t, "an unknown version without the apps", c.contents, "no app uses")
+	// One who sees some of them sees no number, and that there may be more.
+	c = contentsAt(t, mountUnknown(t, onlyInDefault("moduleinstances")), catalogPage(opmFive))
+	head := wordsOf(firstNode(c.contents, isTag("h2")))
+	if len(c.members()) == 0 || strings.ContainsAny(head, "0123456789") {
+		t.Errorf("of a list that is not whole the page shows %d contracts below %q, want some and no number", len(c.members()), head)
+	}
+	says(t, "an unknown version with some of the apps", c.contents, "there may be more")
+	// No answer is no lock.
+	c = contentsAt(t, mountUnknown(t, nil), catalogPage(opmFive))
+	saysNot(t, "an unknown version while the cluster does not answer", c.main, "you may not", "locked", "no module instance records")
+}
+
+// TestAProviderWithoutAnApp: a claim that is accepted and active brings its
+// contract, also where the reader sees no app that holds it.
+func TestAProviderWithoutAnApp(t *testing.T) {
+	for name, s := range map[string]*site{
+		"the app may not be read": newSite(t, apitest.F1(t), apitest.DenyResources("moduleinstances")),
+		"no app holds it":         claimed(t, apitest.F1(t), func(r *v1.Registration) { r.HeldBy = nil }),
+	} {
+		li := contentsAt(t, s, catalogPage(opmCatalog)).members()[backupTrait]
+		if li == nil {
+			t.Fatalf("%s: the catalog lacks %s", name, backupTrait)
+		}
+		says(t, name, li, "provided by", backupClaim)
+		saysNot(t, name, li, "no provider")
+	}
+}
+
+// mountUnknown is a Platform with a version that nobody knows, for a reader
+// with these rights. Without a rule the list of instances fails.
+func mountUnknown(t *testing.T, rule apitest.Rule) *site {
+	t.Helper()
+	fails := rule == nil
+	if fails {
+		rule = apitest.AllowAll
+	}
+	api := apitest.New(t, apitest.F1(t), rule)
+	p := apiDoc[v1.Platform](t, mount(t, api), "/platform")
+	p.Subscriptions, p.Catalogs = nil, nil
+	catalogAt(&p, opmFive, "5.99.0")
+	docs := answering(t, api, map[string]any{"/platform": p})
+	return mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fails && strings.HasSuffix(r.URL.Path, "/instances") {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(failedCluster))
+			return
+		}
+		docs.ServeHTTP(w, r)
+	}))
+}
+
+// TestACatalogOfSomebodyElse: what its claims provide, and that the cluster
+// does not tell the rest.
+func TestACatalogOfSomebodyElse(t *testing.T) {
+	c := contentsAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), catalogPage(backupCatalog))
+	if members := c.members(); members[backupTrait] == nil || len(members) != 1 {
+		t.Errorf("it lists %d contracts, want the one of its claim", len(members))
+	}
+	says(t, "the contents", c.contents, "backup@v1alpha1", "the cluster does not tell")
+	saysNot(t, "the contents", c.contents, "does not know the version")
+}
+
+// TestAboutACatalog: its version, where it comes from, each claim with its
+// state and its app, how much it holds, and by how many apps it is used.
+func TestAboutACatalog(t *testing.T) {
+	s := newSite(t, apitest.F1PackageHolder(t), apitest.AllowAll)
+	about := contentsAt(t, s, catalogPage(opmCatalog)).about
+	says(t, "About opm", about, "4.6.0", "Platform subscribes", "13 resources", "28 traits", "5 blueprints")
+	if got := factNamed(t, about, "used by"); !strings.HasPrefix(got, "4 apps") {
+		t.Errorf("opm is used by %q, want 4 apps", got)
+	}
+	about = contentsAt(t, s, catalogPage(backupCatalog)).about
+	says(t, "About the backup", about, "0.1.0", "backup-provider", "Accepted", "pkg/provider", "Refused")
+	if got := factNamed(t, about, "used by"); !strings.HasPrefix(got, "1 app") || strings.HasPrefix(got, "1 apps") {
+		t.Errorf("the backup is used by %q, want 1 app", got)
+	}
+	for _, to := range []string{providerPage, refusedPage} {
+		if firstNode(about, func(e *html.Node) bool { return e.Data == "a" && strings.HasPrefix(attr(e, "href"), to) }) == nil {
+			t.Errorf("About the backup does not lead to %s", to)
+		}
+	}
+	// The claims are locked, and the rest stays.
+	c := contentsAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")), catalogPage(opmCatalog))
+	says(t, "About opm without the claims", c.about, "4.6.0", "claim", "locked", "Platform subscribes")
+	if _, word := stateIn(c.head); word != "In use" && !strings.Contains(wordsOf(c.about), "In use") {
+		t.Errorf("without the claims the state of the catalog is not shown: %s", wordsOf(c.head))
+	}
+	// Without the whole list of apps nobody counts.
+	c = contentsAt(t, newSite(t, apitest.F1(t), onlyInDefault("moduleinstances")), catalogPage(opmCatalog))
+	for label, v := range factsIn(c.about) {
+		if strings.Contains(label, "used by") && strings.ContainsAny(v, "0123456789") {
+			t.Errorf("About says %q beside %q of a list that is not whole", v, label)
+		}
+	}
+}
+
+// TestACatalogThatWasRefused: the page begins with the reason, the message,
+// since when and what to do, and leads to the events with this reason.
+func TestACatalogThatWasRefused(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	c := catalogPageAt(t, s, catalogPage(refusedCatalog))
+	if c.trouble == nil {
+		t.Fatal("the page does not begin with what is wrong")
+	}
+	says(t, "what is wrong", c.trouble, "CatalogUnresolved", "could not be resolved: fetching catalog", "Check the catalog path and version")
+	checkTimes(t, "what is wrong", c.trouble, "2026-10-21T16:04:50Z")
+	to := firstNode(c.trouble, func(e *html.Node) bool { return e.Data == "a" && query(t, e).Get("tab") == "events" })
+	if to == nil || query(t, to).Get("reason") != "CatalogUnresolved" || query(t, to).Get("path") != refusedCatalog {
+		t.Errorf("it leads to %q, want the events with this reason", attr(to, "href"))
+	}
+	for _, path := range []string{opmCatalog, backupCatalog} {
+		if c := catalogPageAt(t, s, catalogPage(path)); c.trouble != nil && wordsOf(c.trouble) != "" {
+			t.Errorf("%s is in use and begins with %q", path, wordsOf(c.trouble))
+		}
+	}
+	in := newInClusterSite(t, apitest.F1(t), apitest.AllowAll)
+	c = catalogPageAt(t, in, catalogPage(refusedCatalog))
+	says(t, "what is wrong in a cluster", c.trouble, "CatalogUnresolved", "Check the catalog path and version")
+	saysNot(t, "what is wrong in a cluster", c.trouble, "could not be resolved: fetching")
+}
+
+// TestACatalogThatIsNotLoaded: what the Platform says about why.
+func TestACatalogThatIsNotLoaded(t *testing.T) {
+	s := having(t, apitest.F1(t), func(p *v1.Platform, _ *v1.InstanceList) {
+		p.Catalogs = slices.DeleteFunc(p.Catalogs, func(c v1.Catalog) bool { return c.Catalog == opmCatalog })
+		at := time.Date(2026, 10, 21, 16, 1, 0, 0, time.UTC)
+		for i := range p.Conditions {
+			if p.Conditions[i].Type == "Ready" {
+				p.Conditions[i] = v1.Condition{Type: "Ready", Status: "False", Reason: "GenerateFailed", Message: "module opmodel.dev/catalogs/opm@v4.6.0: not found", LastTransitionTime: &at, Tone: "abnormal"}
+			}
+		}
+	})
+	c := catalogPageAt(t, s, catalogPage(opmCatalog))
+	if c.trouble == nil {
+		t.Fatal("the page does not begin with what is wrong")
+	}
+	says(t, "what is wrong", c.trouble, "GenerateFailed", "module opmodel.dev/catalogs/opm@v4.6.0: not found")
+	checkTimes(t, "what is wrong", c.trouble, "2026-10-21T16:01:00Z")
+}
+
+// TestTheEventsOfACatalog: those of the Platform and of its claims, with the
+// fields Type and Reason.
+func TestTheEventsOfACatalog(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	n := sectionAt(t, s, catalogPage(opmCatalog)+"&tab=events", "events")
+	says(t, "the events of opm", n, "Generated", "hour")
+	n = sectionAt(t, s, catalogPage(refusedCatalog)+"&tab=events", "events")
+	rows := eventLines(n)
+	says(t, "the events of the refused catalog", n, "Generated", "CatalogUnresolved")
+	types := fieldLabelled(n, "Type")
+	reasons := fieldLabelled(n, "Reason")
+	if types == nil || reasons == nil || types.name != "type" || reasons.name != "reason" {
+		t.Fatal("there is no field Type or no field Reason")
+	}
+	n = sectionAt(t, s, catalogPage(refusedCatalog)+"&tab=events&reason=CatalogUnresolved", "events")
+	left := eventLines(n)
+	if len(left) == 0 || len(left) >= len(rows) {
+		t.Errorf("the reason leaves %d of %d events", len(left), len(rows))
+	}
+	for _, row := range left {
+		says(t, "an event with this reason", row, "CatalogUnresolved")
+	}
+	if f := fieldLabelled(n, "Reason"); f == nil || (f.chosen() != "CatalogUnresolved" && attr(f.node, "value") != "CatalogUnresolved") {
+		t.Error("the field Reason does not name the reason")
+	}
+	for _, row := range eventLines(sectionAt(t, s, catalogPage(refusedCatalog)+"&tab=events&type=Warning", "events")) {
+		if attr(row, "data-type") != eventWarning {
+			t.Errorf("type=Warning lists %s", wordsOf(row))
+		}
+	}
+	none := sectionAt(t, s, catalogPage(refusedCatalog)+"&tab=events&reason=CatalogUnresolved&type=Normal", "events")
+	if len(eventLines(none)) != 0 {
+		t.Errorf("a type and a reason that no event has list %s", wordsOf(none))
+	}
+	// Without the claims the events of the Platform stay, and the tab says so.
+	n = sectionAt(t, newSite(t, apitest.F1(t), apitest.DenyResources("transformerregistrations")), catalogPage(opmCatalog)+"&tab=events", "events")
+	says(t, "the events without the claims", n, "Generated")
+}
+
+// TestCatalogsOfALockedPlatform: each path answers the same, so nobody learns
+// from it which there are.
+func TestCatalogsOfALockedPlatform(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.DenyResources("platforms"))
+	there, not := s.get(t, catalogPage(backupCatalog)), s.get(t, catalogPage("example.com/nothing@v0"))
+	if there.status != http.StatusForbidden || not.status != http.StatusForbidden || mainOf(there.body) != mainOf(not.body) {
+		t.Errorf("a catalog answers %d and one that there is not %d, alike: %t, want the same 403", there.status, not.status, mainOf(there.body) == mainOf(not.body))
+	}
+	if got := wordsOf(findByID(parsed(t, there.body), "main")); !strings.Contains(strings.ToLower(got), "locked") && !strings.Contains(got, "may not read") {
+		t.Errorf("the page does not say that it is locked: %s", got)
 	}
 }

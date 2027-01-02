@@ -1,39 +1,36 @@
 {{define "content"}}{{$p := .}}{{with .Main}}{{$v := .}}
-<header class="page-head">
-  <h1>Installed</h1>
-  <p class="lede">Every module this cluster runs under OPM, as a ModuleInstance or a ModulePackage. <strong>Applied</strong> is what the controller applied, <strong>Health</strong> what the portal sees running; one never stands for the other.</p>
-</header>
-{{template "filter-form" .FilterForm}}
-<section class="panel panel-wide panel-flush" id="list" aria-label="Installed" data-follow="{{index $p.Topics 0}}">
-  {{if .UsesSet}}<p class="note">Packages are not included: a package does not record which contracts its render used.</p>{{end}}
-  {{with .InstancesProblem}}{{template "problem-region" .}}{{end}}
-  {{if .InstancesLocked}}<div class="locked-panel locked-group">{{template "lock"}}<p><strong>Module instances</strong>: locked. You may not list ModuleInstances{{with index $v.Filters.Values "namespace"}} in namespace <span class="mono">{{.}}</span>{{else}} in every namespace; filter by a namespace you may read{{end}}.</p></div>{{end}}
-  {{with .PackagesProblem}}{{template "problem-region" .}}{{end}}
-  {{if .PackagesLocked}}<div class="locked-panel locked-group">{{template "lock"}}<p><strong>Module packages</strong>: locked. You may not list ModulePackages{{with index $v.Filters.Values "namespace"}} in namespace <span class="mono">{{.}}</span>{{else}} in every namespace; filter by a namespace you may read{{end}}.</p></div>{{end}}
+<header class="head"><h1>Installed</h1><span class="shown" id="shown" data-follow="{{.Follow}}">{{.Count}}</span></header>
+<div class="stack">
+{{template "filters" .Form}}
+<section class="stack" id="list" aria-label="Installed" data-follow="{{.Follow}}">
+  {{if .UsesSet}}<p class="notice">Packages are not included, and neither are apps that the CLI applies: they do not record what they use.</p>{{end}}
+  {{with .Given}}<p class="notice" data-scope="namespaces"><span>This portal reads only the apps in {{.}}, as <span class="mono">--namespaces</span> says.</span></p>{{end}}
+  {{with .InstancesProblem}}{{template "could-not-read" .}}{{end}}
+  {{if or .InstancesLocked .InstancesNot}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Module instances are locked.</b> You may not list them in {{if .InstancesNot}}{{.InstancesNot}}.{{else}}{{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}{{end}}</p></div>{{end}}
+  {{with .PackagesProblem}}{{template "could-not-read" .}}{{end}}
+  {{if or .PackagesLocked .PackagesNot}}<div class="notice" data-locked="packages">{{template "icon/lock" 18}}<p><b>Module packages are locked.</b> You may not list them in {{if .PackagesNot}}{{.PackagesNot}}.{{else}}{{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}{{end}}</p></div>{{end}}
   {{if .Rows}}
-  <div class="table-wrap installed-wrap">
-  <table class="table rows installed">
-    <colgroup><col class="c-name"><col class="c-kind"><col class="c-module"><col class="c-applied"><col class="c-health"><col class="c-objects"><col class="c-owner"></colgroup>
-    <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Module or source</th><th scope="col">Applied</th><th scope="col">Health</th><th scope="col">Objects</th><th scope="col">Owner</th></tr></thead>
-    <tbody>
+  <div class="sheet table apps">
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Controller</th><th scope="col">Health</th><th scope="col">Module or source</th><th scope="col">Objects</th><th scope="col">Last applied</th></tr></thead>
+    <tbody data-keep-order>
     {{range .Rows}}
-    <tr class="{{.RowClass}}">
-      <th scope="row" data-label="Name"><a class="row-link" href="{{.Href}}" title="{{.Name}}">{{.Name}}</a><span class="row-ns mono">{{.Namespace}}</span></th>
-      <td data-label="Kind"><div class="kind-cell">{{template "kind-chip" .Kind}}{{range .Pills}}{{template "tip" .}}{{end}}</div></td>
-      <td data-label="Module or source">{{if eq .Kind "package"}}<span class="src mono">{{.Source}}</span><span class="ver block"{{with .Revision.Title}} title="{{.}}"{{end}}>{{.Revision.Text}}{{if .ShowPath}} · path {{.Path}}{{end}}</span>{{else}}<span class="src mono">{{template "breakable" .Module.Path}}</span>{{with .Module.Version}}<span class="ver block">{{.}}</span>{{end}}{{end}}</td>
-      <td data-label="Applied">{{template "applied" .Reconcile}}</td>
-      <td data-label="Health">{{template "health" .Health}}</td>
-      <td data-label="Objects" class="num">{{.Objects}}</td>
-      <td data-label="Owner">{{template "owner-value" .Owner}}</td>
+    <tr data-key="{{.Key}}" data-group="{{.Group}}">
+      {{template "app-cell" .}}
+      {{range .Standings}}<td>{{template "standing" .}}</td>
+      {{end}}<td class="from">{{if eq .Kind "package"}}<span class="mono">{{.Source}}</span><small{{with .Revision.Title}} title="{{.}}"{{end}}>{{.Revision.Text}}{{if .ShowPath}}, path {{.Path}}{{end}}</small>{{else}}<span class="mono">{{template "breakable" .Module.Path}}</span>{{with .Module.Version}}<small>{{.}}</small>{{end}}{{end}}</td>
+      <td class="many">{{.Objects}}</td>
+      <td class="when">{{if .LastApplied}}{{template "time" .LastApplied}}{{else}}not recorded{{end}}</td>
     </tr>
     {{end}}
     </tbody>
   </table>
   </div>
   {{else if .Filters.Active}}
-  <div class="empty"><p class="empty-title">Nothing matches these filters</p><p><a class="btn" href="{{.Filters.Clear}}" data-filters-explicit data-clear-filters="installed">Clear filters</a></p></div>
-  {{else if not (or .InstancesLocked .PackagesLocked .InstancesProblem .PackagesProblem)}}
-  <p class="muted">Nothing is installed: no ModuleInstance and no ModulePackage.</p>
+  <div class="empty"><b>Nothing matches</b><a class="link" href="{{.Filters.Clear}}" data-filters-explicit data-clear-filters="installed">Clear the filters</a></div>
+  {{else if not .Partly}}
+  <div class="empty"><b>Nothing is installed</b>There is no ModuleInstance and no ModulePackage{{with .Where}} {{.}}{{end}}.</div>
   {{end}}
 </section>
+</div>
 {{end}}{{end}}

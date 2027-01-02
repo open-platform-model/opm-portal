@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-capture.sh [dir]: refuse a capture that holds anything the portal may not serve: a
 # Secret, managedFields, the last-applied annotation, or a ModuleInstance's or ModulePackage's
-# spec.values; and a CRD schema, which captures leave out for size. Reads files only; never
+# spec.values or values in an entry of status.revisions; and a CRD schema, which captures leave out for size. Reads files only; never
 # contacts a cluster.
 #
 # Checks every file under dir (default testdata/clusters), recursively and whatever its
@@ -37,7 +37,8 @@ for f in "${files[@]}"; do
         .kind == "Secret"
         or .metadata.managedFields != null
         or .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"] != null
-        or ((.kind == "ModuleInstance" or .kind == "ModulePackage") and .spec.values != null)
+        or ((.kind == "ModuleInstance" or .kind == "ModulePackage")
+          and (.spec.values != null or ([.status.revisions[]? | select(.values != null)] | length) > 0))
         or (.kind == "CustomResourceDefinition" and ([.spec.versions[]? | select(.schema != null)] | length) > 0)
       )
     | (.kind // "-") + " " + (.metadata.namespace // "-") + "/" + (.metadata.name // "-")
@@ -49,7 +50,7 @@ for f in "${files[@]}"; do
   if [ -n "$hits" ]; then
     failed=1
     while IFS= read -r hit; do
-      echo "check-capture: $rel: $hit holds a Secret, managedFields, the last-applied annotation, spec.values or a CRD schema" >&2
+      echo "check-capture: $rel: $hit holds a Secret, managedFields, the last-applied annotation, spec.values, values in status.revisions or a CRD schema" >&2
     done <<<"$hits"
   fi
 done

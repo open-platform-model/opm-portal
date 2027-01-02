@@ -70,9 +70,6 @@ func TestClusterTextIsEscapedEverywhere(t *testing.T) {
 	escaped := 0
 	for _, p := range f1Pages {
 		res := s.get(t, p.path)
-		if p.hx {
-			res = s.get(t, p.path, htmxRequest)
-		}
 		if res.status >= 500 {
 			t.Errorf("%s: status %d", p.path, res.status)
 		}
@@ -86,7 +83,9 @@ func TestClusterTextIsEscapedEverywhere(t *testing.T) {
 	// A hostile query is the viewer's own text: it is shown escaped too.
 	q := url.Values{"q": {hostile}, "health": {hostile}, "uses": {hostile}, "pq": {hostile}, "eresource": {hostile}, "reason": {hostile}}.Encode()
 	for _, path := range []string{"/installed?" + q, "/?" + q, "/?tab=catalogs&cq=" + url.QueryEscape(hostile),
-		"/instances/default/podinfo?tab=resources&" + q, "/instances/default/podinfo?tab=events&resource=" + url.QueryEscape(hostile) + "&" + q,
+		"/?eresource=" + url.QueryEscape(hostile) + "&open=" + url.QueryEscape(hostile),
+		"/instances/default/podinfo?" + q, "/providers?" + q, "/catalogs?cq=" + url.QueryEscape(hostile) + "&" + q,
+		"/instances/default/podinfo?tab=events&resource=" + url.QueryEscape(hostile) + "&" + q,
 		catalogEventsPath + "&type=" + url.QueryEscape(hostileType) + "&reason=" + url.QueryEscape(hostileReason)} {
 		body := s.get(t, path).body
 		for _, raw := range []string{"<script>alert", "<img src=x"} {
@@ -97,7 +96,7 @@ func TestClusterTextIsEscapedEverywhere(t *testing.T) {
 		// The Catalog Events tab carries type and reason into a hidden field,
 		// a chip and a note: each value must be there, escaped. Both differ
 		// from the cluster text, which the page escapes on its own.
-		if strings.HasPrefix(path, "/catalog") {
+		if strings.HasPrefix(path, "/catalog?") {
 			for _, want := range []string{"&lt;script&gt;alert(3)&lt;/script&gt;", "&lt;img src=x onerror=alert(4)&gt;"} {
 				if !strings.Contains(body, want) {
 					t.Errorf("%s does not show the query value escaped: %q", path, want)
@@ -293,12 +292,10 @@ htmx.ajax("GET", p, opts);`,
 	}
 }
 
-// TestInstalledTooltipAndSourceEscapeClusterText: the provider tooltip is
-// built from the registration's reason, and the source cell shows the
-// package's recorded revision and digest; both are cluster text, shown
-// escaped and never as markup (SR11). The tooltip of a refused claim is the
-// only one that carries a reason.
-func TestInstalledTooltipAndSourceEscapeClusterText(t *testing.T) {
+// TestInstalledRowEscapesClusterText: the source of a package in its row, with
+// the recorded revision and digest, is cluster text, shown escaped and never as
+// markup (SR11).
+func TestInstalledRowEscapesClusterText(t *testing.T) {
 	objs := apitest.F1PackageHolder(t)
 	for _, o := range objs {
 		poison(o.Object)
@@ -317,10 +314,8 @@ func TestInstalledTooltipAndSourceEscapeClusterText(t *testing.T) {
 			t.Errorf("/installed renders cluster text as markup: %q", raw)
 		}
 	}
-	tip := between(main, `href="/packages/pkg/provider"`, "</tr>")
-	if !strings.Contains(tip, `<span class="prov prov-refused">`) || !strings.Contains(tip, "is refused: ProviderMismatch") ||
-		!strings.Contains(tip, "&lt;script&gt;alert(1)&lt;/script&gt;") || !strings.Contains(tip, `title="&lt;script&gt;alert(1)&lt;/script&gt;`) ||
-		!strings.Contains(tip, `>sha256:&lt;script&gt;`) {
-		t.Errorf("the refused claim's tooltip or the source cell does not show escaped cluster text:\n%s", tip)
+	row := between(main, `href="/packages/pkg/provider"`, "</tr>")
+	if !strings.Contains(row, "claim refused") || !strings.Contains(row, "sha256:&lt;script&gt;") {
+		t.Errorf("the row does not name the refused claim, or does not show the revision as text:\n%s", row)
 	}
 }

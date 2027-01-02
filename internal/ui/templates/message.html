@@ -1,8 +1,3 @@
 {{define "content"}}{{with .Main}}
-<section class="message">
-  <p class="kicker">{{with .Code}}{{.}}{{else}}portal{{end}}</p>
-  <h1>{{.Heading}}</h1>
-  <p class="lede">{{.Text}}</p>
-  <p><a href="/">Go to the Platform</a></p>
-</section>
+<div class="empty message" data-no-data><h1>{{.Heading}}</h1><p>{{.Text}}</p>{{with .Code}}<p class="mono">{{.}}</p>{{end}}<p><a class="link" href="/">Go to Home</a></p></div>
 {{end}}{{end}}

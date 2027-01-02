@@ -67,8 +67,10 @@ type Condition struct {
 	// progressing, informational or unknown. Status alone does not say it:
 	// Stalled=True is a fault and ContractsFulfilled=False is information.
 	Tone string `json:"tone"`
-	// Meaning and NextStep are the portal's explanation of Reason, absent
-	// for a reason the portal does not know.
+	// Title, Meaning and NextStep are the portal's explanation of Reason,
+	// absent for a reason the portal does not know. Title is the failure in a
+	// few words, and a reason that is no failure has none.
+	Title    string `json:"title,omitempty"`
 	Meaning  string `json:"meaning,omitempty"`
 	NextStep string `json:"nextStep,omitempty"`
 }
@@ -113,13 +115,25 @@ type Health struct {
 	EvaluatedAt *time.Time `json:"evaluatedAt,omitempty"`
 	// Live is false when a counted object is refreshed by polling.
 	Live bool `json:"live"`
+	// Flapping: a counted object has a container that crashes again and
+	// again. It can be up at this moment. Absent otherwise.
+	Flapping bool `json:"flapping,omitempty"`
 }
 
 // ObjectHealth is one object's health and why.
 type ObjectHealth struct {
-	State   string `json:"state"`
-	Reason  string `json:"reason,omitempty"`
+	State  string `json:"state"`
+	Reason string `json:"reason,omitempty"`
+	// Title is the reason in a few words, absent for one the portal does not
+	// know.
+	Title   string `json:"title,omitempty"`
 	Message string `json:"message,omitempty"`
+	// NextStep is what a person can do about the reason, absent where the
+	// portal knows nothing to do.
+	NextStep string `json:"nextStep,omitempty"`
+	// Flapping: a container of it crashes again and again, and can be up at
+	// this moment. Absent otherwise.
+	Flapping bool `json:"flapping,omitempty"`
 }
 
 // Digests are the digests of one apply.
@@ -160,6 +174,9 @@ type InventoryObject struct {
 	Ref    ObjectRef     `json:"ref"`
 	Access string        `json:"access"`
 	Health *ObjectHealth `json:"health,omitempty"`
+	// Keep: the object stays in the cluster when its app goes; absent
+	// otherwise.
+	Keep bool `json:"keep,omitempty"`
 	// ChildrenUnread: the Pods below this workload could not be read, so its
 	// health is the status rules alone.
 	ChildrenUnread bool       `json:"childrenUnread,omitempty"`
@@ -198,9 +215,11 @@ type InstanceSummary struct {
 	// EffectivePrune is the prune decision the controller reports; absent
 	// when it reports none, and for an instance the CLI owns.
 	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
-	Reconcile      Reconcile       `json:"reconcile"`
-	Health         Health          `json:"health"`
-	InventoryCount int64           `json:"inventoryCount"`
+	// Suspended is spec.suspend as written: true, or absent.
+	Suspended      bool      `json:"suspended,omitempty"`
+	Reconcile      Reconcile `json:"reconcile"`
+	Health         Health    `json:"health"`
+	InventoryCount int64     `json:"inventoryCount"`
 	// InventoryRevision is the controller's status.inventory.revision: the
 	// count of successful applies that wrote an inventory, starting at 1.
 	// Absent when the controller recorded none.
@@ -252,6 +271,37 @@ type Instance struct {
 	History            []HistoryEntry `json:"history"`
 	LastApplied        Digests        `json:"lastApplied"`
 	Components         []Component    `json:"components"`
+	// Revisions are the versions that status.revisions records, newest
+	// first; absent when it records none.
+	Revisions []Revision `json:"revisions,omitempty"`
+}
+
+// The values of Revision.Restore the portal knows. Any other is served as the
+// controller wrote it.
+const (
+	RestoreExact         = "Exact"
+	RestorePackageFields = "PackageFields"
+	RestoreLocalModule   = "LocalModule"
+	RestoreTooLarge      = "TooLarge"
+)
+
+// Revision is one version of an app that was applied. It never
+// carries the settings of that version.
+type Revision struct {
+	Revision  int64      `json:"revision"`
+	Module    Module     `json:"module"`
+	AppliedAt *time.Time `json:"appliedAt,omitempty"`
+	// HealthyAt is when the version was first healthy; absent when it never
+	// was.
+	HealthyAt *time.Time `json:"healthyAt,omitempty"`
+	// RestoredFrom is the version this one brought back.
+	RestoredFrom int64 `json:"restoredFrom,omitempty"`
+	// Restore is the controller's word for what a restore brings back, as it
+	// wrote it.
+	Restore string `json:"restore,omitempty"`
+	// PackageFields names the fields a package set that a restore leaves
+	// out. Absent in-cluster.
+	PackageFields []string `json:"packageFields,omitempty"`
 }
 
 // SourceRef is the source a ModulePackage reads.
@@ -308,10 +358,12 @@ type PackageSummary struct {
 	// EffectivePrune is the prune decision the controller reports; absent
 	// when it reports none.
 	EffectivePrune *EffectivePrune `json:"effectivePrune,omitempty"`
-	Reconcile      Reconcile       `json:"reconcile"`
-	Health         Health          `json:"health"`
-	InventoryCount int64           `json:"inventoryCount"`
-	LastAppliedAt  *time.Time      `json:"lastAppliedAt,omitempty"`
+	// Suspended is spec.suspend as written: true, or absent.
+	Suspended      bool       `json:"suspended,omitempty"`
+	Reconcile      Reconcile  `json:"reconcile"`
+	Health         Health     `json:"health"`
+	InventoryCount int64      `json:"inventoryCount"`
+	LastAppliedAt  *time.Time `json:"lastAppliedAt,omitempty"`
 	// ProviderOf are the TransformerRegistrations the package's inventory
 	// holds; absent when it holds none.
 	ProviderOf []ProviderClaim `json:"providerOf,omitempty"`
@@ -499,6 +551,30 @@ type Graph struct {
 	Layout GraphLayout `json:"layout"`
 	Nodes  []GraphNode `json:"nodes"`
 	Edges  []GraphEdge `json:"edges"`
+	// Folding is set on a graph by level, which the option components asks for.
+	Folding *GraphFolding `json:"folding,omitempty"`
+}
+
+// GraphFolding is how much of an app a graph by level shows. Shown counts its
+// boxes and Total those with everything open; an open family is no box.
+type GraphFolding struct {
+	Folds bool `json:"folds"`
+	Shown int  `json:"shown"`
+	Total int  `json:"total"`
+}
+
+// GraphFold is what a component or a family stands for while it is folded:
+// how many objects and Pods, and the worst health of each. Claim is the
+// verdict of a claim it holds that is not accepted. PodsUnread says that the
+// Pods of an object in it could not be read, so Pods leaves them out.
+type GraphFold struct {
+	Open         bool   `json:"open"`
+	Objects      int    `json:"objects"`
+	ObjectsState string `json:"objectsState,omitempty"`
+	Pods         int    `json:"pods"`
+	PodsState    string `json:"podsState,omitempty"`
+	PodsUnread   bool   `json:"podsUnread,omitempty"`
+	Claim        string `json:"claim,omitempty"`
 }
 
 // GraphLayout is the size of a laid-out graph and its columns.
@@ -508,22 +584,37 @@ type GraphLayout struct {
 	NodeWidth  int           `json:"nodeWidth"`
 	NodeHeight int           `json:"nodeHeight"`
 	Columns    []GraphColumn `json:"columns"`
+	// Frames stand around the open families of a graph by level.
+	Frames []GraphFrame `json:"frames,omitempty"`
+}
+
+// GraphFrame is the frame around what the open family Group holds.
+type GraphFrame struct {
+	Group  string `json:"group"`
+	X      int    `json:"x"`
+	Y      int    `json:"y"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
 }
 
 // GraphColumn is one column of a layout.
 type GraphColumn struct {
 	Title string `json:"title"`
 	X     int    `json:"x"`
+	// Width is the width of the column's boxes in a graph by level.
+	Width int `json:"width,omitempty"`
 }
 
 // GraphHealth is a node's workload health.
 type GraphHealth struct {
-	State   string        `json:"state"`
-	Reason  string        `json:"reason,omitempty"`
-	Message string        `json:"message,omitempty"`
-	Partial bool          `json:"partial,omitempty"`
-	NotLive bool          `json:"notLive,omitempty"`
-	Counts  *HealthCounts `json:"counts,omitempty"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Message string `json:"message,omitempty"`
+	Partial bool   `json:"partial,omitempty"`
+	NotLive bool   `json:"notLive,omitempty"`
+	// Flapping: a container at or below the node crashes again and again.
+	Flapping bool          `json:"flapping,omitempty"`
+	Counts   *HealthCounts `json:"counts,omitempty"`
 }
 
 // GraphRegistration is a registration node's claim and standing.
@@ -584,9 +675,11 @@ type GraphNode struct {
 	Ref   *ObjectRef `json:"ref,omitempty"`
 	// Access: ok, forbidden or notReadable; absent on nodes that stand for
 	// no read.
-	Access  string       `json:"access,omitempty"`
-	Missing bool         `json:"missing,omitempty"`
-	Health  *GraphHealth `json:"health,omitempty"`
+	Access  string `json:"access,omitempty"`
+	Missing bool   `json:"missing,omitempty"`
+	// Keep: the object stays in the cluster when its app goes.
+	Keep   bool         `json:"keep,omitempty"`
+	Health *GraphHealth `json:"health,omitempty"`
 	// Reconcile carries state, reason, message and retrying only.
 	Reconcile       *Reconcile         `json:"reconcile,omitempty"`
 	Owner           string             `json:"owner,omitempty"`
@@ -612,10 +705,14 @@ type GraphNode struct {
 	// list failed. Never present with EndpointsReady.
 	EndpointsUnread  bool `json:"endpointsUnread,omitempty"`
 	HiddenScaledDown int  `json:"hiddenScaledDown,omitempty"`
-	Column           int  `json:"column"`
-	Row              int  `json:"row"`
-	X                int  `json:"x"`
-	Y                int  `json:"y"`
+	// Fold and Height belong to a graph by level: what a component or a family
+	// stands for, on each that can fold, and the height of the box.
+	Fold   *GraphFold `json:"fold,omitempty"`
+	Height int        `json:"height,omitempty"`
+	Column int        `json:"column"`
+	Row    int        `json:"row"`
+	X      int        `json:"x"`
+	Y      int        `json:"y"`
 }
 
 // GraphPoint is a position in a layout.
@@ -641,8 +738,9 @@ type GraphEdge struct {
 
 // Object is one object an inventory reaches, as the cluster serves it,
 // without managed fields, the last-applied annotation or, on a
-// ModuleInstance or ModulePackage, spec.values. It is the only document
-// that carries a raw object; a YAML view renders it.
+// ModuleInstance or ModulePackage, spec.values and the values of each entry
+// of status.revisions. It is the only document that carries a raw object; a
+// YAML view renders it.
 type Object struct {
 	TypeMeta
 	Ref    ObjectRef      `json:"ref"`

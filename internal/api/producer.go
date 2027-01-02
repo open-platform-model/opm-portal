@@ -35,6 +35,9 @@ type producer struct {
 	// refresh skips them until a change that is not a delete arrives, so a
 	// followed object that is gone is announced once, not every Refresh.
 	removed map[stream.Topic]bool
+	// readAt is when the events of an activity topic were last read for those
+	// who follow it.
+	readAt map[stream.Topic]time.Time
 
 	stopFeed func()
 	stopCh   chan struct{}
@@ -51,6 +54,7 @@ func newProducer(s *Server) *producer {
 		dirty:   map[stream.Topic]bool{},
 		deleted: map[stream.Topic]readmodel.ObjectRef{},
 		removed: map[stream.Topic]bool{},
+		readAt:  map[stream.Topic]time.Time{},
 		stopCh:  make(chan struct{}),
 		done:    make(chan struct{}),
 	}
@@ -71,7 +75,7 @@ func (p *producer) stop() {
 	<-p.done
 }
 
-// target is the object a topic, or the topic an events topic follows, is
+// target is the object a topic, or the topic an events or activity topic follows, is
 // about.
 type target struct {
 	kind      stream.Kind
@@ -94,7 +98,7 @@ func (tg target) ref() readmodel.ObjectRef {
 		return readmodel.ObjectRef{Group: opmGroup, Version: opmVersion, Kind: kindRegistration, Name: tg.name}
 	case stream.KindInstance, stream.KindPackage:
 		return tg.owner().ref()
-	case stream.KindInstances, stream.KindEvents, stream.KindLog:
+	case stream.KindInstances, stream.KindPackages, stream.KindEvents, stream.KindActivity, stream.KindLog:
 	}
 	return readmodel.ObjectRef{}
 }
@@ -108,7 +112,7 @@ func (tg target) get() authz.Attributes {
 		return authz.Attributes{Verb: verbGet, Resource: registrationsGVR, Name: tg.name}
 	case stream.KindInstance, stream.KindPackage:
 		return tg.owner().get()
-	case stream.KindInstances, stream.KindEvents, stream.KindLog:
+	case stream.KindInstances, stream.KindPackages, stream.KindEvents, stream.KindActivity, stream.KindLog:
 	}
 	return authz.Attributes{}
 }
@@ -125,9 +129,10 @@ func (p *producer) Attributes(t stream.Topic) ([]authz.Attributes, bool) {
 	switch t.Kind() {
 	case stream.KindPlatform, stream.KindInstance, stream.KindPackage:
 		return []authz.Attributes{targetOf(t).get()}, true
-	case stream.KindInstances:
-		return []authz.Attributes{{Verb: verbList, Resource: instancesGVR, Namespace: t.Namespace()}}, true
-	case stream.KindEvents:
+	case stream.KindInstances, stream.KindPackages:
+		resource, _ := stream.ListResource(t.Kind())
+		return []authz.Attributes{{Verb: verbList, Resource: resource, Namespace: t.Namespace()}}, true
+	case stream.KindEvents, stream.KindActivity:
 		ref, ok := t.Ref()
 		if !ok {
 			return nil, false
@@ -157,10 +162,14 @@ func (p *producer) item(t stream.Topic) (stream.Item, bool) {
 		return stream.Item{}, false
 	}
 	it := stream.Item{Event: stream.EventUpsert, Attrs: attrs[0]}
-	if t.Kind() == stream.KindEvents {
+	if t.Kind() == stream.KindEvents || t.Kind() == stream.KindActivity {
 		it.Event, it.Attrs = stream.EventK8sEvent, attrs[1]
 	}
+	reads := &readmodel.EventReads{}
 	it.Render = func(ctx context.Context, who authz.Identity) (json.RawMessage, error) {
+		// All who follow the topic are answered from one reading of the
+		// events; what each of them may see is decided for each.
+		ctx = readmodel.ShareEventReads(ctx, reads)
 		doc, err := p.render(ctx, who, t)
 		if err == nil {
 			doc, err = p.s.forMode(doc)
@@ -176,6 +185,8 @@ func (p *producer) item(t stream.Topic) (stream.Item, bool) {
 // render runs the topic's GET for who. An object that does not exist
 // renders as Removed.
 func (p *producer) render(ctx context.Context, who authz.Identity, t stream.Topic) (any, error) {
+	ctx, stop := authz.OneWait(ctx)
+	defer stop()
 	s := p.s
 	tg := targetOf(t)
 	var doc any
@@ -183,6 +194,8 @@ func (p *producer) render(ctx context.Context, who authz.Identity, t stream.Topi
 	switch t.Kind() {
 	case stream.KindInstances:
 		return s.instanceListDoc(ctx, who, t.Namespace())
+	case stream.KindPackages:
+		return s.packageListDoc(ctx, who, t.Namespace())
 	case stream.KindPlatform:
 		var view readmodel.PlatformView
 		view, err = s.platformView(ctx, who)
@@ -200,6 +213,10 @@ func (p *producer) render(ctx context.Context, who authz.Identity, t stream.Topi
 		ref, _ := t.Ref()
 		tg = targetOf(ref)
 		doc, err = p.renderEvents(ctx, who, tg)
+	case stream.KindActivity:
+		ref, _ := t.Ref()
+		tg = targetOf(ref)
+		doc, err = s.ownerEventsAll(ctx, who, tg.owner())
 	case stream.KindRegistration, stream.KindLog:
 		return nil, fmt.Errorf("topic %s is not served", t)
 	}
@@ -215,7 +232,7 @@ func (p *producer) renderEvents(ctx context.Context, who authz.Identity, tg targ
 		return p.s.platformEventsDoc(ctx, who)
 	case stream.KindRegistration:
 		return p.s.registrationEventsDoc(ctx, who, tg.name)
-	case stream.KindInstance, stream.KindPackage, stream.KindInstances, stream.KindEvents, stream.KindLog:
+	case stream.KindInstance, stream.KindPackage, stream.KindInstances, stream.KindPackages, stream.KindEvents, stream.KindActivity, stream.KindLog:
 	}
 	return p.s.ownerEventsDoc(ctx, who, tg.owner(), readmodel.ObjectRef{}, false)
 }
@@ -224,16 +241,20 @@ func removed(ref readmodel.ObjectRef) v1.Removed {
 	return v1.Removed{TypeMeta: meta(v1.KindRemoved), Ref: objectRef(ref)}
 }
 
-// Activate records that t is followed. An instance or package topic also
-// holds the runtime-children watch of its namespace, as the reader, so a
+// Activate records that t is followed. An instance, package or activity topic
+// also holds the runtime-children watch of its namespace, as the reader, so a
 // Pod's waiting reason reaches it within the coalescing delay.
 func (p *producer) Activate(t stream.Topic) func() {
 	p.mu.Lock()
 	p.active[t]++
 	p.mu.Unlock()
 	h := &hold{}
-	if k := t.Kind(); k == stream.KindInstance || k == stream.KindPackage {
-		go h.start(p, t.Namespace())
+	app := t
+	if t.Kind() == stream.KindActivity {
+		app, _ = t.Ref()
+	}
+	if k := app.Kind(); k == stream.KindInstance || k == stream.KindPackage {
+		go h.start(p, app.Namespace())
 	}
 	var once sync.Once
 	return func() {
@@ -245,6 +266,7 @@ func (p *producer) Activate(t stream.Topic) func() {
 				delete(p.dirty, t)
 				delete(p.deleted, t)
 				delete(p.removed, t)
+				delete(p.readAt, t)
 			}
 			p.mu.Unlock()
 			h.release()
@@ -296,14 +318,14 @@ func (h *hold) release() {
 
 // changed marks the followed topics a change affects. It runs on an
 // informer's goroutine and only records. A deletion marks the object's own
-// topic and its events topic deleted; any other change marks them dirty and
+// topic and its events and activity topics deleted; any other change marks them dirty and
 // cancels a deletion still waiting in this window, so an object deleted and
 // recreated within one Coalesce is published as it now is.
 //
 // A joined change (a registration's holder, or the Platform after a change
 // to an owner that holds or held a registration) marks only the document
-// topic and, for an instance, the instance lists: the object and its events
-// did not change, so its events topic is left alone. The read model emits
+// topic and the lists that hold the object: the object and its events did not
+// change, so its events and activity topics are left alone. The read model emits
 // one for every holder; which subscriber is then written anything is still
 // decided per subscriber (portal:D2:R7).
 func (p *producer) changed(c readmodel.Change) {
@@ -315,11 +337,12 @@ func (p *producer) changed(c readmodel.Change) {
 	var ref readmodel.ObjectRef
 	switch c.Kind {
 	case readmodel.ChangeInstance:
-		own = []string{"instance:" + c.Namespace + "/" + c.Name, "events:instance:" + c.Namespace + "/" + c.Name}
+		own = appTopics("instance:" + c.Namespace + "/" + c.Name)
 		lists = []string{"instances", "instances:" + c.Namespace}
 		ref = instanceOwner(c.Namespace, c.Name).ref()
 	case readmodel.ChangePackage:
-		own = []string{"package:" + c.Namespace + "/" + c.Name, "events:package:" + c.Namespace + "/" + c.Name}
+		own = appTopics("package:" + c.Namespace + "/" + c.Name)
+		lists = []string{"packages", "packages:" + c.Namespace}
 		ref = packageOwner(c.Namespace, c.Name).ref()
 	case readmodel.ChangePlatform:
 		own = []string{"platform", "events:platform"}
@@ -351,6 +374,12 @@ func (p *producer) changed(c readmodel.Change) {
 	}
 }
 
+// appTopics names the topics about one app: its document, its own events, and
+// the events of it and everything below it.
+func appTopics(app string) []string {
+	return []string{app, "events:" + app, "activity:" + app}
+}
+
 // joined marks the topics a joined change affects dirty.
 func (p *producer) joined(c readmodel.Change) {
 	var names []string
@@ -358,7 +387,7 @@ func (p *producer) joined(c readmodel.Change) {
 	case readmodel.ChangeInstance:
 		names = []string{"instance:" + c.Namespace + "/" + c.Name, "instances", "instances:" + c.Namespace}
 	case readmodel.ChangePackage:
-		names = []string{"package:" + c.Namespace + "/" + c.Name}
+		names = []string{"package:" + c.Namespace + "/" + c.Name, "packages", "packages:" + c.Namespace}
 	case readmodel.ChangePlatform:
 		names = []string{"platform"}
 	case readmodel.ChangeRegistration:
@@ -430,10 +459,32 @@ func (p *producer) flush() {
 		p.mu.Unlock()
 	}
 	for t := range dirty {
+		if t.Kind() == stream.KindActivity && p.tooSoon(t, time.Now()) {
+			continue
+		}
 		if it, ok := p.item(t); ok {
 			p.publish(t, it)
 		}
 	}
+}
+
+// tooSoon reports whether the events of activity topic t were read less than
+// ActivityPause before now. It then leaves t marked for a later flush, so what
+// changed meanwhile is told once the pause is over. Else it notes the reading.
+func (p *producer) tooSoon(t stream.Topic, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.active[t] == 0 {
+		return true
+	}
+	if at, ok := p.readAt[t]; ok && now.Sub(at) < p.s.cfg.ActivityPause {
+		if _, gone := p.deleted[t]; !gone {
+			p.dirty[t] = true
+		}
+		return true
+	}
+	p.readAt[t] = now
+	return false
 }
 
 func (p *producer) publish(t stream.Topic, it stream.Item) {

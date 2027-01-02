@@ -3,15 +3,14 @@ package ui
 import (
 	"fmt"
 	"html/template"
-	"strings"
 )
 
 // baseTemplates are parsed into every page: the layout and the shared
-// partials. Every other file defines one page's "content".
-var baseTemplates = []string{"layout.html", "partials.html", "panel-body.html"}
+// parts. Every other file defines one page's "content".
+var baseTemplates = []string{"layout.html", "parts.html"}
 
-// pageTemplates name each page and fragment by its file.
-var pageTemplates = []string{"platform", "installed", "owner", "catalog", "message", "object", "events", "panel", "problem"}
+// pageTemplates name each page by its file.
+var pageTemplates = []string{"home", "installed", "app", "providers", "catalogs", "catalog", "message"}
 
 // parsePages parses one template set per page, each the base templates and
 // the page's own file.
@@ -23,6 +22,9 @@ func parsePages(fm template.FuncMap) (map[string]*template.Template, error) {
 	base, err := template.New("base").Funcs(fm).ParseFS(templateFS, paths...)
 	if err != nil {
 		return nil, fmt.Errorf("ui: parsing the layout: %w", err)
+	}
+	if err := parseIcons(base, staticFS); err != nil {
+		return nil, err
 	}
 	pages := make(map[string]*template.Template, len(pageTemplates))
 	for _, name := range pageTemplates {
@@ -41,7 +43,7 @@ func parsePages(fm template.FuncMap) (map[string]*template.Template, error) {
 // templateFuncs are the functions templates call; stamp needs the
 // handler's clock.
 func (h *Handler) templateFuncs() template.FuncMap {
-	fm := template.FuncMap{"stamp": h.stamp, "lower": strings.ToLower}
+	fm := template.FuncMap{"stamp": h.stamp}
 	for k, v := range funcs {
 		fm[k] = v
 	}

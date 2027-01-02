@@ -369,7 +369,7 @@ func (b *Broker) checkTopics(topics []Topic) ([]Topic, map[Topic][]authz.Attribu
 		if !ok || len(a) == 0 {
 			return nil, nil, fmt.Errorf("%w: %s", ErrTopicNotServed, t)
 		}
-		if t.Kind() == KindInstances && !isListRead(t, a) {
+		if _, list := ListResource(t.Kind()); list && !isListRead(t, a) {
 			// A list topic is served under the list grant a GET list needs
 			// and nothing else (portal:D7:R2); a producer naming any other
 			// read is not trusted with it.
@@ -384,14 +384,15 @@ func (b *Broker) checkTopics(topics []Topic) ([]Topic, map[Topic][]authz.Attribu
 const verbList = "list"
 
 // isListRead reports whether attrs is exactly the read a list topic t
-// needs: one list of InstancesResource in t's namespace (cluster-wide for
-// "instances"), naming no subresource and no object.
+// needs: one list of its ListResource in t's namespace (cluster-wide for a
+// topic without one), naming no subresource and no object.
 func isListRead(t Topic, attrs []authz.Attributes) bool {
 	if len(attrs) != 1 {
 		return false
 	}
 	a := attrs[0]
-	return a.Verb == verbList && a.Resource == InstancesResource() &&
+	resource, ok := ListResource(t.Kind())
+	return ok && a.Verb == verbList && a.Resource == resource &&
 		a.Subresource == "" && a.Name == "" && a.Namespace == t.Namespace()
 }
 

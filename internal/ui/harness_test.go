@@ -5,10 +5,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"testing"
 	"time"
 
+	"golang.org/x/net/html"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
 	"github.com/open-platform-model/opm-portal/internal/api/apitest"
@@ -34,7 +36,13 @@ func newInClusterSite(t testing.TB, objs []*unstructured.Unstructured, rule apit
 
 func mount(t testing.TB, srv http.Handler) *site {
 	t.Helper()
-	h, err := New(Config{API: srv, Now: func() time.Time { return apitest.Now }})
+	return mountGiven(t, srv)
+}
+
+// mountGiven serves the pages of a portal that keeps to these namespaces.
+func mountGiven(t testing.TB, srv http.Handler, namespaces ...string) *site {
+	t.Helper()
+	h, err := New(Config{API: srv, Namespaces: namespaces, Now: func() time.Time { return apitest.Now }})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -93,6 +101,12 @@ func TestDevServe(t *testing.T) {
 	if os.Getenv("OPM_PORTAL_UI_DEV_HOLDER") != "" {
 		objs = apitest.F1PackageHolder(t)
 	}
+	switch os.Getenv("OPM_PORTAL_UI_DEV_APP") {
+	case "commerce":
+		objs = apitest.F1WithCommerce(t, false)
+	case "rollout":
+		objs = apitest.F1WithCommerce(t, true)
+	}
 	rule := apitest.AllowAll
 	if deny := os.Getenv("OPM_PORTAL_UI_DEV_DENY"); deny != "" {
 		rule = apitest.DenyResources(deny)
@@ -121,4 +135,39 @@ func TestDevServe(t *testing.T) {
 	case <-t.Context().Done():
 	}
 	_ = srv.Close()
+}
+
+// --- what several files of tests read ---
+
+func mustQuery(t *testing.T, href string) url.Values {
+	t.Helper()
+	u, err := url.Parse(href)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Query()
+}
+
+func hasAttr(n *html.Node, key string) bool {
+	if n == nil {
+		return false
+	}
+	for _, a := range n.Attr {
+		if a.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+// instanceNamed finds the ModuleInstance ns/name in objs.
+func instanceNamed(t *testing.T, objs []*unstructured.Unstructured, ns, name string) *unstructured.Unstructured {
+	t.Helper()
+	for _, u := range objs {
+		if u.GetKind() == "ModuleInstance" && u.GetNamespace() == ns && u.GetName() == name {
+			return u
+		}
+	}
+	t.Fatalf("no ModuleInstance %s/%s in the capture", ns, name)
+	return nil
 }

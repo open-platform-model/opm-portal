@@ -5,13 +5,14 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -132,29 +133,11 @@ func playwright(ctx context.Context, t *testing.T, script []byte, mounts []strin
 	return err
 }
 
-// TestBrowserLogs refreshes a logs region under a tailed, focused, open
-// pane in real browsers (task test:browser). A pane moved through a
-// detached tree loses its scroll offset, so only a browser shows that a
-// refresh, the 30 s republish among them, keeps the pane where it was and
-// still tailing.
-func TestBrowserLogs(t *testing.T) {
-	script := browserScript(t, "logs.py")
-	for _, browser := range []string{"chromium", "firefox", "webkit"} {
-		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveLogsPage(t)); err != nil {
-				t.Fatalf("a refresh did not keep the tailed log pane: %v", err)
-			}
-		})
-	}
-}
-
 // TestBrowserTheme checks, in real browsers (task test:browser), what only
 // a browser shows: a stored Dark theme paints dark first on a light system,
 // a stored Installed filter opens filtered on a full load and on a boosted
-// navigation, a stale stored value is dropped (portal:D14), the Instance chip
-// reads in both themes, and nothing animates in on page load (portal:D19).
+// navigation, a stale stored value is dropped (portal:D14), and nothing
+// animates in on page load (portal:D19).
 func TestBrowserTheme(t *testing.T) {
 	script := browserScript(t, "theme.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
@@ -168,40 +151,42 @@ func TestBrowserTheme(t *testing.T) {
 	}
 }
 
-// TestBrowserGraph drives the instance graph in real browsers (task
-// test:browser): Clear selection, the Resources hand-off, a group's fit and
-// Overview, the state and full screen a live refresh keeps, and the details
-// panel a node selection fills.
+// TestBrowserGraph opens the Graph of an app in real browsers (task
+// test:browser): the measured contrast and borders in light and dark, the
+// widths of a phone, lines that open where they stand, the details of a box,
+// zoom, pull and full screen, the way from the details to the graph, the
+// keyboard, the same without script, and a rollout that moves, opens and
+// closes nothing. Run it after any change to the graph, to its level, to
+// portal.css or to the graph part of the page script.
 func TestBrowserGraph(t *testing.T) {
 	script := browserScript(t, "graph.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
 			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t)); err != nil {
-				t.Fatalf("a graph interaction did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t, graphCaptures(t))); err != nil {
+				t.Fatalf("the graph of an app did not hold: %v", err)
 			}
 		})
 	}
 }
 
-// TestBrowserOwner drives an owner page's details panel in real browsers (task
-// test:browser): the panel at rest shows the ModuleInstance, a node click fills it
-// and Clear selection brings the ModuleInstance back, the YAML tab opens on the
-// selected object, and a click on a Resources row opens the Graph focused with
-// the panel filled. A last step selects podinfo's Service over F1 plus the
-// recorded EndpointSlice and reads the Endpoints fact, once for a caller who
-// may list EndpointSlices (`2 ready`) and once for a caller who may not
-// (`Could not be read`, never `0 ready`).
-func TestBrowserOwner(t *testing.T) {
-	script := browserScript(t, "owner.py")
+// TestBrowserTabs opens Events, Logs, Conditions and Provider of an app, and the
+// pages for providers and catalogs, in real browsers (task test:browser): the
+// measured contrast in light and dark, a log that follows, stays where it is
+// read and survives a change of the page, its buttons and its containers, the
+// way from an event to its object and from a provider to an app and back, the
+// links to the documentation, the same without script, and the addresses of the
+// tabs that are gone. Run it after any change to one of these pages, to
+// portal.css or to the log part of the page script.
+func TestBrowserTabs(t *testing.T) {
+	script := browserScript(t, "tabs.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 			defer cancel()
-			counted, unread := serveEndpointSites(t)
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t), counted, unread); err != nil {
-				t.Fatalf("an owner page interaction did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t)); err != nil {
+				t.Fatalf("the tabs of an app or the pages for providers and catalogs did not hold: %v", err)
 			}
 		})
 	}
@@ -236,17 +221,14 @@ func TestBrowserTabCount(t *testing.T) {
 	}
 }
 
-// phonePages lists the pages TestBrowserPhone opens: the non-fragment
-// paths of f1Pages in internal/ui/ui_test.go, which package main cannot
-// import, the Graph tab of each owner page, the Provider tab of the package
-// that holds a refused claim, and the not-found page. A UI change that adds
-// a page adds its path
-// here, as it adds it to f1Pages.
+// phonePages lists the pages TestBrowserPhone opens: those of the UI tests in
+// internal/ui, which package main cannot import, each tab of the apps that
+// have something of their own on it, and the not-found page. A UI change that
+// adds a page adds its path here.
 var phonePages = []string{
 	"/",
-	"/?tab=providers",
-	"/?tab=catalogs",
-	"/?pstatus=refused&eresource=registration:default.refused-claim-fixture",
+	"/?open=conditions",
+	"/?eresource=registration:default.refused-claim-fixture",
 	"/installed",
 	"/installed?q=backup",
 	"/installed?q=zzz",
@@ -256,31 +238,41 @@ var phonePages = []string{
 	"/installed?health=Bogus&q=pod",
 	"/instances/default/podinfo",
 	"/instances/default/podinfo?tab=graph&focus=obj:apps/Deployment/default/podinfo-podinfo",
-	"/instances/default/podinfo?tab=resources",
-	"/instances/default/podinfo?tab=events&type=Normal",
+	"/instances/default/podinfo?reason=ImagePullBackOff",
+	"/instances/default/podinfo?tab=events",
+	"/instances/default/podinfo?tab=events&type=Warning&reason=Unhealthy",
 	"/instances/default/podinfo?tab=logs",
-	"/instances/default/podinfo?tab=yaml&object=apps/Deployment/default/podinfo-podinfo",
+	"/instances/default/podinfo?tab=conditions",
 	"/instances/default/backup-provider",
 	"/instances/default/backup-provider?tab=provider",
+	"/instances/default/backup-provider?tab=conditions",
+	"/instances/default/backup-consumer",
+	"/providers",
+	"/providers?pstatus=refused",
+	"/catalogs",
+	"/catalogs?csource=claim",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0",
-	"/catalog?path=testing.opmodel.dev/catalogs/controller/backup@v0&tab=events",
 	"/catalog?path=testing.opmodel.dev/catalogs/controller/refused-claim-fixture-absent@v0&tab=events&reason=CatalogUnresolved",
 	"/catalog?path=opmodel.dev/catalogs/opm@v4",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&q=backup&kind=trait",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&q=zzz",
+	"/catalog?path=opmodel.dev/catalogs/opm@v4&tab=users",
 	"/catalog?path=opmodel.dev/catalogs/opm@v4&tab=events",
-	"/instances/cert-manager/cert-manager?tab=resources",
 	"/instances/cert-manager/cert-manager",
 	"/instances/cert-manager/cert-manager?expand=grp:configuration/mi/cert-manager/cert-manager/rbac",
 	"/instances/default/podinfo?tab=graph",
 	"/instances/cert-manager/cert-manager?tab=graph",
 	"/instances/cert-manager/cert-manager?tab=graph&expand=grp:configuration/mi/cert-manager/cert-manager/rbac",
-	"/instances/cert-manager/cert-manager?tab=graph&group=off",
 	"/instances/default/backup-provider?tab=graph",
 	"/packages/pkg/podinfo?tab=graph",
 	"/instances/web/web",
 	"/packages/pkg/podinfo",
-	"/packages/pkg/podinfo?tab=resources",
+	"/packages/pkg/podinfo?tab=logs",
+	"/packages/pkg/podinfo?tab=conditions",
 	"/packages/pkg/provider?tab=provider",
+	"/packages/pkg/provider",
+	"/instances/default/podinfo?node=obj:apps/Deployment/default/podinfo-podinfo&view=yaml",
 	"/nope",
 }
 
@@ -289,9 +281,9 @@ var phonePages = []string{
 // is above 360. The body clips sideways overflow, so only a browser that
 // measures the layout shows content a phone would lose. The script first
 // proves the measure can fail with an element it adds that is 500 px wide.
-// A last step selects a graph node from the keyboard and measures again with
-// the details panel filled. The /endpoints leg opens the panel of podinfo's
-// Service with the Endpoints fact reading `2 ready` and `Could not be read`.
+// Further steps measure with the details of an object open, hold each row of a
+// table to be a card, and show that a wide graph scrolls in its own view. The
+// /endpoints leg opens the details of podinfo's Service with the Endpoints fact reading `2 ready` and `Could not be read`.
 func TestBrowserPhone(t *testing.T) {
 	script := browserScript(t, "phone.py")
 	banner := browserScript(t, "phone_banner.py")
@@ -314,8 +306,8 @@ func TestBrowserPhone(t *testing.T) {
 			longContext, longEntry := strings.Repeat("c", 90), strings.Repeat("e", 90)
 			srv := apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, longContext, longEntry)
 			url := serveHandlerWith(t, srv, nil, nil, nil)
-			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/instances/default/podinfo"); err != nil {
-				t.Fatalf("the header with a banner and two long names does not hold 360 px: %v", err)
+			if err := playwright(ctx, t, banner, nil, browser, url, "/", "/installed"); err != nil {
+				t.Fatalf("a page with the banner and two long names does not hold 360 px: %v", err)
 			}
 		})
 		t.Run(browser+"/endpoints", func(t *testing.T) {
@@ -329,30 +321,22 @@ func TestBrowserPhone(t *testing.T) {
 	}
 }
 
-// tipFragment is the golden fragment-tip.html, the tip partial's output, which
-// package main cannot import from internal/ui.
-const tipFragment = "../../internal/ui/testdata/golden/fragment-tip.html"
-
-// TestBrowserTip drives the info tip in real browsers (task test:browser):
-// focus and hover show its box, Escape hides it with focus or the pointer
-// kept where they were, Enter and Space toggle it, the pointer reaches the
-// box, and a tap opens, closes and is closed by a tap outside (WCAG 2.2
-// 1.4.13). No page shows a tip yet, so the script inserts the markup of the
-// golden fragment-tip.html into the Platform page, where the real portal.css
-// and portal.js act on it; the change that puts a tip on a page adds a case
-// on that page.
-func TestBrowserTip(t *testing.T) {
-	script := browserScript(t, "tip.py")
-	markup, err := os.ReadFile(tipFragment)
-	if err != nil {
-		t.Fatal(err)
-	}
+// TestBrowserHome opens Home in real browsers (task test:browser): the measured
+// contrast in light and dark, rows of one height at every width, the page
+// without script, the words beside the title while the stream is open, lost and
+// back, a fault that comes and one that goes while the rows keep their order and
+// what is folded open stays open, the number beside Home on the page of a
+// catalog, each group beside the list that it opens, the events, and filters
+// that an earlier portal remembered. Run it after any change to Home, to the
+// side, to portal.css or to the part of the page script that refreshes.
+func TestBrowserHome(t *testing.T) {
+	script := browserScript(t, "home.py")
 	for _, browser := range []string{"chromium", "firefox", "webkit"} {
 		t.Run(browser, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 			defer cancel()
-			if err := playwright(ctx, t, script, nil, browser, serveF1Site(t), strings.TrimSpace(string(markup))); err != nil {
-				t.Fatalf("the tip did not hold: %v", err)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t), apitest.Context); err != nil {
+				t.Fatalf("Home did not hold: %v", err)
 			}
 		})
 	}
@@ -384,9 +368,8 @@ const relativeTimeTable = "../../internal/ui/testdata/relative-time.json"
 
 // TestBrowserLoading drives the loading bar and the ticking times in real
 // browsers (task test:browser). loading.py holds requests the way a slow
-// cluster would and checks the bar, the details panel's busy state and the
-// line it carries, against Playwright's clock: nothing before a second, the
-// bar and "Loading..." after it, the bar until the last of two requests ends,
+// cluster would and checks the bar against Playwright's clock: nothing before
+// a second, the bar after it, the bar until the last of two requests ends,
 // an end through an error or an abort, and nothing for a background refresh.
 // time.py sets a browser clock ten minutes off the page's, then checks the
 // script's text against the rows of relative-time.json, that a tick writes
@@ -425,8 +408,9 @@ func TestBrowserLoading(t *testing.T) {
 // fetch with routes. It checks the banner's words and time at each step, that
 // the live mark is the only status text that changes, that the banner goes
 // only after one fetch has replaced the followed regions, that a failed
-// fetch is tried again on the next heartbeat, and that a reader scrolled far
-// down still sees the banner. Run it after any change to the page script's
+// fetch is tried again on the next heartbeat, that a reader scrolled far down
+// still sees the banner, and that the banner also shows when the stream is fine
+// and the cluster does not answer. Run it after any change to the page script's
 // stream, banner or resync code.
 func TestBrowserStale(t *testing.T) {
 	script := browserScript(t, "stale.py")
@@ -442,41 +426,92 @@ func TestBrowserStale(t *testing.T) {
 	}
 }
 
+// loomState is the unchanged copy of Loom's script that draws the circles,
+// which installed.py runs beside the portal's.
+const loomState = "../../internal/ui/testdata/loom/state.js"
+
+// TestBrowserInstalled opens the frame with the side and the Installed page in
+// real browsers (task test:browser): the measured contrast in light and dark,
+// the widths of a phone, both menus with and without script, the choice of the
+// mode, the circles beside the ones of Loom's own script, a live refresh that
+// keeps the order, the moves between the pages, and the line of a lost stream. Run it after any change to portal.css, the layout or Installed.
+func TestBrowserInstalled(t *testing.T) {
+	script := browserScript(t, "installed.py")
+	loom, err := os.ReadFile(loomState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, browser := range []string{"chromium", "firefox", "webkit"} {
+		t.Run(browser, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+			defer cancel()
+			long := serveHandlerWith(t, apitest.NewWithCluster(t, apitest.F1(t), apitest.AllowAll, strings.Repeat("c", 90), strings.Repeat("e", 90)), nil, nil, nil)
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t), long, string(loom)); err != nil {
+				t.Fatalf("the frame or Installed did not hold: %v", err)
+			}
+		})
+	}
+}
+
+// TestBrowserApp opens the Overview of an app in real browsers (task
+// test:browser): the measured contrast in light and dark, the widths of a
+// phone, the details at the right that open, close and cover the window, the
+// same without script, a live change that closes and moves nothing, a group
+// that opens in place, and the moves between the pages. Run it after any
+// change to the page of an app or to portal.css.
+func TestBrowserApp(t *testing.T) {
+	script := browserScript(t, "app.py")
+	for _, browser := range []string{"chromium", "firefox", "webkit"} {
+		t.Run(browser, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+			defer cancel()
+			if err := playwright(ctx, t, script, nil, browser, serveStaleSite(t)); err != nil {
+				t.Fatalf("the page of an app did not hold: %v", err)
+			}
+		})
+	}
+}
+
 // serveStaleSite serves the pages over the F1 capture with a stream and a
 // page fetch the script drives. GET /api/v1alpha1/clusters/default/stream
 // answers 503 while refusing, else opens a stream with a fresh id (retry
 // 300 ms) and writes the frames the script posts until it asks to drop.
 // The page's refresh fetch (a GET asking for exactly text/html) is counted
 // and answered by mode: ok, hold (until released), abort (the connection
-// is reset), 500 or 401.
+// is reset), 500, 503 (the cluster does not answer), 401 or 404.
 //
 //	POST /ctl/send?frame=...   write one frame      POST /ctl/drop     end the connection
 //	POST /ctl/refuse?on=1|0    refuse connections   POST /ctl/fetch?mode=...
+//	POST /ctl/session?on=0|1   whether the read API knows the session of the browser
 //	POST /ctl/release          release one held fetch
-//	POST /ctl/render?mode=ok|broken   render the pages over F1 or the image-break capture
+//	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
+//	                           unread (F1 without the right to list Pods), scaled (F1 and a second Pod of podinfo, before the first),
+//	                           more (F1 and a package whose claim is refused), gone (F1 without
+//	                           default/backup-consumer), happened (F1 and one more event of a Pod), and each word of more
 //	GET  /ctl/state            "<streams> <fetches>"
-func serveStaleSite(t *testing.T) string {
+//	GET  /ctl/posted           the bodies of the topic changes, one in a line
+func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 	t.Helper()
 	const apiBase = "/api/v1alpha1/clusters/default"
 	var (
 		mu      sync.Mutex
 		frames  = make(chan string, 16)
-		refuse  atomic.Bool
+		refuse  atomic.Int32 // the status that refuses a stream; 401 also as after a restart of the portal
 		streams atomic.Int32
 		fetches atomic.Int32
 		mode    atomic.Value
 		release = make(chan struct{}, 16)
+		posted  strings.Builder // under mu
 	)
 	mode.Store("ok")
-	var broken atomic.Bool
+	var shown atomic.Value
+	shown.Store("ok")
 	wrap := func(f1 http.Handler) http.Handler {
-		// The same pages over the image-break capture: what a cluster that changed
-		// would render. The stream stays the script's; only the page renders move.
-		altPages := imageBreakPages(t)
+		others := otherCaptures(t, more...)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			pages := f1
-			if broken.Load() {
-				pages = altPages
+			if other, ok := others[shown.Load()]; ok {
+				pages = other
 			}
 			if r.Method != http.MethodGet || r.Header.Get("Accept") != "text/html" {
 				pages.ServeHTTP(w, r)
@@ -492,11 +527,9 @@ func serveStaleSite(t *testing.T) string {
 				}
 			case "abort":
 				panic(http.ErrAbortHandler)
-			case "500":
-				http.Error(w, "boom", http.StatusInternalServerError)
-				return
-			case "401":
-				http.Error(w, "signed out", http.StatusUnauthorized)
+			case "500", "503", "401", "404":
+				code, _ := strconv.Atoi(mode.Load().(string))
+				http.Error(w, "refused by the test", code)
 				return
 			}
 			pages.ServeHTTP(w, r)
@@ -505,8 +538,8 @@ func serveStaleSite(t *testing.T) string {
 	return serveSiteWith(t, apitest.F1(t), func() time.Time { return apitest.Now }, wrap, func(mux *http.ServeMux) {
 		mux.HandleFunc("GET "+apiBase+"/stream", func(w http.ResponseWriter, r *http.Request) {
 			n := streams.Add(1)
-			if refuse.Load() {
-				w.WriteHeader(http.StatusServiceUnavailable)
+			if status := refuse.Load(); status != 0 {
+				w.WriteHeader(int(status))
 				return
 			}
 			mu.Lock()
@@ -531,8 +564,17 @@ func serveStaleSite(t *testing.T) string {
 				}
 			}
 		})
-		mux.HandleFunc("POST "+apiBase+"/stream/{stream}/topics", func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("POST "+apiBase+"/stream/{stream}/topics", func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<16))
+			mu.Lock()
+			posted.Write(append(body, '\n'))
+			mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
+		})
+		mux.HandleFunc("GET /ctl/posted", func(w http.ResponseWriter, _ *http.Request) {
+			mu.Lock()
+			defer mu.Unlock()
+			_, _ = io.WriteString(w, posted.String())
 		})
 		mux.HandleFunc("POST /ctl/send", func(_ http.ResponseWriter, r *http.Request) {
 			mu.Lock()
@@ -545,13 +587,21 @@ func serveStaleSite(t *testing.T) string {
 			frames <- ""
 		})
 		mux.HandleFunc("POST /ctl/refuse", func(_ http.ResponseWriter, r *http.Request) {
-			refuse.Store(r.URL.Query().Get("on") == "1")
+			refuse.Store(map[string]int32{"1": http.StatusServiceUnavailable}[r.URL.Query().Get("on")])
+		})
+		mux.HandleFunc("POST /ctl/session", func(_ http.ResponseWriter, r *http.Request) {
+			refuse.Store(map[string]int32{"0": http.StatusUnauthorized}[r.URL.Query().Get("on")])
+		})
+		mux.HandleFunc("GET "+apiBase, func(w http.ResponseWriter, _ *http.Request) {
+			if refuse.Load() == http.StatusUnauthorized {
+				w.WriteHeader(http.StatusUnauthorized)
+			}
 		})
 		mux.HandleFunc("POST /ctl/fetch", func(_ http.ResponseWriter, r *http.Request) {
 			mode.Store(r.URL.Query().Get("mode"))
 		})
 		mux.HandleFunc("POST /ctl/render", func(_ http.ResponseWriter, r *http.Request) {
-			broken.Store(r.URL.Query().Get("mode") == "broken")
+			shown.Store(r.URL.Query().Get("mode"))
 		})
 		mux.HandleFunc("POST /ctl/release", func(_ http.ResponseWriter, _ *http.Request) {
 			release <- struct{}{}
@@ -562,11 +612,94 @@ func serveStaleSite(t *testing.T) string {
 	})
 }
 
-// imageBreakPages are the pages over the image-break capture, on the clock of
-// the F1 pages.
-func imageBreakPages(t *testing.T) http.Handler {
+// otherCaptures are the same pages over other captures, by the word of
+// /ctl/render: what a cluster that changed would render. The stream stays the
+// script's; only the page renders move.
+func otherCaptures(t *testing.T, more ...map[any]http.Handler) map[any]http.Handler {
 	t.Helper()
-	pages, err := ui.New(ui.Config{API: apitest.New(t, apitest.F1Broken(t), apitest.AllowAll), Now: func() time.Time { return apitest.Now }})
+	gone := slices.DeleteFunc(apitest.F1(t), func(o *unstructured.Unstructured) bool {
+		return o.GetKind() == "ModuleInstance" && o.GetNamespace() == "default" && o.GetName() == "backup-consumer"
+	})
+	out := map[any]http.Handler{
+		"broken": pagesOver(t, apitest.F1Broken(t)),
+		"scaled": pagesOver(t, oneMorePod(t)),
+		"unread": unreadPods(t),
+		"more":   pagesOver(t, apitest.F1PackageHolder(t)),
+		"gone":   pagesOver(t, gone),
+		// The same app after one of its Pods got one more event.
+		"happened": pagesOver(t, oneMorePodEvent(t)),
+	}
+	for _, m := range more {
+		maps.Copy(out, m)
+	}
+	return out
+}
+
+// unreadPods are the pages over F1 for a reader who may not list Pods.
+func unreadPods(t *testing.T) http.Handler {
+	t.Helper()
+	pages, err := ui.New(ui.Config{API: apitest.New(t, apitest.F1(t), apitest.DenyResources("pods")), Now: func() time.Time { return apitest.Now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pages
+}
+
+// oneMorePod is F1 with a second Pod of podinfo, whose name comes before the
+// one of the first.
+func oneMorePod(t *testing.T) []*unstructured.Unstructured {
+	t.Helper()
+	objs := apitest.F1(t)
+	for _, o := range objs {
+		name := o.GetName()
+		if o.GetKind() == "Pod" && o.GetNamespace() == "default" && strings.HasPrefix(name, "podinfo-podinfo-") {
+			pod := o.DeepCopy()
+			pod.SetName(name[:strings.LastIndex(name, "-")] + "-22222")
+			pod.SetUID("one-more-pod")
+			return append(objs, pod)
+		}
+	}
+	t.Fatal("F1 has no Pod of podinfo")
+	return nil
+}
+
+// oneMorePodEvent is F1 with another event about a Pod of podinfo.
+func oneMorePodEvent(t *testing.T) []*unstructured.Unstructured {
+	t.Helper()
+	objs := apitest.F1(t)
+	for _, o := range objs {
+		about, _, _ := unstructured.NestedStringMap(o.Object, "regarding")
+		if o.GetKind() != "Event" || about["kind"] != "Pod" || !strings.HasPrefix(about["name"], "podinfo-podinfo-") {
+			continue
+		}
+		event := o.DeepCopy()
+		event.SetName(about["name"] + ".new-event")
+		event.SetUID("one-more-event")
+		if err := unstructured.SetNestedField(event.Object, "NewReason", "reason"); err != nil {
+			t.Fatal(err)
+		}
+		return append(objs, event)
+	}
+	t.Fatal("F1 has no event about a Pod of podinfo")
+	return nil
+}
+
+// graphCaptures are the pages over the two apps that TestBrowserGraph opens,
+// each before and after a rollout. Both apps are constructed, not captured.
+func graphCaptures(t *testing.T) map[any]http.Handler {
+	t.Helper()
+	return map[any]http.Handler{
+		"large":   pagesOver(t, apitest.F1WithCommerce(t, false)),
+		"rollout": pagesOver(t, apitest.F1WithCommerce(t, true)),
+		"small":   pagesOver(t, apitest.F1WithKiosk(t, false)),
+		"grown":   pagesOver(t, apitest.F1WithKiosk(t, true)),
+	}
+}
+
+// pagesOver are the pages over objs, on the clock of the F1 pages.
+func pagesOver(t *testing.T, objs []*unstructured.Unstructured) http.Handler {
+	t.Helper()
+	pages, err := ui.New(ui.Config{API: apitest.New(t, objs, apitest.AllowAll), Now: func() time.Time { return apitest.Now }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -660,7 +793,7 @@ func TestBrowserExpired(t *testing.T) {
 	}
 }
 
-// serveExpiringPage serves, on a free loopback port, the Platform page as
+// serveExpiringPage serves, on a free loopback port, Home as
 // the UI renders it over an API that serves nothing, and a stream that
 // sends its open event, then its expired event, and ends, asking the
 // client to retry after 300 ms. It returns the page's URL and the count of
@@ -701,115 +834,6 @@ func serveExpiringPage(t *testing.T) (string, *atomic.Int32) {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return "http://" + ln.Addr().String() + "/", &streams
-}
-
-// serveLogsPage serves, on a free loopback port, a page holding a logs
-// region shaped as the owner page renders it: a Pod / container select form
-// and one open pane. The page loads portal.js but not htmx, so a select
-// change is a full page load and the page's htmx:afterSettle listeners do
-// not run here; TestBrowserOwner drives the swapped select on the real page
-// (owner.py, step 8). Its first render lists Pod a's pane, its second adds
-// Pod b's, and every later one lists no Pod; a request that names a pane
-// (log=) is rendered at once, with that one pane open. The stream's topics
-// endpoint records what each stream is subscribed to, and /subs?stream=ID
-// lists it; POST /subs/reset forgets all of it, so a step starts from nothing
-// and a topic listed afterwards was subscribed in that step.
-func serveLogsPage(t *testing.T) string {
-	t.Helper()
-	var lc net.ListenConfig
-	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pages, err := ui.New(ui.Config{API: http.NotFoundHandler()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pane := func(pod string, open bool) string {
-		attr := ""
-		if open {
-			attr = " open"
-		}
-		return `<details class="log" id="log_` + pod + `_c" data-log-topic="log:ns/` + pod + `/c"` + attr + `>` +
-			`<summary><span class="mono">` + pod + `</span> <span class="log-container">c</span></summary>` +
-			`<div class="log-tools"><label><input type="checkbox" data-log-previous="log:ns/` + pod + `/c/previous"> Previous instance</label>` +
-			`<span class="log-state" aria-live="polite"></span></div>` +
-			`<pre class="log-pane" tabindex="0" aria-label="Log of c in ` + pod + `"></pre></details>`
-	}
-	form := func(picked string) string {
-		opt := func(pod string) string {
-			sel := ""
-			if pod == picked {
-				sel = " selected"
-			}
-			return `<option value="log_` + pod + `_c"` + sel + `>c</option>`
-		}
-		return `<form class="filters" method="get" action="/logs" data-filters="owner-logs"><input type="hidden" name="tab" value="logs">` +
-			`<select id="f-log" name="log"><optgroup label="a">` + opt("a") + `</optgroup><optgroup label="b">` + opt("b") + `</optgroup></select>` +
-			`<button type="submit">Show</button></form>`
-	}
-	var (
-		renders atomic.Int32
-		mu      sync.Mutex
-		subs    = map[string][]string{}
-	)
-	mux := http.NewServeMux()
-	mux.Handle("/static/", pages)
-	mux.HandleFunc("POST /stream/{id}/topics", func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			Add []string `json:"add"`
-		}
-		if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body) == nil {
-			mu.Lock()
-			subs[r.PathValue("id")] = append(subs[r.PathValue("id")], body.Add...)
-			mu.Unlock()
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("GET /subs", func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		got := subs[r.URL.Query().Get("stream")]
-		if got == nil {
-			got = []string{}
-		}
-		_ = json.NewEncoder(w).Encode(got)
-	})
-	mux.HandleFunc("POST /subs/reset", func(w http.ResponseWriter, _ *http.Request) {
-		mu.Lock()
-		subs = map[string][]string{}
-		mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("/logs", func(w http.ResponseWriter, r *http.Request) {
-		var panes, note, picker string
-		note = `<p class="note">Logs stream only while the pane is open.</p>`
-		if pick := r.URL.Query().Get("log"); pick != "" {
-			pod := strings.TrimSuffix(strings.TrimPrefix(pick, "log_"), "_c")
-			picker, panes = form(pick), pane(pod, true)
-		} else {
-			switch renders.Add(1) {
-			case 1:
-				picker, panes = form("log_a_c"), pane("a", true)
-			case 2:
-				picker, panes = form("log_a_c"), pane("a", true)+pane("b", false)
-			default:
-				note = `<p class="muted">No Pod below this inventory that you may read.</p>`
-			}
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", ui.PagePolicy)
-		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>logs</title>`+
-			`<link rel="stylesheet" href="/static/portal.css">`+
-			`<body data-stream-base="/stream"><div id="stream-events" hidden></div><main id="main" data-topics="owner:t">`+
-			`<section class="panel" id="logs" data-follow="owner:t"><h2>Logs</h2>`+picker+
-			`<div class="logs">`+panes+`</div>`+note+`</section></main>`+
-			`<script src="/static/portal.js"></script></body>`)
-	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() { _ = srv.Serve(ln) }()
-	t.Cleanup(func() { _ = srv.Close() })
-	return "http://" + ln.Addr().String() + "/logs"
 }
 
 type frontDoor struct {

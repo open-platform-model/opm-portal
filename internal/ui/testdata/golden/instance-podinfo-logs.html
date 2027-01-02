@@ -1,94 +1,22 @@
-<main id="main" tabindex="-1" data-topics="instance:default/podinfo events:instance:default/podinfo" data-canonical="/instances/default/podinfo">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/installed?kind=instance">Installed</a> <span aria-hidden="true">/</span> <span class="mono">default</span> <span aria-hidden="true">/</span> <span>podinfo</span></nav>
-<div class="summary">
-  <section class="card owner-identity" id="owner-head" aria-label="Identity" data-follow="instance:default/podinfo">
-    <p class="kicker">Instance</p>
-    <h1>podinfo</h1>
-    <p class="subtitle mono">testing.<wbr>opmodel.<wbr>dev/<wbr>modules/<wbr>controller/<wbr>podinfo@v0 · <span class="ver">v0.1.12</span></p>
-    <dl class="facts">
-      <dt>Namespace</dt><dd class="mono">default</dd>
-      <dt><span class="tip"><button type="button" class="tip-t" aria-describedby="tip-owner">Owner</button><span class="tipbox" id="tip-owner" role="tooltip">Who manages this object. controller: the OPM controller reconciles it. cli: the opm CLI applied it and the controller leaves it alone.</span></span></dt><dd>the controller</dd>
-      <dt><span class="tip"><button type="button" class="tip-t" aria-describedby="tip-applier">Applier</button><span class="tipbox" id="tip-applier" role="tooltip">The ServiceAccount the controller acts as when it creates and updates this module&#39;s objects, so its RBAC limits what the module can change. If none is set, the controller uses its own ServiceAccount.</span></span></dt><dd>ServiceAccount <span class="mono">podinfo-applier</span></dd>
-      <dt>Objects</dt><dd>2</dd>
-      <dt>Last applied</dt><dd><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></dd>
-    </dl>
-  </section>
+<main id="main" tabindex="-1" data-topics="instance:default/podinfo activity:instance:default/podinfo instances packages platform" data-canonical="/instances/default/podinfo">
+<header class="head app-head" id="owner-head" data-follow="instance:default/podinfo">
+  <a class="link back" href="/installed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7" /> <path d="M19 12H5" /></svg>Installed</a>
+  <h1>podinfo</h1><span>Instance in default</span>
+  <div class="end"><span class="stated" data-axis="controller"><span class="axis">Controller</span><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span title="Applied">Applied</span></span></span><span class="stated" data-axis="health"><span class="axis">Health</span><span class="standing"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span title="Healthy">Healthy</span></span></span></div>
+</header>
+<nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none"><a href="/instances/default/podinfo">Overview</a><a href="/instances/default/podinfo?tab=graph">Graph</a><a href="/instances/default/podinfo?tab=events">Events<span class="count" id="count-events" data-follow="instance:default/podinfo activity:instance:default/podinfo">18</span></a><a href="/instances/default/podinfo?tab=logs" aria-current="page">Logs</a><a href="/instances/default/podinfo?tab=conditions">Conditions</a></nav>
+<div class="stack overview" hx-swap="outerHTML show:none">
+<section class="stack" id="logs" aria-label="Logs" data-follow="instance:default/podinfo">
   
-<section class="state-block hue-applied" id="applied-card" aria-label="Applied status" data-follow="instance:default/podinfo events:instance:default/podinfo">
-  <div class="sb-head"><span class="sb-eyebrow">Applied · the controller</span><span class="sb-when">since <time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></span></div>
-  <div class="sb-state"><svg class="sb-icon" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18"/><path d="M10.5 18.5l5.5 5.5 10-11.5"/></svg><span class="sb-word">Applied</span></div>
-  <p class="sb-summary">2 objects applied</p>
-  <p class="sb-note">Every object was applied. This says nothing about whether the workloads run; see Health.</p><p class="sb-note says">Reconciliation succeeded</p>
-  <p class="sb-caption">Warning events, last hour</p>
-  <div class="sb-reasons"><span class="muted">No reconcile errors</span></div>
-  <div class="hist">
-  <div class="hist-bar"><span class="hist-label">History</span>
-    <span class="adots"><span class="adot dot-succeeded"><span class="tip"><button type="button" class="tip-t" aria-describedby="attempt-1" aria-label="#1 succeeded">✓</button><span class="tipbox" id="attempt-1" role="tooltip">#1 reconcile: succeeded, 2026-10-21 16:04:28 UTC</span></span></span></span><span class="hist-count">1 attempt</span>
+  <p class="notice without-script">The lines of a log come in with the script of this page, and it does not run.</p>
+  <div class="sheet framed log" id="log_podinfo-podinfo-d9585d794-67j74_podinfo" data-stay data-log-topic="log:default/podinfo-podinfo-d9585d794-67j74/podinfo" data-log-previous="log:default/podinfo-podinfo-d9585d794-67j74/podinfo/previous">
+    <header><form class="filters" method="get" action="/instances/default/podinfo" aria-label="Pick a container" hx-swap="outerHTML show:none" data-filters="app-log" hx-sync="this:replace" hx-replace-url="true"><input type="hidden" name="tab" value="logs"><label class="select"><span>Container</span><b>podinfo in podinfo-podinfo-d9585d794-67j74</b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg><select id="f-log" name="log" aria-label="Container"><optgroup label="podinfo-podinfo-d9585d794-67j74"><option value="log_podinfo-podinfo-d9585d794-67j74_podinfo" selected>podinfo in podinfo-podinfo-d9585d794-67j74</option></optgroup><optgroup label="podinfo-podinfo-d9585d794-74b7v"><option value="log_podinfo-podinfo-d9585d794-74b7v_podinfo">podinfo in podinfo-podinfo-d9585d794-74b7v</option></optgroup></select></label>
+<button class="button strong apply" id="apply-app-log" type="submit">Show</button></form>
+      <span class="grow"></span>
+      <span class="log-state" role="status"><span class="standing" data-is="connecting"><svg class="state" data-state="work" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="7"/><circle cx="12" cy="12" r="0"/></svg><span>Connecting</span></span></span><span class="log-states" hidden><span class="standing" data-is="connecting"><svg class="state" data-state="work" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="7"/><circle cx="12" cy="12" r="0"/></svg><span>Connecting</span></span><span class="standing" data-is="live"><svg class="state" data-state="work" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="7"/><circle cx="12" cy="12" r="0"/></svg><span>Live</span></span><span class="standing" data-is="ended"><svg class="state" data-state="done" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M7.8 12.3C8.8 13.3 9.8 14.3 10.8 15.3C12.6 13.4 14.4 11.4 16.2 9.5" fill="none" stroke-width="2"/><circle cx="12" cy="12" r="0"/></svg><span>Ended</span></span><span class="standing" data-is="lost"><svg class="state" data-state="unknown" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="1.8" stroke-dasharray="3.203 3.080"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="0"/><circle cx="12" cy="12" r="0"/></svg><span>Not live</span></span><span class="standing" data-is="gone"><svg class="state" data-state="stopped" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="2"/><path d="M8 12C9.3 12 10.6 12 12 12C13.3 12 14.6 12 16 12" fill="none" stroke-width="2.4"/><circle cx="12" cy="12" r="0"/></svg><span>The Pod is gone</span></span><span class="standing" data-is="none"><svg class="state" data-state="planned" width="18" height="18" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke-width="1.5"/><path d="M12 12C12 12 12 12 12 12C12 12 12 12 12 12" fill="none" stroke-width="0"/><circle cx="12" cy="12" r="0"/></svg><span>No log</span></span></span>
+      <span class="row with-script"><button type="button" class="button quiet small" data-log-before aria-pressed="false">Before the restart</button><button type="button" class="button quiet small" data-log-wrap aria-pressed="false">Wrap lines</button></span></header>
+    <pre class="code log-lines" tabindex="0" role="region" aria-label="Log of podinfo in podinfo-podinfo-d9585d794-67j74"></pre>
   </div>
-  <details class="hist-fold" id="history-fold"><summary><span class="hist-closed">Show history ▾</span><span class="hist-open">Hide history ▴</span></summary>
-    <p class="note">At most ten attempts are kept; reconciles that change nothing are not recorded.</p>
-<ol class="timeline">
-  <li class="tl-item" data-phase="complete">
-    <div class="tl-head"><span class="tl-seq">#1</span><span class="outcome outcome-succeeded">Applied</span><span class="tl-message"></span><span class="tl-time"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></span></div>
-    <p class="tl-meta mono">reconcile · complete · 2 objects · render <span title="sha256:897aad054ec012460aebd64c5c777db301a2b06cd01c63de8e2f6f25f865fbf8">897aad054ec0</span> · source <span title="sha256:da9817862883191d223271ff01f2bbb0a9cbf8d639e2ada65a61a36090a18937">da9817862883</span></p>
-  </li>
-</ol>
-  </details>
+</section>
 </div>
-</section>
-  
-<section class="state-block hue-healthy" id="health-card" aria-label="Health status" data-follow="instance:default/podinfo">
-  <div class="sb-head"><span class="sb-eyebrow">Health · everything it runs</span><span class="sb-when">checked live</span></div>
-  <div class="sb-state"><svg class="sb-icon" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="18"/><path d="M10.5 18.5l5.5 5.5 10-11.5"/></svg><span class="sb-word">Healthy</span></div>
-  <p class="sb-summary">All 2 resources healthy</p>
-  
-  <div class="sb-reasons"><span class="muted">No unhealthy resources</span></div>
-  
-</section>
-  
-</div>
-<nav class="tabs owner-tabs" aria-label="Views" hx-swap="outerHTML show:none"><a href="/instances/default/podinfo?tab=graph">Graph</a><a href="/instances/default/podinfo?tab=resources">Resources <span class="tab-n" id="tab-n-resources" data-follow="instance:default/podinfo events:instance:default/podinfo">5</span></a><a href="/instances/default/podinfo?tab=events">Events <span class="tab-n" id="tab-n-events" data-follow="instance:default/podinfo events:instance:default/podinfo">18</span></a><a href="/instances/default/podinfo?tab=logs" aria-current="page">Logs</a><a href="/instances/default/podinfo?tab=yaml">YAML</a></nav>
-<section class="panel owner-panel panel-wide" id="logs" aria-labelledby="logs-h" data-follow="instance:default/podinfo">
-  <h2 class="vh" id="logs-h">Logs</h2>
-  <form class="filters" method="get" action="/instances/default/podinfo" role="search" aria-label="Pick a container" hx-swap="outerHTML show:none" data-filters="owner-logs">
-    <input type="hidden" name="tab" value="logs">
-    <div class="filter-fields">
-      <div class="field field-log"><label for="f-log">Pod / container</label><select id="f-log" name="log" class="mono"><optgroup label="podinfo-podinfo-d9585d794-67j74"><option value="log_podinfo-podinfo-d9585d794-67j74_podinfo" selected>podinfo</option></optgroup><optgroup label="podinfo-podinfo-d9585d794-74b7v"><option value="log_podinfo-podinfo-d9585d794-74b7v_podinfo">podinfo</option></optgroup></select></div>
-      <div class="field field-submit"><button type="submit">Show</button></div>
-    </div>
-  </form>
-  
-  <div class="logs">
-    <details class="log" id="log_podinfo-podinfo-d9585d794-67j74_podinfo" data-log-topic="log:default/podinfo-podinfo-d9585d794-67j74/podinfo" open>
-      <summary><span class="mono">podinfo-podinfo-d9585d794-67j74</span> <span class="log-container">podinfo</span></summary>
-      <div class="log-tools"><label><input type="checkbox" data-log-previous="log:default/podinfo-podinfo-d9585d794-67j74/podinfo/previous"> Previous instance</label><span class="log-state" aria-live="polite"></span></div>
-      <pre class="log-pane" tabindex="0" aria-label="Log of podinfo in podinfo-podinfo-d9585d794-67j74"></pre>
-    </details>
-  </div>
-  <p class="note">Logs stream only while the pane is open and need script. Lines are shown as text, never as markup.</p>
-</section>
-<details class="panel panel-wide conditions-fold" id="conditions" data-follow="instance:default/podinfo">
-  <summary><h2 id="conditions-h">Conditions and render contracts</h2></summary>
-<ol class="conditions">
-  <li class="condition tone-normal">
-    <div class="cond-head"><span class="cond-type">Ready</span><span class="cond-status">True</span><span class="cond-reason">ReconciliationSucceeded</span><span class="cond-time"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></span></div>
-    <p class="cond-message">Reconciliation succeeded</p>
-    <p class="cond-meaning">Every object was applied. This says nothing about whether the workloads run; see Health.</p>
-  </li>
-  <li class="condition tone-unknown">
-    <div class="cond-head"><span class="cond-type">Healthy</span><span class="cond-status">True</span><span class="cond-reason">RolledOut</span><span class="cond-time"><time datetime="2026-10-21T16:04:38Z" title="2026-10-21 16:04:38 UTC" data-relative aria-live="off">5m ago</time></span></div>
-    <p class="cond-message">2/2 objects ready</p>
-    <p class="cond-meaning">Every object of the inventory was read after the apply and judged healthy.</p>
-  </li>
-  <li class="condition tone-normal">
-    <div class="cond-head"><span class="cond-type">ModuleResolved</span><span class="cond-status">True</span><span class="cond-reason">ModuleResolved</span><span class="cond-time"><time datetime="2026-10-21T16:04:28Z" title="2026-10-21 16:04:28 UTC" data-relative aria-live="off">5m ago</time></span></div>
-    <p class="cond-message">module resolved: testing.opmodel.dev/modules/controller/podinfo@v0@v0.1.12</p>
-    <p class="cond-meaning">The module version was found in the registry.</p>
-  </li>
-</ol>
-  
-  <h3 class="sub-h">Render contracts</h3>
-  <p class="note">The contracts this instance's render used, most fulfilled by the catalog itself. They are not the provider contracts the instance demands, so the graph draws no edge to them.</p>
-  <ul class="contracts"><li class="mono">opmodel.dev/catalogs/opm/resources/container@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/expose@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/init-containers@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/restart-policy@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/scaling@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/sidecar-containers@v1beta1</li><li class="mono">opmodel.dev/catalogs/opm/traits/update-strategy@v1beta1</li></ul>
-</details>
-</main>
+  </main>

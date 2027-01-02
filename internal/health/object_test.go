@@ -19,7 +19,7 @@ func TestObject_CapturedHealthyObjectsAreHealthy(t *testing.T) {
 				t.Fatal("empty capture")
 			}
 			for _, o := range objs {
-				if got := Object(o); got.State != Healthy {
+				if got := Object(o, captureTime); got.State != Healthy {
 					t.Errorf("%s %s: got %s (%s), want Healthy", o.GetKind(), o.GetName(), got.State, got.Message)
 				}
 			}
@@ -44,7 +44,7 @@ func TestObject_ImageBreak(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.file+"/"+tt.name, func(t *testing.T) {
-			got := Object(find(t, loadCapture(t, tt.file), tt.kind, tt.name))
+			got := Object(find(t, loadCapture(t, tt.file), tt.kind, tt.name), captureTime)
 			if got.State != tt.want || got.Reason != tt.reason {
 				t.Fatalf("got %s/%s (%s), want %s/%s", got.State, got.Reason, got.Message, tt.want, tt.reason)
 			}
@@ -53,7 +53,7 @@ func TestObject_ImageBreak(t *testing.T) {
 }
 
 func TestObject_ProgressDeadlineMessage(t *testing.T) {
-	got := Object(find(t, loadCapture(t, "objects-podinfo-phase5-broken-deadline.yaml"), "Deployment", "podinfo-podinfo"))
+	got := Object(find(t, loadCapture(t, "objects-podinfo-phase5-broken-deadline.yaml"), "Deployment", "podinfo-podinfo"), captureTime)
 	if got.Message != "Progress deadline exceeded" {
 		t.Fatalf("message %q", got.Message)
 	}
@@ -91,7 +91,7 @@ func TestObject_PodRule(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.field+"/"+tt.reason, func(t *testing.T) {
-			got := Object(waitingPod(tt.field, tt.reason))
+			got := Object(waitingPod(tt.field, tt.reason), captureTime)
 			if got.State != tt.want {
 				t.Fatalf("got %s (%s), want %s", got.State, got.Message, tt.want)
 			}
@@ -103,7 +103,7 @@ func TestObject_PodRule(t *testing.T) {
 }
 
 func TestObject_NilIsMissing(t *testing.T) {
-	if got := Object(nil); got.State != Missing {
+	if got := Object(nil, captureTime); got.State != Missing {
 		t.Fatalf("got %s", got.State)
 	}
 }
@@ -115,7 +115,7 @@ func TestObject_KstatusErrorIsUnknown(t *testing.T) {
 		"kind":       "Deployment",
 		"metadata":   map[string]any{"name": "d", "generation": 1.0},
 	}}
-	got := Object(u)
+	got := Object(u, captureTime)
 	if got.State != Unknown || !strings.Contains(got.Message, "computing status") {
 		t.Fatalf("got %s (%s)", got.State, got.Message)
 	}

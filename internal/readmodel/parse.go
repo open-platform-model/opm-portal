@@ -1,6 +1,8 @@
 package readmodel
 
 import (
+	"cmp"
+	"slices"
 	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -200,6 +202,38 @@ func inventoryRevision(u *unstructured.Unstructured) int64 {
 		return n
 	}
 	return 0
+}
+
+// suspended is spec.suspend as written. What else can hold an app, such as its
+// namespace, is not in it.
+func suspended(u *unstructured.Unstructured) bool {
+	v, _ := boolean(u.Object, "spec", "suspend")
+	return v
+}
+
+// revisions reads status.revisions, the newest first. An entry without a number
+// of at least 1 is left out: nobody could name it. The settings of a version are
+// gone before this (dropEarlierValues), and nothing here looks for them.
+func revisions(u *unstructured.Unstructured) []Revision {
+	raw := maps(u.Object, "status", "revisions")
+	out := make([]Revision, 0, len(raw))
+	for _, r := range raw {
+		n, found := i64(r, "revision")
+		if !found || n < 1 {
+			continue
+		}
+		out = append(out, Revision{
+			Revision:      n,
+			Module:        ModuleRef{Path: str(r, "module", "path"), Version: str(r, "module", "version")},
+			AppliedAt:     timestamp(r, "appliedAt"),
+			HealthyAt:     timestamp(r, "healthyAt"),
+			RestoredFrom:  num(r, "restoredFrom"),
+			Restore:       str(r, "restore"),
+			PackageFields: strs(r, "packageFields"),
+		})
+	}
+	slices.SortStableFunc(out, func(a, b Revision) int { return cmp.Compare(b.Revision, a.Revision) })
+	return out
 }
 
 // ownerOf reads spec.owner. An absent owner is the controller's, as the CRD

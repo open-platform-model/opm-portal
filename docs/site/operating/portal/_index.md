@@ -4,7 +4,7 @@ description: "A read-only web portal and read API that show what OPM runs in a c
 weight: 60
 ---
 
-The OPM portal shows what a cluster runs under OPM in one place: the Platform, its catalogs and registrations, every ModuleInstance and ModulePackage, the objects each one applied, and the Pods below them, with events and logs beside them. It reads; it never changes anything in the cluster.
+The OPM portal shows what a cluster runs under OPM in one place: what is wrong, the Platform with its catalogs and providers, every ModuleInstance and ModulePackage, the objects each one applied, and the Pods below them, with events and logs beside them. It reads; it never changes anything in the cluster.
 
 ## How-to guides
 
@@ -12,7 +12,7 @@ The OPM portal shows what a cluster runs under OPM in one place: the Platform, i
 
 ## Explanations
 
-- [The OPM portal](/docs/operating/portal/about-the-portal/): what the portal shows about a cluster, where each fact comes from, and why applied state and health are two values.
+- [The OPM portal](/docs/operating/portal/about-the-portal/): what the portal shows about a cluster, where each fact comes from, and why the state of the controller and the health are two values.
 - [The portal's security model](/docs/operating/portal/portal-security/): what the portal reads, as whom, how local mode keeps other users and web pages out, and what it never shows.
 
 ## Reference

@@ -186,7 +186,7 @@ func TestMergedEventsHideWhatTheCallerCannotGet(t *testing.T) { //nolint:gocyclo
 			}
 		}
 		if pods == 0 {
-			t.Error("no Pod event at all: a caller who may list the Pods sees them on the Resources tab, so their events follow")
+			t.Error("no Pod event at all: a caller who may list the Pods sees them in the tree, so their events follow")
 		}
 	})
 }

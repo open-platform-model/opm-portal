@@ -175,10 +175,11 @@ func (m *Model) readyEndpoints(ctx context.Context, svc *unstructured.Unstructur
 	if ok && now.Before(cached.at.Add(m.cfg.ChildrenTTL)) {
 		return cached.ready, cached.found, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	limited, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 	list, err := m.cfg.Dynamic.Resource(endpointSlices).Namespace(key.namespace).
-		List(ctx, metav1.ListOptions{LabelSelector: serviceNameLabel + "=" + key.name})
+		List(limited, metav1.ListOptions{LabelSelector: serviceNameLabel + "=" + key.name})
+	authz.Waited(ctx, err)
 	if err != nil {
 		return 0, false, fmt.Errorf("listing endpointslices: %w", err)
 	}

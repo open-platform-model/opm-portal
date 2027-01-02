@@ -1,0 +1,249 @@
+{{define "content"}}{{with .Main}}{{$v := .}}
+<header class="head app-head" id="owner-head" data-follow="{{.HeadFollow}}">
+  <a class="link back" href="/installed">{{template "icon/arrow-left" 16}}Installed</a>
+  <h1>{{.Name}}</h1><span>{{.KindLine}}</span>
+  {{with .Standings}}<div class="end">{{range .}}{{template "standing" .}}{{end}}</div>{{end}}
+</header>
+{{with .Problem}}{{template "app-problem" .}}{{else}}
+<nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Follow}}<span class="count" id="count-{{.Name}}" data-follow="{{.Follow}}">{{with .Count}}{{.}}{{end}}</span>{{end}}</a>{{end}}</nav>
+<div class="stack overview" hx-swap="outerHTML show:none">
+{{if eq .Tab "graph"}}{{template "graph" .}}
+{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}{{if not .Lines.Problem}}<p class="note">Warnings from rendering are recorded only as events, so older ones are gone.</p>{{end}}</section>
+{{else if .Logs}}{{template "logs" .}}
+{{else if .Versions}}{{template "versions" .}}
+{{else if .Tables}}{{template "app-conditions" .}}
+{{else if .Claims}}{{template "provider" .}}
+{{else}}
+<div class="stack" id="trouble" data-follow="{{.HeadFollow}}">
+  {{range .Troubles}}{{template "trouble" .}}{{end}}
+</div>
+<div class="stack" id="notices" data-follow="{{.Topic}}">{{range .Notices}}{{template "notice" .}}{{end}}</div>
+<div class="wide-left">
+  <section class="sheet" id="tree" aria-labelledby="tree-h" data-follow="{{.Topic}}"{{with .Keep}} data-keep="{{.}}"{{end}}{{if .Tree.Reason}} data-filtered{{end}}>
+    <h2 class="heading" id="tree-h">What it is made of</h2>
+    {{with .Tree.Form}}{{template "filters" .}}{{end}}
+    {{with .Tree.Heading}}<p class="note" id="tree-shown">{{.}}</p>{{end}}
+    {{if .GraphProblem}}{{template "could-not-read" .GraphProblem}}{{else if .Tree.Problem}}{{template "could-not-read" .Tree.Problem}}
+    {{else if and .Tree.Reason (not .Tree.With)}}<div class="empty"><b>No object has this reason</b><a class="link" href="{{.Tree.All}}" data-filters-explicit>Show all objects</a></div>{{else}}
+    {{with .Tree.Lines}}<ul class="tree">{{range .}}{{template "tree-line" .}}{{end}}</ul>{{end}}
+    {{if .NothingYet}}<div class="empty"><b>Nothing is applied yet</b>Its objects stand here after the first run.</div>{{else if not .Tree.Lines}}<div class="empty"><b>It has no objects</b></div>{{end}}
+    {{end}}
+  </section>
+  <div class="stack">
+    <section class="sheet" id="about" aria-labelledby="about-h" data-follow="{{.Topic}}">
+      <h2 class="heading" id="about-h">About</h2>
+      <dl class="facts">{{range .About}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{template "app-fact" .}}</dd>{{end}}</dl>
+    </section>
+    <section class="sheet" id="history" aria-labelledby="history-h" data-follow="{{.Topic}}">
+      <h2 class="heading" id="history-h">History</h2>
+      {{with .Runs}}<ol class="list runs">{{range .}}<li><span class="grow"><span class="standing">{{template "circle" circle .Circle 18 true}}<b>{{.Word}}</b></span><small>{{with .Action}}{{.}}{{end}}{{with .Objects}}, {{.}}{{end}}{{with .Number}}, run {{.}}{{end}}{{if .At}}, {{template "time" .At}}{{end}}</small>{{with .Message}}<small class="whole">{{.}}</small>{{end}}</span></li>{{end}}</ol>
+      {{else}}<p class="note">No run is recorded.</p>{{end}}
+    </section>
+  </div>
+</div>
+{{end}}
+{{with .Details}}{{template "details" .}}{{end}}
+</div>
+{{end}}
+{{end}}{{end}}
+
+{{define "app-problem" -}}
+{{if eq .Code "forbidden"}}<div class="notice" data-locked="app">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read this, or the portal does not serve it.</p></div>
+{{else if eq .Code "not_found"}}<div class="empty"><b>Not found.</b>The cluster has no object of this name.</div>
+{{else}}{{template "could-not-read" .}}{{end}}
+{{- end}}
+
+{{define "tree-line" -}}
+<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{if .Keep}} {{template "pin"}}{{end}}{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span>{{if .Flaps}}{{template "flapping"}}{{end}}</span>{{end}}{{end}}</a></li>
+{{- end}}
+
+{{define "app-fact" -}}
+{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}{{with .Note}}<small>{{.}}</small>{{end}}{{with .Message}}<small class="whole">{{.}}</small>{{end}}
+{{- end}}
+
+{{define "named-icon" -}}
+{{if eq . "layers"}}{{template "icon/layers" 18}}{{else if eq . "copy"}}{{template "icon/copy" 18}}{{else if eq . "container"}}{{template "icon/container" 18}}{{else if eq . "network"}}{{template "icon/network" 18}}{{else if eq . "waypoints"}}{{template "icon/waypoints" 18}}{{else if eq . "plug"}}{{template "icon/plug" 18}}{{else if eq . "folder"}}{{template "icon/folder" 18}}{{else if eq . "user-round"}}{{template "icon/user-round" 18}}{{else if eq . "box"}}{{template "icon/box" 18}}{{else if eq . "boxes"}}{{template "icon/boxes" 18}}{{else if eq . "package"}}{{template "icon/package" 18}}{{else if eq . "chevron-right"}}{{template "icon/chevron-right" 18}}{{else if eq . "chevron-down"}}{{template "icon/chevron-down" 18}}{{else}}{{template "icon/file-text" 18}}{{end}}
+{{- end}}
+
+{{/* details is the panel at the right. */}}
+{{define "details" -}}
+<aside class="panel" id="details" data-node="{{.ID}}" data-focus-key="details" tabindex="-1" aria-label="Details" data-follow="{{.Follow}}">
+  <div class="panel-head">{{template "named-icon" .Icon}}<div class="grow">{{with .KindWord}}<p class="note">{{.}}</p>{{end}}<h2>{{if .Title}}{{template "breakable" .Title}}{{else}}Details{{end}}{{if .Keep}} {{template "pin"}}{{end}}</h2></div><a class="button bare only" id="details-close" href="{{.Close}}" aria-label="Close the details" title="Close, or press Esc" data-then="{{.After}}">{{template "icon/x" 18}}</a></div>
+  {{if .Problem}}{{template "could-not-read" .Problem}}
+  {{else if .OldRevision}}<div class="empty"><b>It is an old revision</b>The Deployment keeps it at zero Pods for a rollback, so it has no box.</div>
+  {{else if .LeftOut}}<div class="empty"><b>It is not among the boxes</b>The app has more of them than the portal shows at once. Fold some components to see it.</div>
+  {{else if .Missing}}<div class="empty"><b>It is not there any more</b>The app has no such object now.</div>
+  {{else if .Locked}}<div class="notice" data-locked="object">{{template "icon/lock" 18}}<p>{{.LockedText}}</p></div>
+  {{else}}
+  {{with .Standings}}<div class="states">{{range .}}{{template "standing" .}}{{end}}</div>{{end}}
+  {{if or .Log .InGraph .Part.Text .Page.Href}}<p class="row">{{with .Page.Href}}<a class="button quiet small" href="{{.}}">{{template "icon/package" 16}}Open {{$.Page.Text}}</a>{{end}}{{with .InGraph}}<a class="button quiet small" href="{{.}}" data-in-graph>{{template "icon/waypoints" 16}}Show in the graph</a>{{end}}{{with .Log}}<a class="button quiet small" href="{{.}}">{{template "icon/file-text" 16}}Log</a>{{end}}{{if .Part.Text}}<a class="button quiet small" href="{{.Part.Href}}" data-component data-then="details">{{template "icon/box" 16}}Component {{.Part.Text}}</a>{{end}}</p>{{end}}
+  {{with .Tabs}}<nav class="tabs" aria-label="Details">{{range .}}<a href="{{.Href}}" data-focus-key="view:{{.Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
+  {{if eq .View "events"}}{{template "details-events" .Events}}
+  {{else if eq .View "yaml"}}{{template "details-yaml" .YAML}}
+  {{else}}{{template "details-about" .}}{{end}}
+  {{end}}
+</aside>
+{{- end}}
+
+{{define "details-about" -}}
+{{if .Keep}}<p class="note">OPM never deletes this object, also not with the app: it has the annotation <span class="mono">opmodel.dev/keep</span>.</p>{{end}}
+{{if .Component}}<p class="note">A component is a part of the module and no object of Kubernetes, so it has no events and no YAML.</p>{{end}}
+{{with .Message}}<p class="notice whole"{{if $.Bad}} data-by="error"{{end}}>{{.}}</p>{{end}}
+<dl class="facts">
+  {{with .Ref}}{{with .Namespace}}<dt>Namespace</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Group}}<dt>API group</dt><dd class="mono">{{.}}</dd>{{end}}{{end}}
+  {{with .Health}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{if .Partial}}<dt>Partial</dt><dd>Some objects could not be read and were left out.</dd>{{end}}{{end}}{{with .Reread}}<dt>Not live</dt><dd>{{if .One}}It is not followed live. It was read {{else}}Some objects are not followed live. The oldest was read {{end}}{{template "time" .At}}.</dd>{{end}}
+  {{if .Root}}{{with .Reconcile}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}{{end}}{{end}}
+  {{range .Facts}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{if .Mono}}{{template "breakable" .Value}}{{else}}{{.Value}}{{end}}</dd>{{end}}
+  {{if .Renders}}<dt>Objects</dt><dd>{{range .Renders}}<span class="line">{{.}}</span>{{end}}</dd>{{end}}
+  {{if and .Replicas (not .Facts)}}<dt>Replicas</dt><dd>{{.Replicas}}</dd>{{end}}
+  {{if .ScaledDown}}<dt>Old revisions</dt><dd>{{.ScaledDown}} at zero, not shown</dd>{{end}}
+  {{if .Unread}}<dt>Pods</dt><dd>Could not be read; the health is the object's own.</dd>{{end}}
+  {{range .Kinds}}<dt>{{.Kind}}</dt><dd>{{.Count}}</dd>{{end}}
+  {{if not .Kinds}}{{with .Group}}<dt>Stands for</dt><dd>{{len .Members}}{{range .Hidden}}, {{.Count}} {{.Kind}}{{end}}</dd>{{end}}{{end}}
+  {{with .Src}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}<dt>Revision</dt><dd>{{with .Revision}}<span class="mono">{{template "breakable" .}}</span>{{else}}<span class="muted">not recorded</span>{{end}}</dd>{{end}}
+  {{with .Reg}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}{{with .ActiveBy}}<dt>Not active</dt><dd class="whole">{{.}}</dd>{{end}}<dt>Catalog</dt><dd class="mono">{{if .CatalogHref}}<a class="link" href="{{.CatalogHref}}">{{.CatalogText}}</a>{{else}}{{.CatalogText}}{{end}}</dd>{{end}}
+</dl>
+{{with .Src}}{{with .Sentence}}<p class="note">{{.}}</p>{{end}}{{end}}
+{{with .Reg}}<p class="note">{{.Role}}{{with .ProviderRef}} {{.}}{{end}}</p>{{end}}
+{{with .Prunes}}<p class="note">{{.}}</p>{{end}}
+{{if .FactsUnread}}<p class="note">More about the object could not be read.</p>{{end}}
+{{- end}}
+
+{{define "details-events" -}}
+{{if .Problem}}{{template "could-not-read" .Problem}}
+{{else if .Items}}<ul class="list happened">{{range .Items}}<li><span class="grow"><b{{if eq .Type "Warning"}} data-state="error"{{end}}>{{.Reason}}{{if eq .Type "Warning"}}<span class="said">, a warning</span>{{end}}</b>{{with .Note}}<small class="whole">{{.}}</small>{{end}}<small>{{template "time" .LastSeen}}{{if gt .Count 1}}, {{.Count}} times{{end}}</small></span></li>{{end}}</ul>
+{{else}}<div class="empty"><b>No events</b>Kubernetes keeps them for about an hour.</div>{{end}}
+{{- end}}
+
+{{define "details-yaml" -}}
+{{if .Problem}}{{template "could-not-read" .Problem}}
+{{else}}<p class="note">As the cluster serves it, without managed fields and without the values of an app.</p>
+<pre class="code sheet" tabindex="0" role="region" aria-label="YAML of {{.Text}}">{{range $i, $l := .Lines}}<span data-n="{{add $i 1}}"><span>{{$l}}</span></span>{{"\n"}}{{end}}</pre>{{end}}
+{{- end}}
+
+{{/* graph is the tab Graph: the graph by level. Everything in it works as a link
+     without script, and the page script adds the zoom and the full screen. */}}
+{{define "graph" -}}
+<section class="sheet framed graph" id="graph" data-graph="{{.Graph.ID}}" aria-label="Graph" data-follow="{{.Topic}}"{{with .Graph.Spotlight}} data-spotlight="{{.}}"{{end}}{{with .Keep}} data-keep="{{.}}"{{end}}>
+{{if .GraphProblem}}<div class="inside">{{template "could-not-read" .GraphProblem}}</div>{{else}}{{with .Graph}}
+  <header>
+    <span class="shows" data-box-count>{{if .Few}}{{.Shows}}{{else}}Shows <b>{{.Shown}}</b> of {{.Total}} boxes{{end}}</span><span class="grow"></span>
+    {{with .ShowAll}}<a class="button quiet small" href="{{.}}" data-show-all data-focus-key="show-all">Show everything</a>{{end}}
+    {{with .OpenAll}}<a class="button quiet small" href="{{.}}" data-open-all data-focus-key="open-all">Open all</a>{{end}}
+    {{with .FoldAll}}<a class="button quiet small" href="{{.}}" data-fold-all data-focus-key="fold-all">Fold all</a>{{end}}
+    <span class="size"><span class="zoom"><button type="button" class="button quiet small bare only" data-zoom="out" aria-label="Smaller" title="Smaller">{{template "icon/minus" 18}}</button><button type="button" class="button quiet small" data-zoom="one" title="Back to 100 %">100 %</button><button type="button" class="button quiet small bare only" data-zoom="in" aria-label="Larger" title="Larger">{{template "icon/plus" 18}}</button></span>
+    <button type="button" class="button quiet small" data-zoom="fit">Fit</button>
+    <button type="button" class="button quiet small bare only" data-graph-full aria-pressed="false" aria-label="Full screen" title="Full screen"><span class="enter">{{template "icon/maximize" 18}}</span><span class="leave">{{template "icon/x" 18}}</span></button></span>
+  </header>
+  <div class="view" tabindex="-1"><div class="diagram">
+    <svg class="heads" width="{{.Width}}" height="{{.HeadHeight}}" viewBox="0 0 {{.Width}} {{.HeadHeight}}" role="group" aria-label="Columns">{{range .Columns}}<text class="col-name" x="{{add .X 2}}" y="22">{{.Title}}</text>{{end}}</svg>
+    <svg class="drawing" width="{{.Width}}" height="{{.Height}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="What {{.Name}} is made of">
+      {{range .Frames}}<rect class="group frame" data-frame-for="{{.Group}}" x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}"/>{{end}}
+      {{range .Wires}}<path class="wire{{if .Faint}} faint{{end}}" d="{{.D}}" data-from="{{.From}}" data-to="{{.To}}"/>{{end}}
+      {{range .Boxes}}{{template "graph-box" .}}{{end}}
+    </svg>
+  </div></div>
+  {{if .Nothing}}<div class="empty"><b>Nothing is applied yet</b>{{if .Unfetched}}The controller has not fetched its source so far. {{end}}Its objects stand here after the first run.</div>{{end}}
+  <footer class="diagram"><ul class="key"><li data-is="main">Applied by {{.AppliedBy}}</li><li data-is="out">Made by the cluster</li></ul></footer>
+{{end}}{{end}}
+</section>
+{{- end}}
+
+{{/* graph-box is one box. The two beside a folded component say what its own
+     box says, so neither the keyboard nor a screen reader stops at them. */}}
+{{define "graph-box" -}}
+{{if .Href}}<a class="{{if .Sum}}sum{{else}}node{{end}}{{if .Faint}} faint{{end}}" href="{{.Href}}"{{if not .Sum}} tabindex="0"{{end}}{{else}}<g class="node{{if .Faint}} faint{{end}}"{{end}}{{if .Sum}} data-sum="{{.Sum}}" data-sum-of="{{.SumOf}}" tabindex="-1" aria-hidden="true" aria-label="{{.Title}}"{{else}} data-node="{{.ID}}" data-focus-key="{{nodeKey .ID}}" aria-label="{{.Aria}}"{{end}}{{if .Locked}} data-state="locked"{{else if .State}} data-state="{{.State}}"{{end}}{{if .Made}} data-made="cluster"{{end}}{{if .Folds}} aria-expanded="{{.Open}}"{{end}}{{if .Current}} aria-current="true"{{end}}{{with .Then}} data-then="{{.}}"{{end}}><title>{{.Title}}</title>
+{{- if .Stack}}<rect class="box under" x="{{.StackX}}" y="{{.StackY}}" width="{{.W}}" height="{{.H}}"/>{{end -}}
+<rect class="box{{if .Bad}} box-error{{end}}"{{if .Made}} data-is="out"{{end}} x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}"/>
+{{- /* */ -}}
+<g class="sign" transform="translate({{.IconX}} {{.IconY}})">{{if .Locked}}{{template "icon/lock" 16}}{{else if .State}}{{template "circle" circle .State 16 true}}{{else}}{{template "named-icon" .Icon}}{{end}}</g>
+{{- /* */ -}}
+<text class="name" x="{{.TextX}}" y="{{.NameY}}">{{.Name}}</text>{{with .More}}<text class="more{{if $.Bad}} dot-error{{end}}" x="{{$.TextX}}" y="{{$.MoreY}}">{{.}}</text>{{end}}
+{{- if .Folds}}<g class="turn" transform="translate({{.TurnX}} {{.TurnY}})">{{if .Open}}{{template "icon/chevron-down" 18}}{{else}}{{template "icon/chevron-right" 18}}{{end}}</g>{{end -}}
+{{if .Href}}</a>{{else}}</g>{{end}}
+{{- with .FoldPods}}<a class="fold-pods" href="{{.}}" tabindex="0" data-fold-pods data-focus-key="fold:{{$.ID}}" data-then="{{nodeKey $.ID}}" aria-label="{{$.FoldName}}"><title>{{$.FoldName}}</title><rect class="pad" x="{{$.TurnX}}" y="{{$.Y}}" width="24" height="{{$.H}}"/><g class="turn" transform="translate({{$.TurnX}} {{$.TurnY}})">{{template "icon/chevron-down" 18}}</g></a>{{end}}
+{{- end}}
+
+{{/* logs is the tab Logs. The page script brings the lines and the state. */}}
+{{define "logs" -}}
+<section class="stack" id="logs" aria-label="Logs" data-follow="{{.Topic}}">
+{{with .Logs}}{{if .Pane}}
+  {{with .Hint.Text}}<p class="notice log-hint"><span>{{.}} <a class="link" href="{{$.Logs.Hint.Href}}">Events of the Pod</a></span></p>{{end}}
+  <p class="notice without-script">The lines of a log come in with the script of this page, and it does not run.</p>
+  <div class="sheet framed log" id="{{.Pane.ID}}" data-stay data-log-topic="{{.Pane.Topic}}" data-log-previous="{{.Pane.Previous}}">
+    <header>{{with .Form}}<form class="filters" method="get" action="{{.Action}}" aria-label="{{.Aria}}" hx-swap="outerHTML show:none" data-filters="{{.Filters.View.Key}}" hx-sync="this:replace" hx-replace-url="true">{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}{{template "pick" .}}{{end}}<button class="button strong apply" id="apply-{{.Filters.View.Key}}" type="submit">Show</button></form>{{end}}
+      <span class="grow"></span>
+      <span class="log-state" role="status">{{template "log-standing" index .States 0}}</span><span class="log-states" hidden>{{range .States}}{{template "log-standing" .}}{{end}}</span>
+      <span class="row with-script"><button type="button" class="button quiet small" data-log-before aria-pressed="false">Before the restart</button><button type="button" class="button quiet small" data-log-wrap aria-pressed="false">Wrap lines</button></span></header>
+    <pre class="code log-lines" tabindex="0" role="region" aria-label="Log of {{.Pane.Container}} in {{.Pane.Pod}}"></pre>
+  </div>
+{{else if $.Health.Partial}}<div class="notice" data-locked="pods">{{template "icon/lock" 18}}<p><b>No Pod could be read.</b> Logs come from Pods, and some objects of this app could not be read.</p></div>
+{{else}}<div class="empty"><b>No Pod{{if $.NothingYet}} yet{{end}}</b>Logs come from Pods, and {{if $.NothingYet}}nothing is applied so far{{else}}this app runs none{{end}}.</div>{{end}}{{end}}
+</section>
+{{- end}}
+
+{{define "log-standing" -}}
+<span class="standing" data-is="{{.Is}}">{{template "circle" circle .Circle 18 true}}<span>{{.Word}}</span></span>
+{{- end}}
+
+{{/* versions is the tab Versions. It never shows the settings of a version. */}}
+{{define "versions" -}}
+<section class="stack" id="versions" aria-label="Versions" data-follow="{{.Topic}}">
+{{with .Versions}}<div class="sheet table told">
+<table>
+  <thead><tr><th scope="col">Version</th><th scope="col">Module</th><th scope="col">Applied</th><th scope="col">Health</th><th scope="col">Going back to it</th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr data-revision="{{.Revision.Revision}}">
+    <td><b>{{.Revision.Revision}}</b>{{with .RestoredFrom}} <small class="muted">from version {{.}}</small>{{end}}</td>
+    <td data-label="Module"><span class="mono">{{template "breakable" .Module.Version}}</span></td>
+    <td class="muted" data-label="Applied">{{if .AppliedAt}}{{template "time" .AppliedAt}}{{else}}not recorded{{end}}</td>
+    <td><span class="standing">{{if .HealthyAt}}{{template "circle" circle "done" 18 true}}<span>Was healthy</span>{{else}}{{template "circle" circle "unknown" 18 true}}<span>Never seen healthy</span>{{end}}</span></td>
+    <td class="says"{{if not .Runs}} data-label="Going back to it"{{end}}>{{if .Runs}}<span class="muted">It runs now</span>{{else}}{{with .Back}}{{.Word}}{{with .Why}}: {{.}}{{end}}{{range .Fields}}<span class="line mono">{{.}}</span>{{end}}{{end}}{{end}}</td>
+  </tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{with .Command}}<p class="note" id="rollback">To go back to an earlier version that was healthy: <code>{{.}}</code></p>{{end}}
+<p class="note">The settings of a version are not shown here, because they can hold passwords.</p>{{end}}
+</section>
+{{- end}}
+
+{{define "app-conditions" -}}
+<section class="stack" id="conditions" aria-label="Conditions" data-follow="{{.HeadFollow}}">
+{{range .Tables}}<div class="part">
+  <h2 class="heading">{{if .Claim}}The claim <span class="mono">{{template "breakable" .Of}}</span>{{else}}Of the app{{end}}</h2>
+  {{if .Locked}}<div class="notice" data-locked="claim">{{template "icon/lock" 18}}<p>{{.Locked}}</p></div>
+  {{else if .Problem}}{{template "could-not-read" .Problem}}
+  {{else}}{{template "conditions-table" .}}{{end}}
+</div>
+{{end}}</section>
+{{- end}}
+
+{{define "provider" -}}
+{{with .Claims}}
+<section class="stack" id="provider" aria-label="Provider" data-follow="{{$.HeadFollow}}">
+{{with .Problem}}{{template "could-not-read" .}}{{end}}
+{{range .Claims}}<article class="claim stack" data-registration="{{.Registration}}" aria-label="The claim {{.Registration}}">
+  {{if .Access}}<div class="notice" data-locked="claim">{{template "icon/lock" 18}}<p>{{.Access}}</p></div>
+  {{else if .Reason}}<div class="notice"{{if .Bad}} data-by="error"{{end}}>{{if .Bad}}{{template "icon/triangle-alert" 18}}{{else}}{{template "icon/hourglass" 18}}{{end}}<div class="stack tight"><p><b>{{if .Bad}}OPM refused the claim:{{else}}{{.Standing.Word}}:{{end}}</b> <span class="mono">{{.Reason}}</span></p>{{with .Meaning}}<p>{{.}}</p>{{end}}{{with .Message}}<p class="whole">{{.}}</p>{{end}}{{with .Next}}<p><b>What to do:</b> {{.}}</p>{{end}}</div></div>{{end}}
+  <div class="wide-left">
+    <section class="sheet provides"><h2 class="heading">What it provides</h2>
+      {{if .Provides}}<ul class="list contents">{{range .Provides}}<li data-contract="{{.Full}}"><span class="grow"><b class="mono">{{template "contract" .}}</b>{{with .Sentence}}<small>{{.}}</small>{{end}}</span>{{if .Used}}<a class="button quiet small" href="{{.Href}}" title="The apps that use it">{{.Used}}</a>{{end}}</li>{{end}}</ul>
+      {{else if .Nothing}}<div class="empty"><b>{{.Nothing}}</b></div>
+      {{else if $.Claims.Locked}}<div class="notice" data-locked="platform">{{template "icon/lock" 18}}<p><b>Locked:</b> you may not read the Platform, which lists what it provides.</p></div>
+      {{else}}<p class="note">What it provides is not known.</p>{{end}}
+    </section>
+    <section class="sheet claimed"><h2 class="heading">The claim</h2><dl class="facts">
+      <dt>State</dt><dd><span class="standing">{{template "circle" circle .Standing.Circle 18 true}}<span title="{{.Standing.Title}}">{{.Standing.Word}}</span></span></dd>
+      <dt>Registration</dt><dd class="mono">{{template "breakable" .Registration}}</dd>
+      <dt>Catalog</dt><dd>{{if .Catalog}}<a class="link mono" href="{{.CatalogHref}}">{{template "breakable" .Catalog}}</a>{{else if or .Access $.Claims.Locked}}Locked{{else}}<span class="muted">not known</span>{{end}}</dd>
+      <dt>Version</dt><dd>{{if .Version}}<span class="mono">{{.Version}}</span>{{else if or .Access $.Claims.Locked}}Locked{{else}}<span class="muted">not known</span>{{end}}</dd>
+      {{with .Taken}}<dt>Taken in</dt><dd>{{.}}</dd>{{end}}
+      {{with .Names}}<dt>Names as provider</dt><dd class="mono">{{template "breakable" .}}</dd>{{end}}
+    </dl></section>
+  </div>
+</article>{{end}}
+</section>
+{{with .Users}}{{template "users" .}}{{end}}
+{{end}}
+{{- end}}

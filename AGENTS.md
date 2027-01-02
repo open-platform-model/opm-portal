@@ -86,13 +86,13 @@ symbol, and only when the rationale lives in a decision.
 ```text
 cmd/opm-portal/   main: version, and serve (local mode's flags and wiring)
 api/v1alpha1/     wire types of the read API, no logic
-internal/         auth, authz, readmodel, health, graph, stream, logs, api, ui, version
+internal/         auth, authz, readmodel, health, graph, stream, logs, api, ui, catalogs, version
 deploy/           kustomization that runs local mode in a Pod as a test tool (portal:D13), with its tests
 openapi/          the read API contract, held to the code by internal/api's tests
 docs/DESIGN.md    the design record
 docs/design/      evidence/: live captures and research that DESIGN.md cites
 docs/site/        site pages, published as the opm-portal docs bundle (docs-kit.cue)
-hack/             release-pin gate, API breaking-change gate
+hack/             release-pin gate, API breaking-change gate, the writer of the catalog contents
 test/e2e/         throwaway kind fixture cluster: pins, scripts, fixture set F1
 test/browser/     Playwright scripts for the browser tests
 testdata/         committed cluster captures for golden suites (generated)
@@ -116,6 +116,7 @@ openspec/         config, main specs, changes
 | `task cite-lint` | Reject enhancement citations by decision number or lone id (needs the Go proxy) | After editing comments |
 | `task deps:release-check` | Release-pin gate G1 | On release PRs |
 | `task api:breaking` | Fail on a breaking `openapi/` change unless the title has `!` | After an API change |
+| `task catalogs:update` | Write the contents of OPM's catalogs from their signed docs bundles (needs the network) | When the weekly issue asks for it |
 | `task docs:bundle:check` | Build and lint the docs bundle | After editing `docs/site/` or `docs-kit.cue` |
 | `task e2e:up` / `e2e:down` | Create or delete the fixture cluster | Before and after e2e work |
 | `task e2e:local`, `e2e:m1`, `e2e:pod` | Run the e2e tests against it | After changes to serve, reads or `deploy/` |

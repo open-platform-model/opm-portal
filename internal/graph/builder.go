@@ -23,10 +23,16 @@ type builder struct {
 	// claims are the owner's provider claims by registration name, for the
 	// standing an inventory registration node carries.
 	claims map[string]readmodel.ProviderClaim
+	// folding and between belong to a graph by level: how much it shows, and
+	// the title of the column before the Pods.
+	folding *Folding
+	between string
 }
 
 func newBuilder(scope Scope, titles []string, opts Options) *builder {
 	switch {
+	case opts.NodeCap <= 0 && opts.Components != "":
+		opts.NodeCap = LevelNodeCap
 	case opts.NodeCap <= 0:
 		opts.NodeCap = DefaultNodeCap
 	case opts.NodeCap < MinNodeCap:
@@ -61,8 +67,14 @@ func (b *builder) expanded(id string) bool {
 	return slices.Contains(b.opts.Expand, id)
 }
 
+// byLevel reports whether the graph is one by level.
+func (b *builder) byLevel() bool { return b.opts.Components != "" }
+
 // finish applies the node cap, lays the graph out and sorts it.
 func (b *builder) finish() Graph {
+	if b.byLevel() {
+		return b.finishByLevel()
+	}
 	b.capNodes()
 	g := Graph{Scope: b.scope, Root: b.root, Nodes: b.nodes, Edges: b.edges}
 	sort.Slice(g.Edges, func(i, j int) bool { return g.Edges[i].ID < g.Edges[j].ID })
@@ -92,6 +104,11 @@ func (b *builder) capNodes() {
 		x, y := &b.nodes[order[i]], &b.nodes[order[j]]
 		if (x.ID == b.root) != (y.ID == b.root) {
 			return y.ID == b.root
+		}
+		if b.byLevel() {
+			// From the bottom up: what was added last stands lowest, and each
+			// box was added after the one that it hangs from.
+			return order[i] > order[j]
 		}
 		if x.Column != y.Column {
 			return x.Column > y.Column
@@ -165,6 +182,7 @@ func (d *droppedHealth) add(n *Node) {
 		d.h.State = health.Worst(d.h.State, n.Health.State)
 		d.h.Partial = d.h.Partial || n.Health.Partial
 		d.h.NotLive = d.h.NotLive || n.Health.NotLive
+		d.h.Flapping = d.h.Flapping || n.Health.Flapping
 		d.counts.addState(n.Health.State)
 	case n.Access == health.AccessForbidden:
 		d.seen, d.h.Partial = true, true
@@ -210,11 +228,11 @@ func appliedOf(a health.Applied) *Applied {
 }
 
 func summaryHealth(s health.Summary) *Health {
-	return &Health{State: s.State, Partial: s.Partial, NotLive: !s.Live, Counts: countsOf(s.Counts)}
+	return &Health{State: s.State, Partial: s.Partial, NotLive: !s.Live, Flapping: s.Flapping, Counts: countsOf(s.Counts)}
 }
 
 func objectHealth(h health.ObjectHealth) *Health {
-	return &Health{State: h.State, Reason: h.Reason, Message: h.Message}
+	return &Health{State: h.State, Reason: h.Reason, Message: h.Message, Flapping: h.Flapping()}
 }
 
 func countsOf(c health.Counts) *Counts {

@@ -43,6 +43,7 @@ type client struct {
 
 func fastStream(cfg *Config) {
 	cfg.Coalesce = 20 * time.Millisecond
+	cfg.ActivityPause = time.Millisecond
 	cfg.Stream.HeartbeatInterval = time.Hour
 }
 

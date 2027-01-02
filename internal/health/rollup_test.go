@@ -21,7 +21,7 @@ func inputFromCapture(t *testing.T, instanceFile, objectsFile string) Input {
 	if err != nil || !found {
 		t.Fatalf("%s has no inventory: %v", instanceFile, err)
 	}
-	in := Input{ChildrenAccess: AccessOK}
+	in := Input{Now: captureTime, ChildrenAccess: AccessOK}
 	used := map[*unstructured.Unstructured]bool{}
 	for _, r := range raw {
 		e, ok := r.(map[string]any)

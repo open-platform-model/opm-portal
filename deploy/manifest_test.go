@@ -29,7 +29,10 @@ const kustomizationFile = "kustomization.yaml"
 var shippedArgs = []string{"serve", "--addr", "127.0.0.1:8090"}
 
 // portalSubject is the only subject the binding may name.
-var portalSubject = rbacv1.Subject{Kind: "ServiceAccount", Name: "opm-portal", Namespace: "opm-portal"}
+var portalSubject = rbacv1.Subject{Kind: "ServiceAccount", Name: portalName, Namespace: portalName}
+
+// portalName is the name of the portal's ServiceAccount and of its namespace.
+const portalName = "opm-portal"
 
 // object is one YAML document of the manifest.
 type object struct {
@@ -271,7 +274,13 @@ func checkDeployment(d *appsv1.Deployment) error {
 	if d.Spec.Replicas == nil || *d.Spec.Replicas != 1 {
 		errs = append(errs, errors.New("the Deployment must run exactly one replica: the launch link and session live in one process"))
 	}
+	if d.Namespace != portalName {
+		errs = append(errs, fmt.Errorf("the Deployment stands in namespace %q; want %q", d.Namespace, portalName))
+	}
 	pod := &d.Spec.Template.Spec
+	if pod.ServiceAccountName != portalName {
+		errs = append(errs, fmt.Errorf("the Pod runs as ServiceAccount %q; want %q", pod.ServiceAccountName, portalName))
+	}
 	if pod.HostNetwork || pod.HostPID || pod.HostIPC {
 		errs = append(errs, errors.New("the Pod shares a host namespace (hostNetwork, hostPID or hostIPC)"))
 	}
@@ -620,6 +629,10 @@ func TestCheckDeploymentRefuses(t *testing.T) {
 			d.Spec.Template.Spec.Containers[0].VolumeMounts = []corev1.VolumeMount{{Name: "logs", MountPath: "/logs"}}
 		}, "mounts volumes"},
 		{"two replicas", func(d *appsv1.Deployment) { d.Spec.Replicas = new(int32(2)) }, "one replica"},
+		{"another ServiceAccount", func(d *appsv1.Deployment) { d.Spec.Template.Spec.ServiceAccountName = "default" }, `ServiceAccount "default"`},
+		{"no ServiceAccount", func(d *appsv1.Deployment) { d.Spec.Template.Spec.ServiceAccountName = "" }, `ServiceAccount ""`},
+		{"another namespace", func(d *appsv1.Deployment) { d.Namespace = "kube-system" }, `namespace "kube-system"`},
+		{"no namespace", func(d *appsv1.Deployment) { d.Namespace = "" }, `namespace ""`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

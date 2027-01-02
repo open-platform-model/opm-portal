@@ -89,6 +89,57 @@ func (m *Model) Events(ctx context.Context, who authz.Identity, g authz.Grant, a
 // eventListConcurrency bounds the lists EventsAbout runs at once.
 const eventListConcurrency = 4
 
+// EventReads holds the lists of events that one change of a followed topic
+// needs, so that they are read once for everybody who follows it. It holds them
+// as the portal's reader got them: EventsAbout decides what each caller may see
+// before it asks for a list. The zero value is ready to use.
+type EventReads struct {
+	mu    sync.Mutex
+	lists map[[2]string]*eventRead
+}
+
+// eventRead is one list: whoever comes first reads it, and the others wait.
+type eventRead struct {
+	mu    sync.Mutex
+	done  bool
+	items []unstructured.Unstructured
+}
+
+type eventReadsKey struct{}
+
+// ShareEventReads returns a context under which EventsAbout keeps its lists in
+// r, and takes those that are there already.
+func ShareEventReads(ctx context.Context, r *EventReads) context.Context {
+	return context.WithValue(ctx, eventReadsKey{}, r)
+}
+
+// list returns what read gives for g, from an earlier answer where there is one.
+// A failure is not kept: it can be the end of one caller's connection.
+func (r *EventReads) list(g *eventGroup, read func() ([]unstructured.Unstructured, error)) ([]unstructured.Unstructured, error) {
+	key := [2]string{g.namespace, g.kind}
+	r.mu.Lock()
+	if r.lists == nil {
+		r.lists = map[[2]string]*eventRead{}
+	}
+	one := r.lists[key]
+	if one == nil {
+		one = &eventRead{}
+		r.lists[key] = one
+	}
+	r.mu.Unlock()
+	one.mu.Lock()
+	defer one.mu.Unlock()
+	if one.done {
+		return one.items, nil
+	}
+	items, err := read()
+	if err != nil {
+		return nil, err
+	}
+	one.items, one.done = items, true
+	return items, nil
+}
+
 // eventGroup is one list of EventsAbout: the events of one regarded kind in
 // one event namespace.
 type eventGroup struct {
@@ -210,6 +261,10 @@ func (m *Model) listGroups(ctx context.Context, runnable []*eventGroup, wanted m
 		ownerErr error
 		slots    = make(chan struct{}, eventListConcurrency)
 	)
+	reads, shared := ctx.Value(eventReadsKey{}).(*EventReads)
+	if !shared {
+		reads = &EventReads{}
+	}
 	found = make([][]*unstructured.Unstructured, len(runnable))
 	for i, g := range runnable {
 		wg.Add(1)
@@ -217,7 +272,8 @@ func (m *Model) listGroups(ctx context.Context, runnable []*eventGroup, wanted m
 		go func() {
 			defer wg.Done()
 			defer func() { <-slots }()
-			items, err := m.listEventsRegarding(ctx, g)
+			read := func() ([]unstructured.Unstructured, error) { return m.listEventsRegarding(ctx, g) }
+			items, err := reads.list(g, read)
 			if err != nil {
 				mu.Lock()
 				defer mu.Unlock()

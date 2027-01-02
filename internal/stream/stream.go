@@ -463,13 +463,14 @@ func (s *Stream) gateTopic(ctx context.Context, sub *subscription) string {
 func (s *Stream) payload(ctx context.Context, sub *subscription, it *Item) (p part, ok bool, code string) {
 	b, who := s.b, s.st.who
 	p.attrs = it.Attrs
+	_, list := ListResource(sub.topic.Kind())
 	switch {
 	case withinTopic(sub.attrs, it.Attrs):
 		// gateTopic asks again only for a grant that has expired.
 		if code := s.gateTopic(ctx, sub); code != "" {
 			return part{}, false, code
 		}
-	case sub.topic.Kind() == KindInstances:
+	case list:
 		// A producer fault: the item lies outside the topic's list read.
 		b.log.Warn("dropping a list item outside the topic's list read", "topic", sub.topic.String())
 		return part{}, false, ""
