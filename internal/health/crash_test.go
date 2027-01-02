@@ -67,15 +67,22 @@ func TestObject_ACrashLoopStaysOne(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := Object(tt.pod, captureTime)
-			if loops := got.State == Degraded && got.Reason == reasonCrashLoop; loops != tt.loops {
+			if loops := got.State == Degraded && got.Reason == reasonCrashLoop; loops != tt.loops || got.Flapping() != tt.loops {
 				t.Fatalf("got %s/%s (%s), want a crash loop: %v", got.State, got.Reason, got.Message, tt.loops)
 			}
 		})
 	}
 
 	got := Object(crashingPod("containerStatuses", 4, running(3*s), short), captureTime)
-	if want := "Pod p container app was started again 4 times, and the last time it ended with exit code 3 (Error)"; got.Message != want {
+	if want := "Pod p container app runs since " + captureTime.Add(-3*s).UTC().Format(time.TimeOnly) + " UTC. It was started again 4 times, and the last time it ended with exit code 3 (Error)"; got.Message != want {
 		t.Errorf("message %q, want %q", got.Message, want)
+	}
+	if got := Object(crashingPod("containerStatuses", 4, short, nil), captureTime); !strings.HasPrefix(got.Message, "Pod p container app does not run now. It was started again 4 times") {
+		t.Errorf("message %q does not say that it is down", got.Message)
+	}
+	waits := map[string]any{"waiting": map[string]any{"reason": reasonCrashLoop, "message": "back-off 20s"}}
+	if got := Object(crashingPod("containerStatuses", 1, waits, short), captureTime); got.Message != "Pod p container app is waiting: CrashLoopBackOff: back-off 20s. It was started again once, and the last time it ended with exit code 3 (Error)" {
+		t.Errorf("message %q does not say how it ended", got.Message)
 	}
 	leaving := crashingPod("containerStatuses", 4, running(3*s), short)
 	leaving.SetDeletionTimestamp(&metav1.Time{Time: captureTime})

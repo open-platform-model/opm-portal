@@ -182,6 +182,7 @@ func (d *droppedHealth) add(n *Node) {
 		d.h.State = health.Worst(d.h.State, n.Health.State)
 		d.h.Partial = d.h.Partial || n.Health.Partial
 		d.h.NotLive = d.h.NotLive || n.Health.NotLive
+		d.h.Flapping = d.h.Flapping || n.Health.Flapping
 		d.counts.addState(n.Health.State)
 	case n.Access == health.AccessForbidden:
 		d.seen, d.h.Partial = true, true
@@ -227,11 +228,11 @@ func appliedOf(a health.Applied) *Applied {
 }
 
 func summaryHealth(s health.Summary) *Health {
-	return &Health{State: s.State, Partial: s.Partial, NotLive: !s.Live, Counts: countsOf(s.Counts)}
+	return &Health{State: s.State, Partial: s.Partial, NotLive: !s.Live, Flapping: s.Flapping, Counts: countsOf(s.Counts)}
 }
 
 func objectHealth(h health.ObjectHealth) *Health {
-	return &Health{State: h.State, Reason: h.Reason, Message: h.Message}
+	return &Health{State: h.State, Reason: h.Reason, Message: h.Message, Flapping: h.Flapping()}
 }
 
 func countsOf(c health.Counts) *Counts {

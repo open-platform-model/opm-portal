@@ -67,6 +67,10 @@ type ObjectHealth struct {
 	Message string
 }
 
+// Flapping says that the state comes from a container that crashes again and
+// again: it can be up at this moment, and will probably fall again.
+func (h ObjectHealth) Flapping() bool { return h.State == Degraded && h.Reason == reasonCrashLoop }
+
 // brokenWaitingReasons are the container waiting reasons that mark a Pod
 // Degraded at once. The capture showed an image-pull failure stays
 // InProgress under kstatus until the progress deadline, about ten minutes,
@@ -150,6 +154,11 @@ func brokenPod(u *unstructured.Unstructured, now time.Time) (ObjectHealth, bool)
 		if msg := stringAt(cs, "state", "waiting", "message"); msg != "" {
 			message += ": " + msg
 		}
+		if reason == reasonCrashLoop {
+			if end, ok := lastCrash(c); ok {
+				message += ". It " + end.String()
+			}
+		}
 		return ObjectHealth{State: Degraded, Reason: reason, Message: message}, true
 	}
 	if u.GetDeletionTimestamp() != nil {
@@ -158,7 +167,7 @@ func brokenPod(u *unstructured.Unstructured, now time.Time) (ObjectHealth, bool)
 	}
 	for _, c := range containers {
 		if end, ok := crashLoop(c, now); ok {
-			return ObjectHealth{State: Degraded, Reason: reasonCrashLoop, Message: fmt.Sprintf("Pod %s container %s %s", u.GetName(), stringAt(c.status, "name"), end)}, true
+			return ObjectHealth{State: Degraded, Reason: reasonCrashLoop, Message: fmt.Sprintf("Pod %s container %s %s. It %s", u.GetName(), stringAt(c.status, "name"), runsSince(c.status), end)}, true
 		}
 	}
 	return unschedulable(u, now)
@@ -203,11 +212,26 @@ type crash struct {
 // looks well. So the restarts and the last end are read too. It is over once the
 // container has run for steadyAfter, and a crash after such a run begins anew.
 func crashLoop(c containerStatus, now time.Time) (crash, bool) {
-	restarts, _, err := unstructured.NestedInt64(c.status, "restartCount")
-	if err != nil || restarts < crashLoopRestarts {
+	last, ok := lastCrash(c)
+	if !ok || last.restarts < crashLoopRestarts {
 		return crash{}, false
 	}
 	if since, runs := timeAt(c.status, "state", "running", "startedAt"); runs && now.Sub(since) >= steadyAfter {
+		return crash{}, false
+	}
+	end := lastEnd(c.status)
+	began, hasBegin := timeAt(end, "startedAt")
+	ended, hasEnd := timeAt(end, "finishedAt")
+	if hasBegin && hasEnd && ended.Sub(began) >= steadyAfter {
+		return crash{}, false
+	}
+	return last, true
+}
+
+// lastCrash is how the container ended the last time, when that was a crash.
+func lastCrash(c containerStatus) (crash, bool) {
+	restarts, _, err := unstructured.NestedInt64(c.status, "restartCount")
+	if err != nil || restarts < 1 {
 		return crash{}, false
 	}
 	end := lastEnd(c.status)
@@ -215,12 +239,16 @@ func crashLoop(c containerStatus, now time.Time) (crash, bool) {
 	if err != nil || !found || code == 0 && !c.stays {
 		return crash{}, false
 	}
-	began, hasBegin := timeAt(end, "startedAt")
-	ended, hasEnd := timeAt(end, "finishedAt")
-	if hasBegin && hasEnd && ended.Sub(began) >= steadyAfter {
-		return crash{}, false
-	}
 	return crash{restarts: restarts, code: code, reason: stringAt(end, "reason"), text: stringAt(end, "message")}, true
+}
+
+// runsSince says whether the container is up at this moment. The time of day is
+// enough, because nothing that ran longer than steadyAfter is told like this.
+func runsSince(cs map[string]any) string {
+	if since, runs := timeAt(cs, "state", "running", "startedAt"); runs {
+		return "runs since " + since.UTC().Format(time.TimeOnly) + " UTC"
+	}
+	return "does not run now"
 }
 
 // lastEnd is how the container ended: now, when it does not run, else the time
@@ -236,7 +264,7 @@ func lastEnd(cs map[string]any) map[string]any {
 
 // String says how often the container was started again and how it ended.
 func (c crash) String() string {
-	s := fmt.Sprintf("was started again %d times, and the last time it ended with exit code %d", c.restarts, c.code)
+	s := fmt.Sprintf("was started again %s, and the last time it ended with exit code %d", times(c.restarts), c.code)
 	if c.reason != "" {
 		s += " (" + c.reason + ")"
 	}
@@ -244,6 +272,13 @@ func (c crash) String() string {
 		s += ": " + c.text
 	}
 	return s
+}
+
+func times(n int64) string {
+	if n == 1 {
+		return "once"
+	}
+	return fmt.Sprintf("%d times", n)
 }
 
 // unschedulable reports a Pod that no node takes, with the words of the

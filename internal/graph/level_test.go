@@ -438,15 +438,76 @@ func TestComponentsStandByTheirState(t *testing.T) {
 	}
 }
 
-// TestABrokenComponentOfConfiguration: in a family or not, something broken is
-// not hidden behind a circle that is well.
+// TestABrokenComponentOfConfiguration stands open at the top when the page is
+// loaded. On an open page nothing may jump: there the line of its family says
+// that something in it is broken, and one that was repaired stays at its place.
 func TestABrokenComponentOfConfiguration(t *testing.T) {
-	bad := inState(config("b-rules", role("r2")), health.Missing)
-	bad.Objects[0].Health.State = health.Missing
-	g := Instance(detail(running("web", 1), config("a-rules", role("r1")), bad), Options{Components: Folded})
-	n := nodeByID(t, g, "grp:configuration/mi/ns/x/rbac")
-	if n.Health == nil || n.Health.State != health.Missing || foldOf(t, g, n.ID).ObjectsState != health.Missing {
-		t.Errorf("the family that holds something missing = %+v, %+v", n.Health, n.Fold)
+	const rbac = "grp:configuration/mi/ns/x/rbac"
+	rules := func(state health.State) readmodel.InstanceDetail {
+		b := inState(config("b-rules", role("r2")), state)
+		b.Objects[0].Health.State = state
+		return detail(running("a-web", 1), config("a-rules", role("r1")), b, config("c-rules", role("r3")))
+	}
+	bad, web := xComp("b-rules"), xComp("a-web")
+
+	g := Instance(rules(health.Missing), Options{Components: Folded})
+	if got, want := inColumn(g, levelComponent), []string{bad, web, rbac}; !slices.Equal(got, want) {
+		t.Errorf("loaded, the components are %v, want %v", got, want)
+	}
+	if got := openComponents(g); !slices.Equal(got, []string{bad}) {
+		t.Errorf("loaded, open = %v, want %v", got, bad)
+	}
+	if n := nodeByID(t, g, rbac); n.Health.State != health.Healthy || len(n.Group.Members) != 2 {
+		t.Errorf("the family of the others = %+v, %+v", n.Health, n.Group)
+	}
+
+	for name, first := range map[string][]string{"with a workload": {web, rbac}, "with a family alone": {rbac}} {
+		g := Instance(rules(health.Missing), Options{Components: Folded, First: first})
+		if got, want := inColumn(g, levelComponent), []string{web, rbac}; !slices.Equal(got, want) {
+			t.Errorf("%s: it broke on an open page, and the components are %v, want %v", name, got, want)
+		}
+		if n := nodeByID(t, g, rbac); n.Health.State != health.Missing || foldOf(t, g, rbac).ObjectsState != health.Missing {
+			t.Errorf("%s: the family that holds something missing = %+v, %+v", name, n.Health, n.Fold)
+		}
+	}
+
+	g = Instance(rules(health.Healthy), Options{Components: Folded, First: []string{bad, web, rbac}, Expand: []string{bad}})
+	if got, want := inColumn(g, levelComponent), []string{bad, web, rbac}; !slices.Equal(got, want) {
+		t.Errorf("it was repaired on an open page, and the components are %v, want %v", got, want)
+	}
+
+	// In a family that is open, the order stays too.
+	a, c := xComp("a-rules"), xComp("c-rules")
+	g = Instance(rules(health.Missing), Options{Components: Folded, First: []string{web, rbac, a, bad, c}, Expand: []string{rbac}})
+	if got, want := inColumn(g, levelComponent), []string{web, rbac, a, bad, c}; !slices.Equal(got, want) {
+		t.Errorf("it broke in an open family, and the components are %v, want %v", got, want)
+	}
+}
+
+// TestFlapping: a Pod that crashes again and again marks everything above it up
+// to the app, and nothing else.
+func TestFlapping(t *testing.T) {
+	flaps := health.ObjectHealth{State: health.Degraded, Reason: "CrashLoopBackOff"}
+	bad := running("bad", 7)
+	for i := range bad.Objects[0].Children {
+		if c := &bad.Objects[0].Children[i]; c.Ref.Kind == kindPod {
+			c.Health = flaps
+			break
+		}
+	}
+	bad.Objects[0].Health, bad.Health.State, bad.Health.Flapping = flaps, health.Degraded, true
+	d := detail(bad, running("good", 1))
+	d.Health.Flapping = true
+	g := Instance(d, Options{Components: Open})
+	marked := 0
+	for i := range g.Nodes {
+		if h := g.Nodes[i].Health; h != nil && h.Flapping {
+			marked++
+		}
+	}
+	// The app, the component, its workload and the box of the seven Pods.
+	if marked != 4 || !nodeByID(t, g, xComp("bad")).Health.Flapping || nodeByID(t, g, xComp("good")).Health.Flapping {
+		t.Errorf("%d nodes are marked as flapping, want the app, the component bad, its workload and its Pods", marked)
 	}
 }
 

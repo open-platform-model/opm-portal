@@ -498,8 +498,9 @@ components:
       in: query
       required: false
       description: |
-        With components, the ids of the components that the caller shows already, in their order.
-        Repeatable. They come first in this order, and one of them is open only when expand or show opens it.
+        With components, the ids of the components and families that the caller shows already, in their
+        order. Repeatable. The components come first in this order, and one of them is open only when
+        expand or show opens it. A component that stands in an open family is named after the family. Without first, a broken component of configuration stands alone and open.
       schema:
         type: array
         items:
@@ -692,6 +693,9 @@ components:
         live:
           description: "False when a counted object is refreshed by polling rather than watched."
           type: boolean
+        flapping:
+          description: "A counted object has a container that crashes again and again, and that can be up at this moment; absent otherwise."
+          type: boolean
     ObjectHealth:
       type: object
       required: [state]
@@ -710,6 +714,9 @@ components:
         nextStep:
           description: "What a person can do about the reason; absent where the portal knows nothing to do."
           type: string
+        flapping:
+          description: "A container of it crashes again and again, and can be up at this moment; absent otherwise."
+          type: boolean
     Digests:
       type: object
       properties:
@@ -1509,6 +1516,9 @@ components:
         partial:
           type: boolean
         notLive:
+          type: boolean
+        flapping:
+          description: "A container at or below the node crashes again and again; absent otherwise."
           type: boolean
         counts:
           $ref: '#/components/schemas/HealthCounts'

@@ -115,6 +115,9 @@ type Health struct {
 	EvaluatedAt *time.Time `json:"evaluatedAt,omitempty"`
 	// Live is false when a counted object is refreshed by polling.
 	Live bool `json:"live"`
+	// Flapping: a counted object has a container that crashes again and
+	// again. It can be up at this moment. Absent otherwise.
+	Flapping bool `json:"flapping,omitempty"`
 }
 
 // ObjectHealth is one object's health and why.
@@ -128,6 +131,9 @@ type ObjectHealth struct {
 	// NextStep is what a person can do about the reason, absent where the
 	// portal knows nothing to do.
 	NextStep string `json:"nextStep,omitempty"`
+	// Flapping: a container of it crashes again and again, and can be up at
+	// this moment. Absent otherwise.
+	Flapping bool `json:"flapping,omitempty"`
 }
 
 // Digests are the digests of one apply.
@@ -601,12 +607,14 @@ type GraphColumn struct {
 
 // GraphHealth is a node's workload health.
 type GraphHealth struct {
-	State   string        `json:"state"`
-	Reason  string        `json:"reason,omitempty"`
-	Message string        `json:"message,omitempty"`
-	Partial bool          `json:"partial,omitempty"`
-	NotLive bool          `json:"notLive,omitempty"`
-	Counts  *HealthCounts `json:"counts,omitempty"`
+	State   string `json:"state"`
+	Reason  string `json:"reason,omitempty"`
+	Message string `json:"message,omitempty"`
+	Partial bool   `json:"partial,omitempty"`
+	NotLive bool   `json:"notLive,omitempty"`
+	// Flapping: a container at or below the node crashes again and again.
+	Flapping bool          `json:"flapping,omitempty"`
+	Counts   *HealthCounts `json:"counts,omitempty"`
 }
 
 // GraphRegistration is a registration node's claim and standing.

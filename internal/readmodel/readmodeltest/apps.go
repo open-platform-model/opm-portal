@@ -465,6 +465,8 @@ func podFields(container string, state PodState, finished bool) map[string]any {
 		status["ready"], status["started"], status["restartCount"] = false, false, int64(7)
 		status["state"] = map[string]any{"waiting": map[string]any{"reason": "CrashLoopBackOff",
 			"message": "back-off 5m0s restarting failed container=" + container}}
+		status["lastState"] = map[string]any{"terminated": map[string]any{"exitCode": int64(1), "reason": "Error",
+			"startedAt": appTime, "finishedAt": appTime}}
 	case state == PodStarts:
 		phase, ready = "Pending", no
 		status["ready"], status["started"] = false, false

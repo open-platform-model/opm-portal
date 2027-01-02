@@ -80,12 +80,13 @@ func healthSummary(h health.Summary) v1.Health {
 		Partial:     h.Partial,
 		EvaluatedAt: timePtr(h.EvaluatedAt),
 		Live:        h.Live,
+		Flapping:    h.Flapping,
 	}
 }
 
 func objectHealth(h health.ObjectHealth) v1.ObjectHealth {
 	title, next := health.ObjectWords(h.Reason)
-	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: title, Message: h.Message, NextStep: next}
+	return v1.ObjectHealth{State: string(h.State), Reason: h.Reason, Title: title, Message: h.Message, NextStep: next, Flapping: h.Flapping()}
 }
 
 func digests(d readmodel.Digests) v1.Digests {
@@ -444,7 +445,7 @@ func graphNode(n *graph.Node) v1.GraphNode {
 		}
 	}
 	if h := n.Health; h != nil {
-		gh := v1.GraphHealth{State: string(h.State), Reason: h.Reason, Message: h.Message, Partial: h.Partial, NotLive: h.NotLive}
+		gh := v1.GraphHealth{State: string(h.State), Reason: h.Reason, Message: h.Message, Partial: h.Partial, NotLive: h.NotLive, Flapping: h.Flapping}
 		if c := h.Counts; c != nil {
 			counts := v1.HealthCounts{
 				Healthy: c.Healthy, Progressing: c.Progressing, Degraded: c.Degraded, Missing: c.Missing,

@@ -20,7 +20,7 @@ node. Without the option the graph SHALL be as it was before.
 #### Scenario: Not asked for
 
 - **WHEN** the same graph is built without `components`
-- **THEN** it is byte-identical to the graph of before this change
+- **THEN** it is byte-identical to the graph of before this change, except that what crashes again and again says `flapping`
 
 ### Requirement: The source and the dependencies stand first in the column Component
 In a graph by level, the source of a package SHALL be the first box of the column Component, and the packages it
@@ -68,6 +68,11 @@ then by name. In an open component the workloads SHALL come first, then the othe
 - **WHEN** a component of a large app holds a TransformerRegistration whose claim was refused
 - **THEN** the component is open, stands among the broken ones, and is in no family
 
+#### Scenario: A missing ConfigMap
+
+- **WHEN** a component of a large app holds only configuration, and a ConfigMap of it is missing
+- **THEN** the component is open, stands among the broken ones, and is in no family
+
 ### Requirement: What is open is named by its id
 `expand` SHALL open what it names, a component, a family or the Pods of a parent, and `close` SHALL fold what it
 names, also a broken component. `expand=all` SHALL open everything except what `close` names, and `close=all` SHALL
@@ -98,7 +103,8 @@ exist SHALL be ignored.
 ### Requirement: What the reader sees stays as it is
 `first` SHALL name components in the order in which the reader sees them. They SHALL come first in this order,
 whatever their state is now, and one of them SHALL be open only when `expand` or `show` opens it, also when it is broken.
-A component that `first` does not name SHALL follow by state and name.
+A component that `first` does not name SHALL follow by state and name. `first` SHALL name the families too, and a component that
+stands in an open family after it. With `first`, no component SHALL leave its family or enter one because its state changed.
 
 #### Scenario: Another component breaks
 
@@ -110,6 +116,11 @@ A component that `first` does not name SHALL follow by state and name.
 
 - **WHEN** the app has a component that `first` does not name
 - **THEN** it stands below those that `first` names
+
+#### Scenario: Configuration breaks while the page is open
+
+- **WHEN** `first` names a family, and by now a component in it is broken
+- **THEN** the component stays in the family, whose box has the worst state of what it holds
 
 ### Requirement: The way to a named node is open
 `show` SHALL name one node, and the family, the component and the Pods that hold it SHALL be open, also when `close`

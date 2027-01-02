@@ -210,8 +210,10 @@ type Health struct {
 	// Partial: something below was left out because it could not be read.
 	Partial bool `json:"partial,omitempty"`
 	// NotLive: something below is refreshed by polling.
-	NotLive bool    `json:"notLive,omitempty"`
-	Counts  *Counts `json:"counts,omitempty"`
+	NotLive bool `json:"notLive,omitempty"`
+	// Flapping: a container at or below the node crashes again and again.
+	Flapping bool    `json:"flapping,omitempty"`
+	Counts   *Counts `json:"counts,omitempty"`
 }
 
 // Counts tallies what a summary counted, by health state and by access.
@@ -401,8 +403,9 @@ type Options struct {
 	Components Components
 	// Close holds the ids to fold, or All. Expand wins over it.
 	Close []string
-	// First holds the components that the reader sees already, in the order on
-	// the screen: they come first and stay as they are.
+	// First holds the components and families that the reader sees already, in
+	// the order on the screen: the components come first and stay as they are. A component named after its
+	// family stands in it.
 	First []string
 	// Show is a node whose family, component and Pods are open.
 	Show string

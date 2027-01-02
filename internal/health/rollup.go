@@ -107,6 +107,8 @@ type Summary struct {
 	EvaluatedAt time.Time
 	// Live is false when any counted entry is refreshed by polling.
 	Live bool
+	// Flapping is true when any counted entry is (see ObjectHealth.Flapping).
+	Flapping bool
 }
 
 // ComponentResult is one component's rolled-up health.
@@ -290,6 +292,7 @@ func summarize(objects []ObjectResult) Summary {
 			s.Partial = true
 		}
 		s.Counts.add(o.Health.State)
+		s.Flapping = s.Flapping || o.Health.Flapping()
 		if o.Health.State.worse(s.State) {
 			s.State = o.Health.State
 		}

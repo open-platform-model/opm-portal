@@ -248,7 +248,7 @@ func (l *leveler) sortIntoFamilies() {
 	objects := map[Family]int{}
 	for i := range l.parts {
 		p := &l.parts[i]
-		if isConfiguration(p.c) && !holdsClaim(p.c) {
+		if isConfiguration(p.c) && !holdsClaim(p.c) && !l.alone(p) {
 			p.family = familyOf(p.c)
 			objects[p.family] += len(p.objects)
 		}
@@ -258,6 +258,19 @@ func (l *leveler) sortIntoFamilies() {
 			p.family = ""
 		}
 	}
+}
+
+// alone says that a component of configuration is in no family: what is broken
+// stands open among the broken ones. Who sees the graph already keeps it as it
+// is, so that nothing jumps: there a component that breaks shows in the line of
+// its family, and one that was repaired stays where it stands. What is named
+// after its family stands in it.
+func (l *leveler) alone(p *piece) bool {
+	if len(l.opts.First) == 0 {
+		return p.rank == rankBroken
+	}
+	family := slices.Index(l.opts.First, familyGroupID(l.owner, familyOf(p.c)))
+	return p.place >= 0 && (family < 0 || p.place < family)
 }
 
 // findWay marks what holds the node of Options.Show: its family, its component

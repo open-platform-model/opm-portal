@@ -321,6 +321,7 @@ func addToGroup(g *Node, id string, fam Family, c *readmodel.Component) *Node {
 	g.Health.State = health.Worst(g.Health.State, h.State)
 	g.Health.Partial = g.Health.Partial || h.Partial
 	g.Health.NotLive = g.Health.NotLive || h.NotLive
+	g.Health.Flapping = g.Health.Flapping || h.Flapping
 	g.Health.Counts.add(h.Counts)
 	g.Group.Members = append(g.Group.Members, c.Name)
 	for i := range c.Objects {
@@ -480,6 +481,7 @@ func podsNode(id string, pods []*readmodel.RuntimeChild) Node {
 	}
 	for _, p := range pods {
 		n.Health.State = health.Worst(n.Health.State, p.Health.State)
+		n.Health.Flapping = n.Health.Flapping || p.Health.Flapping()
 		n.Health.Counts.addState(p.Health.State)
 		n.Group.Members = append(n.Group.Members, p.Ref.Name)
 	}
