@@ -125,15 +125,6 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	layout := layoutOf(name)
-	if boosted(r) && layout != r.Header.Get(frameHeader) {
-		// The page that is open has the other look, so its frame and its
-		// stylesheet cannot take this one: the browser loads it whole.
-		w.Header().Set("HX-Redirect", r.URL.RequestURI())
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	// An open page also sends what its reader sees (see keepOf). That is no
 	// part of its address.
 	own := *r.URL
@@ -158,7 +149,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 	p.FilterSpec = filterSpec()
 	p.Now = h.cfg.Now().UTC().Format(time.RFC3339)
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, layout, p); err != nil {
+	if err := t.ExecuteTemplate(&buf, "layout", p); err != nil {
 		h.log.Error("rendering a page", "page", name, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -168,11 +159,6 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, status int, nam
 
 // boosted says that a link or a form of an open page asked for the page.
 func boosted(r *http.Request) bool { return r.Header.Get("HX-Boosted") == "true" }
-
-// frameHeader names the layout of the page that is open. The page says it
-// itself, because an address does not: a page that could not be shown stands
-// at the address of another one.
-const frameHeader = "OPM-Portal-Frame"
 
 func writeHTML(w http.ResponseWriter, status int, body []byte, log *slog.Logger) {
 	hd := w.Header()

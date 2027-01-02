@@ -303,6 +303,24 @@ func graphite(t *testing.T) map[string]map[string][3]float64 {
 	return out
 }
 
+// TestNoPageAnimatesIn: the line of a slow request is the only thing that the
+// portal's own stylesheet animates.
+func TestNoPageAnimatesIn(t *testing.T) {
+	own, err := os.ReadFile("static/portal.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := cssComment.ReplaceAllString(string(own), "")
+	for _, r := range cssRule.FindAllStringSubmatch(css, -1) {
+		if strings.Contains(r[2], "animation") && strings.TrimSpace(r[1]) != "body.is-loading::before" {
+			t.Errorf("%s is animated", strings.TrimSpace(r[1]))
+		}
+	}
+	if got := strings.Count(css, "@keyframes"); got != 1 {
+		t.Errorf("portal.css holds %d animations, want the one of the line", got)
+	}
+}
+
 func rgbOf(t *testing.T, hexText string) [3]float64 {
 	t.Helper()
 	h := strings.TrimPrefix(hexText, "#")
@@ -503,4 +521,77 @@ func TestCirclesHaveTheShapesOfLoom(t *testing.T) {
 			t.Errorf("no circle of the state %q on the lists that have one", state)
 		}
 	}
+}
+
+// --- reading a stylesheet ---
+
+var (
+	cssComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
+	cssRule    = regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`)
+)
+
+// --- contrast ---
+
+// The least contrast of WCAG 2.2 AA: of text, and of the edge of a control.
+const (
+	textFloor     = 4.5
+	boundaryFloor = 3.0
+)
+
+// luminance is the WCAG 2 relative luminance of an sRGB color.
+func luminance(rgb [3]float64) float64 {
+	var lin [3]float64
+	for i, c := range rgb {
+		c /= 255
+		if c <= 0.04045 {
+			lin[i] = c / 12.92
+		} else {
+			lin[i] = math.Pow((c+0.055)/1.055, 2.4)
+		}
+	}
+	return 0.2126*lin[0] + 0.7152*lin[1] + 0.0722*lin[2]
+}
+
+// contrastRatio is the WCAG 2 contrast ratio of two colors, not rounded.
+func contrastRatio(a, b [3]float64) float64 {
+	la, lb := luminance(a), luminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// TestContrastRatio checks the formula on two known pairs, so a wrong
+// formula cannot pass every pair.
+func TestContrastRatio(t *testing.T) {
+	if got := contrastRatio([3]float64{0, 0, 0}, [3]float64{255, 255, 255}); math.Abs(got-21) > 1e-9 {
+		t.Errorf("black on white = %v, want 21", got)
+	}
+	// Two colors between the ends: 4.165 by the WCAG formula.
+	muted, bg := [3]float64{0x6a, 0x6f, 0x7a}, [3]float64{0xef, 0xe9, 0xdc}
+	if got := contrastRatio(muted, bg); math.Abs(got-4.165) > 0.001 {
+		t.Errorf("#6a6f7a on #efe9dc = %.4f, want 4.165", got)
+	}
+}
+
+// selectorList splits a rule's selector into its comma-separated parts.
+func selectorList(selector string) []string {
+	parts := strings.Split(selector, ",")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts
+}
+
+// mustName fails unless problems holds a line that names the defect want:
+// a case of "the check can fail" proves the one check it is about, not that
+// the sample CSS lacks many rules.
+func mustName(t *testing.T, name string, problems []string, want string) {
+	t.Helper()
+	for _, p := range problems {
+		if strings.Contains(p, want) {
+			return
+		}
+	}
+	t.Errorf("the check did not name %s (%q): %v", name, want, problems)
 }

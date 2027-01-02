@@ -70,6 +70,15 @@ def shoot(page):
         print(f"screenshot failed: {err}")
 
 
+def until(page, script, what):
+    """Waits until script is true. The page's policy refuses wait_for_function, which evaluates a string."""
+    for _ in range(150):
+        if page.evaluate(script):
+            return
+        page.wait_for_timeout(100)
+    raise TimeoutError(f"waited 15 s for {what}")
+
+
 def main() -> int:
     engine, base, paths = sys.argv[1], sys.argv[2], sys.argv[3:]
     ok = True
@@ -80,7 +89,7 @@ def main() -> int:
                 for banner in (False, True):
                     page = browser.new_context(viewport={"width": WIDTH, "height": 640}).new_page()
                     page.goto(base + path)
-                    page.wait_for_function("document.querySelector('#live .live-text').textContent === 'Live'", timeout=15000)
+                    until(page, "() => document.querySelector('#live .live-text').textContent === 'Live'", "the stream")
                     label = f"{path} {'with' if banner else 'without'} the banner"
 
                     def check(good, line):
@@ -92,7 +101,7 @@ def main() -> int:
 
                     if banner:
                         page.evaluate("() => document.body.dispatchEvent(new Event('htmx:sseError'))")
-                        page.wait_for_function("!document.getElementById('region-banner').hidden")
+                        until(page, "() => !document.getElementById('region-banner').hidden", "the banner")
                     page.wait_for_timeout(300)
                     m = page.evaluate(MEASURE, "c" * 90)
                     check(m["scroll"] <= WIDTH and m["cut"], f"scroll width {m['scroll']}, the name is cut in the side: {m['cut']}")

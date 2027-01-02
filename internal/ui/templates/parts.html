@@ -167,3 +167,13 @@
 {{define "pin" -}}
 <span class="pin" data-mark="keep" title="OPM never deletes it">{{template "icon/pin" 14}}stays</span>
 {{- end}}
+
+{{define "time" -}}
+{{with stamp .}}<time datetime="{{.ISO}}" title="{{.Absolute}}" data-relative aria-live="off">{{.Relative}}</time>{{else}}<span class="muted">never</span>{{end}}
+{{- end}}
+
+{{/* breakable is text that may wrap after a dot or a slash, and nowhere
+     else. */}}
+{{define "breakable" -}}
+{{range $i, $p := segments .}}{{if $i}}<wbr>{{end}}{{$p}}{{end}}
+{{- end}}

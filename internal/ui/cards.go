@@ -7,13 +7,11 @@ import (
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
 
-// The instance and package page's summary cards: the Applied, Health and
-// Provider axes as state blocks (portal:D19:R3), and the identity card's
-// facts. Every word and number on a card comes from a recorded field; a
-// sentence the controller did not write is never phrased as its verdict
-// (design.md decision 2).
+// What an app says about itself, as its page, Home and Installed read it. Every
+// word and number comes from a recorded field; a sentence the controller did
+// not write is never phrased as its verdict.
 
-// Applied states the UI knows that carry a hue of their own.
+// Applied states the UI knows.
 const (
 	stateApplied     = "Applied"
 	stateReconciling = "Reconciling"
@@ -31,17 +29,13 @@ const (
 	healthMissing     = "Missing"
 )
 
-// Hues of the state block that more than one card draws, and the hue and the
-// word of a state the UI does not know.
+// Words that more than one page compares or shows; wordUnknown stands for a
+// state the UI does not know.
 const (
-	hueProgressing = "progressing"
-	hueDegraded    = "degraded"
-	hueUnknown     = "unknown"
-	wordUnknown    = "Unknown"
-	wordActive     = "Active"
-	ownerCLI       = "cli"
-	outcomeFailed  = "Failed"
-	outcomeOK      = "Succeeded"
+	wordUnknown   = "Unknown"
+	ownerCLI      = "cli"
+	outcomeFailed = "Failed"
+	outcomeOK     = "Succeeded"
 )
 
 // platformRead is the Platform document as an owner page reads it: the

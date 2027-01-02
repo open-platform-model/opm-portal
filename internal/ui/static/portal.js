@@ -21,29 +21,24 @@
     location.replace(main.getAttribute("data-canonical") || "/");
     return;
   }
-  window.setTimeout(function () { body.classList.add("loaded"); }, 900);
 
   // ---- Theme ----
   // prefs.js applied the stored theme before first paint; the menu changes
   // it for this page and keeps it in the browser when storage allows.
   var prefs = window.opmPortalPrefs || null;
 
-  var themeNames = { light: "Light", dark: "Dark", system: "System" };
 
   function markTheme() {
     var cur = document.documentElement.getAttribute("data-mode") || "system";
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-theme-choice") === cur ? "true" : "false");
     });
-    document.querySelectorAll("[data-theme-summary]").forEach(function (s) {
-      s.setAttribute("aria-label", "Theme: " + (themeNames[cur] || "System"));
-    });
   }
 
   // A click outside closes an open menu; Escape closes it too (the one
   // Escape handler, under Graph view).
   document.addEventListener("click", function (evt) {
-    document.querySelectorAll("details.theme[open], details.pop[open]").forEach(function (open) {
+    document.querySelectorAll("details.pop[open]").forEach(function (open) {
       if (!open.contains(evt.target)) {
         open.open = false;
       }
@@ -80,42 +75,6 @@
     markTheme();
     closeMenu(b.closest("details"));
   });
-
-  // ---- Header ----
-  // The header slims once a sentinel 48 px down the page leaves the
-  // viewport; the transition is off under reduced motion (portal.css).
-  var sentinel = document.getElementById("top-sentinel");
-  var masthead = document.getElementById("masthead");
-  if (sentinel && masthead && "IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      masthead.classList.toggle("compact", !entries[entries.length - 1].isIntersecting);
-    }).observe(sentinel);
-  }
-
-  // The header's height is a custom property on the root, so the page keeps
-  // clear of it (WCAG 2.2 2.4.11): portal.css reads it for scroll-padding-top
-  // and for the sticky details panel's offset. The border box is read, not
-  // the content box, which leaves out the padding. It is set through the
-  // CSSOM (a style attribute would break the page policy), at load, when
-  // the banner comes or goes, and whenever the header's size changes (the
-  // slimmed header, a wrapped header on a phone, a larger text size).
-  function syncMastheadHeight() {
-    if (masthead) {
-      document.documentElement.style.setProperty("--masthead-h", masthead.getBoundingClientRect().height + "px");
-    }
-  }
-  syncMastheadHeight();
-  if (masthead && "ResizeObserver" in window) {
-    new ResizeObserver(syncMastheadHeight).observe(masthead);
-  }
-  // Firefox can take a reading of the header while the page loads and not
-  // call the observer again when the header settles at another height, which
-  // left --masthead-h 27.5 px short on a phone. Read it again when the page
-  // and its fonts have loaded.
-  window.addEventListener("load", syncMastheadHeight);
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(syncMastheadHeight);
-  }
 
   // ---- Relative times ----
   // The server writes each time as "4m ago" and nothing updates it, so the
@@ -232,10 +191,6 @@
   // topic change never are.
   document.addEventListener("htmx:configRequest", function (evt) {
     var d = evt.detail;
-    if (d && d.headers) {
-      // The server sends a page of the other frame to the browser whole.
-      d.headers["OPM-Portal-Frame"] = document.body.getAttribute("data-frame") || "";
-    }
     if (d && d.verb === "get" && d.elt && d.elt.matches && d.elt.matches("form[data-filters]")) {
       dropEmpty(d);
       return;
@@ -567,7 +522,6 @@
 
   function setLive(ok, text) {
     body.classList.toggle("is-live", ok);
-    body.classList.toggle("is-offline", !ok);
     var el = document.querySelector("#live .live-text");
     if (el && el.textContent !== text) { // written anew, it would be read aloud again
       el.textContent = text;
@@ -652,7 +606,6 @@
       banner.setAttribute("data-state", state);
       banner.hidden = false;
     }
-    syncMastheadHeight();
   }
 
   // streamMessage records the time of a message the healthy stream delivered.
@@ -1175,7 +1128,6 @@
       subscribed.delete(data.topic);
       primed.delete(data.topic);
       following(data.topic).forEach(function (el) {
-        el.classList.add("topic-closed");
         el.setAttribute("title", "No longer live: " + (data.code || "closed"));
       });
       logState(data.topic, data.code === "not_found" ? "gone" : "lost");
@@ -1710,194 +1662,13 @@
   });
   swapped();
 
-  // ---- Info tips (WCAG 2.2 1.4.13, 4.1.2) ----
-  // The CSS shows a .tip's box on hover and on focus, and the pointer can reach
-  // the box. The trigger is a native button, so Enter and Space reach the click
-  // handler with no key handler of ours. These delegated handlers, which keep
-  // working on markup htmx swaps in, add what CSS cannot: Escape dismisses
-  // (is-dismissed), a click or tap toggles (is-open and is-dismissed), a tap
-  // outside closes, and an opened tip closes when focus or the pointer leaves
-  // it. They set classes only, never a style attribute.
-  var tipDown = null; // {tip, shown}: the tip a pointer went down on, and whether its box was shown then
-
-  function tipOf(node) {
-    return node && node.closest ? node.closest(".tip") : null;
-  }
-
-  // tipShown says whether a tip's box is on screen now, from layout, so it
-  // follows the CSS whatever rule shows it.
-  function tipShown(tip) {
-    var box = tip.querySelector(".tipbox");
-    return !!box && box.getClientRects().length > 0;
-  }
-
-  // fitTip keeps a shown box inside the viewport: the CSS puts it under the
-  // start of its trigger, and a trigger near the right edge of a phone would
-  // push the page sideways. The offset is a CSSOM property, never a style
-  // attribute in the markup, and is read fresh each time the box shows.
-  function fitTip(tip) {
-    var box = tip.querySelector(".tipbox");
-    if (!box) {
-      return;
-    }
-    box.style.left = "";
-    if (box.getClientRects().length === 0) {
-      return;
-    }
-    var edge = 8;
-    var wide = document.documentElement.clientWidth;
-    var r = box.getBoundingClientRect();
-    var shift = 0;
-    if (r.right > wide - edge) {
-      shift = wide - edge - r.right;
-    }
-    if (r.left + shift < edge) {
-      shift = edge - r.left;
-    }
-    if (shift !== 0) {
-      // An offset, not a transform: WebKit counts a box's untranslated place in
-      // the page's scroll width. It also keeps that place when an absolute box
-      // moves after its first layout, so the box is taken out of the absolute
-      // layout for one read, which makes WebKit measure its new place.
-      var offset = r.left + shift - tip.getBoundingClientRect().left;
-      box.style.position = "static";
-      void box.offsetWidth;
-      box.style.left = offset + "px";
-      box.style.position = "";
-    }
-  }
-
-  function fitTipSoon(tip) {
-    fitTip(tip);
-    window.requestAnimationFrame(function () { fitTip(tip); });
-  }
-
-  // tipHeld says whether focus or the pointer is on a tip now. Only a held tip
-  // can be dismissed: is-dismissed clears when focus and the pointer leave, so
-  // one set on a tip that neither holds would stay and hide the next show.
-  function tipHeld(tip) {
-    return tip.matches(":focus-within") || tip.matches(":hover");
-  }
-
-  // dismissTips hides every tip that is shown and leaves focus where it is.
-  function dismissTips() {
-    var any = false;
-    document.querySelectorAll(".tip").forEach(function (tip) {
-      if (tipShown(tip)) {
-        tip.classList.remove("is-open");
-        if (tipHeld(tip)) {
-          tip.classList.add("is-dismissed");
-        }
-        any = true;
-      }
-    });
-    return any;
-  }
-
-  function toggleTip(tip, shown) {
-    if (shown) {
-      tip.classList.remove("is-open");
-      tip.classList.add("is-dismissed");
-    } else {
-      tip.classList.remove("is-dismissed");
-      tip.classList.add("is-open");
-      fitTipSoon(tip);
-    }
-  }
-  // Reaching a tip again (a mouse in from outside, or focus in) lifts a dismiss. A touch
-  // has no hover, and its pointerover comes just before the pointerdown that reads
-  // whether the box is shown, so it lifts nothing.
-  document.addEventListener("pointerover", function (evt) {
-    var tip = tipOf(evt.target);
-    if (tip) {
-      if (evt.pointerType !== "touch" && !tip.contains(evt.relatedTarget)) {
-        tip.classList.remove("is-dismissed");
-      }
-      fitTipSoon(tip);
-    }
-  });
-  document.addEventListener("focusin", function (evt) {
-    var tip = tipOf(evt.target);
-    if (tip) {
-      tip.classList.remove("is-dismissed");
-      fitTipSoon(tip);
-    }
-  });
-
-  document.addEventListener("pointerdown", function (evt) {
-    var tip = tipOf(evt.target);
-    if (!tip) {
-      // A tap or click outside every tip closes the opened ones. A tip
-      // that still holds focus (a touch screen may not move it) is blurred, or
-      // :focus-within would keep its box on screen.
-      document.querySelectorAll(".tip.is-open").forEach(function (t) { t.classList.remove("is-open"); });
-      var held = tipOf(document.activeElement);
-      if (held) {
-        document.activeElement.blur();
-      }
-      tipDown = null;
-      return;
-    }
-    if (evt.target.closest(".tipbox")) {
-      tipDown = null;
-      return;
-    }
-    // Read the box now, before focus moves: a tap focuses the trigger, and
-    // :focus-within alone then shows the box, so reading after the focus would
-    // close the tip the tap opened. A touch has no hover, so its hover does not count.
-    var visible = tipShown(tip);
-    if (evt.pointerType === "touch" && !tip.classList.contains("is-open") && !tip.matches(":focus-within")) {
-      visible = false;
-    }
-    tipDown = { tip: tip, shown: visible };
-  });
-  document.addEventListener("click", function (evt) {
-    var tip = tipOf(evt.target);
-    if (!tip || evt.target.closest(".tipbox")) {
-      tipDown = null;
-      return;
-    }
-    var shown = tipDown && tipDown.tip === tip ? tipDown.shown : tipShown(tip);
-    tipDown = null;
-    toggleTip(tip, shown);
-  });
-  // A tip closes when focus or the pointer leaves it. The pointer that leaves
-  // ends is-open and, when focus is not in the tip, is-dismissed; focus that
-  // leaves does the same unless the pointer still rests on the tip. A touch has
-  // no hover, so a touch pointer leaving (it fires after the tap lifts) does not
-  // count. relatedTarget names where the pointer or focus went.
-  document.addEventListener("pointerout", function (evt) {
-    var tip = tipOf(evt.target);
-    if (!tip || evt.pointerType === "touch" || tip.contains(evt.relatedTarget)) {
-      return;
-    }
-    tip.classList.remove("is-open");
-    if (!tip.matches(":focus-within")) {
-      tip.classList.remove("is-dismissed");
-    }
-  });
-  document.addEventListener("focusout", function (evt) {
-    var tip = tipOf(evt.target);
-    if (!tip || tip.contains(evt.relatedTarget)) {
-      return;
-    }
-    tip.classList.remove("is-open");
-    if (!tip.matches(":hover")) {
-      tip.classList.remove("is-dismissed");
-    }
-  });
-
-  // Escape steps back one thing per press: a shown info tip, an open menu, the
-  // details at the right, then the full screen.
+  // Escape steps back one thing per press: an open menu, the details at the right,
+  // then the full screen.
   document.addEventListener("keydown", function (evt) {
     if (evt.key !== "Escape" || evt.defaultPrevented) {
       return;
     }
-    if (dismissTips()) {
-      evt.preventDefault();
-      return;
-    }
-    var menu = document.querySelector("details.theme[open], details.pop[open]");
+    var menu = document.querySelector("details.pop[open]");
     if (menu) {
       menu.open = false;
       var s = menu.querySelector("summary");

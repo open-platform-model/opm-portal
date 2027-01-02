@@ -378,7 +378,6 @@ class Run:
 
     def frames(self):
         marked = "(nav) => [...document.querySelectorAll(nav + ' [aria-current=page]')].map((e) => e.id)"
-        sheets = "[...document.styleSheets].map((s) => new URL(s.href).pathname)"
         for nav, size in (("#nav", WIDE), ("#nav-bar", {"width": 390, "height": 780})):
             page = self.open(PATH, viewport=size)
             self.need(nav, "navigation")
@@ -386,7 +385,7 @@ class Run:
             page.locator(f'{nav} .entry[href="/"], {nav} .place[href="/"]').click()
             self.until(lambda: page.evaluate("location.pathname") == "/" and page.inner_text("main h1") == "Home", "Home")
             self.until(lambda: page.title().startswith("Home"), "the title of Home")
-            self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(sheets), f"from {nav}: the way to Home keeps the frame ({page.evaluate(sheets)})")
+            self.check(page.evaluate("window.__same") == 1, f"from {nav}: the way to Home keeps the frame")
             self.check(page.evaluate(marked, "#nav") == ["nav-home"] and page.evaluate(marked, "#nav-bar") == ["bar-home"], f"the side and the bar mark Home ({page.evaluate(marked, '#nav')}, {page.evaluate(marked, '#nav-bar')})")
             page.locator(f'{nav} a[href="/installed"]').click()
             self.until(lambda: page.evaluate("location.pathname") == PATH and len(self.rows()) == 7, "Installed")

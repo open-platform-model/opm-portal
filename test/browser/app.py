@@ -85,7 +85,6 @@ WIDTH = "() => Math.max(document.documentElement.scrollWidth, document.body.scro
 BOX = "(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height, shown: getComputedStyle(e).display !== 'none' && r.width > 0}; }"
 LINES = "() => [...document.querySelectorAll('#tree li[data-node]')].map((li) => li.getAttribute('data-node'))"
 FOCUS = "() => { const li = document.activeElement && document.activeElement.closest('#tree li[data-node]'); return li && li.getAttribute('data-node'); }"
-SHEETS = "() => [...document.styleSheets].map((s) => new URL(s.href).pathname)"
 
 # Whether the button that closes the details is in sight and nothing covers it.
 CLOSE_IN_SIGHT = """() => { const e = document.getElementById("details-close"); if (!e) return false; const r = e.getBoundingClientRect();
@@ -414,10 +413,10 @@ class Run:
         page.evaluate("window.__same = 1")
         page.locator('#list tr[data-key="instance/default/podinfo"] a').first.click()
         self.until(lambda: urlsplit(page.url).path == PATH and page.locator("#tree").count() == 1, "the Overview")
-        self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(SHEETS), "from Installed to an app the page is swapped")
+        self.check(page.evaluate("window.__same") == 1, "from Installed to an app the page is swapped")
         page.locator("main nav.tabs a", has_text="Graph").first.click()
         self.until(lambda: page.locator(".shell #graph a.node").count() > 0, "the Graph")
-        self.check(page.evaluate("window.__same") == 1 and "/static/old.css" not in page.evaluate(SHEETS), "from the Overview to the Graph too")
+        self.check(page.evaluate("window.__same") == 1, "from the Overview to the Graph too")
         for tab, part in (("Events", "#events"), ("Logs", "#logs"), ("Conditions", "#conditions"), ("Overview", "#tree")):
             page.locator("main nav.tabs a", has_text=tab).first.click()
             self.until(lambda: page.locator(part).count() == 1, f"the tab {tab}")

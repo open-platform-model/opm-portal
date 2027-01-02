@@ -1361,7 +1361,7 @@ func TestWhatIsLeftOutIsReadAloud(t *testing.T) {
 func TestTheAddressHoldsNothingOfAnOpenPage(t *testing.T) {
 	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
 	p := graphTab(shopPage, "expand", shopComp("cart"))
-	res := s.get(t, refreshed(t, p, url.Values{"first": {shopComp("search")}, "folds": {"1"}}), boostedFrom(t, s, p))
+	res := s.get(t, refreshed(t, p, url.Values{"first": {shopComp("search")}, "folds": {"1"}}), boostedFrom(p))
 	pushed := res.header.Get("HX-Push-Url")
 	got, err := url.Parse(pushed)
 	if err != nil || got.Path == "" {

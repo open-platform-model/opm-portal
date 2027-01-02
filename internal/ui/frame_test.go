@@ -429,15 +429,8 @@ func TestEveryPageHasTheStylesheets(t *testing.T) {
 
 // boostedFrom is a press on a link of the page that stands at path, as the
 // script of that page sends it.
-func boostedFrom(t *testing.T, s *site, path string) func(*http.Request) {
-	t.Helper()
-	body := firstNode(parsed(t, s.get(t, path).body), isTag("body"))
-	frame := attr(body, "data-frame")
-	if frame == "" {
-		t.Fatalf("the page at %s does not name its frame", path)
-	}
+func boostedFrom(path string) func(*http.Request) {
 	return func(r *http.Request) {
-		r.Header.Set(frameHeader, frame)
 		r.Header.Set("HX-Request", "true")
 		r.Header.Set("HX-Boosted", "true")
 		r.Header.Set("HX-Current-URL", "http://"+r.Host+path)
@@ -452,7 +445,7 @@ func TestAMoveStaysAMove(t *testing.T) {
 	s := newSite(t, apitest.F1(t), apitest.AllowAll)
 	pages := []string{"/", "/installed", "/providers", "/catalogs", catalogPage(opmCatalog) + "&tab=users", podinfoPage, podinfoPage + "?tab=graph", podinfoPage + "?node=" + url.QueryEscape(nodePod), "/nope"}
 	for _, from := range pages {
-		press := boostedFrom(t, s, from)
+		press := boostedFrom(from)
 		for _, to := range pages {
 			res := s.get(t, to, press)
 			if got := res.header.Get("HX-Redirect"); got != "" || findByID(parsed(t, res.body), "main") == nil {
@@ -466,11 +459,11 @@ func TestAMoveStaysAMove(t *testing.T) {
 		_, _ = w.Write([]byte(`{"type":"about:blank","title":"Unauthorized","status":401,"code":"unauthenticated"}`))
 	}))
 	for _, page := range []string{"/", "/installed"} {
-		res := out.get(t, page, boostedFrom(t, s, page))
+		res := out.get(t, page, boostedFrom(page))
 		if res.status != http.StatusUnauthorized || !strings.Contains(res.body, "You are not signed in") || res.header.Get("HX-Redirect") != "" {
 			t.Errorf("signed out: GET %s = %d, HX-Redirect %q", page, res.status, res.header.Get("HX-Redirect"))
 		}
-		if got := s.get(t, page, boostedFrom(t, out, page)).header.Get("HX-Redirect"); got != "" {
+		if got := s.get(t, page, boostedFrom(page)).header.Get("HX-Redirect"); got != "" {
 			t.Errorf("signed in again: %s has HX-Redirect %q", page, got)
 		}
 	}
