@@ -79,17 +79,33 @@ var Kinds = []Kind{
 	{schema.GroupVersionKind{Group: opmGroup, Version: "v1alpha1", Kind: "TransformerRegistration"}, "transformerregistrations", false},
 }
 
+// decoded holds the objects of every List file read so far, by path. Hundreds
+// of tests load the same captures, and decoding them took a third of the time.
+var decoded = struct {
+	sync.Mutex
+	lists map[string][]*unstructured.Unstructured
+}{lists: map[string][]*unstructured.Unstructured{}}
+
 // LoadList decodes a List file the way client-go decodes objects (integers
-// as int64), which kstatus requires.
+// as int64), which kstatus requires. Each caller gets copies of its own.
 func LoadList(t testing.TB, path string) []*unstructured.Unstructured {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("reading %s: %v", path, err)
+	decoded.Lock()
+	defer decoded.Unlock()
+	objs, ok := decoded.lists[path]
+	if !ok {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("reading %s: %v", path, err)
+		}
+		if objs, err = decodeList(raw); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		decoded.lists[path] = objs
 	}
-	out, err := decodeList(raw)
-	if err != nil {
-		t.Fatalf("%s: %v", path, err)
+	out := make([]*unstructured.Unstructured, len(objs))
+	for i, o := range objs {
+		out[i] = o.DeepCopy()
 	}
 	return out
 }
