@@ -610,3 +610,18 @@ func TestTheContractNamesTheNewTopics(t *testing.T) {
 		}
 	}
 }
+
+// TestTheTimesThatAreNotGiven: the contract and the documentation of the read API
+// promise these.
+func TestTheTimesThatAreNotGiven(t *testing.T) {
+	var cfg Config
+	cfg.defaultTimes()
+	if cfg.Coalesce != 250*time.Millisecond || cfg.Refresh != 30*time.Second || cfg.ActivityPause != 5*time.Second {
+		t.Errorf("the times are %v, %v and %v, want 250ms, 30s and 5s", cfg.Coalesce, cfg.Refresh, cfg.ActivityPause)
+	}
+	cfg = Config{Coalesce: 1, Refresh: 2, ActivityPause: 3}
+	cfg.defaultTimes()
+	if cfg.Coalesce != 1 || cfg.Refresh != 2 || cfg.ActivityPause != 3 {
+		t.Errorf("times that are given were changed: %+v", cfg)
+	}
+}

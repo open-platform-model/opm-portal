@@ -47,7 +47,7 @@ var typedExplanations = map[string]map[string]Explanation{
 
 // reasonExplanations holds one row per reason the controller writes into a
 // condition, with its text at every condition type without a row of its own,
-// and one per waiting reason that marks a Pod broken.
+// and one per reason that marks a Pod broken.
 // The test suite compares its keys with the controller's reason constants.
 var reasonExplanations = map[string]Explanation{
 	// What the kubelet says of a container that cannot run.
@@ -75,6 +75,12 @@ var reasonExplanations = map[string]Explanation{
 		Title:    "A container cannot start with its settings",
 		Meaning:  "A setting of a container names something that is not there, such as a Secret, a ConfigMap or a key in one.",
 		NextStep: "Read the message for what is missing.",
+	},
+
+	"Unschedulable": {
+		Title:    "A Pod finds no node to run on",
+		Meaning:  "The scheduler found no node that can take the Pod. It tries again.",
+		NextStep: "Read the message for what the nodes lack: room, a label or a toleration.",
 	},
 
 	// Progress and success.

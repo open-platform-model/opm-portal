@@ -644,6 +644,7 @@ components:
           description: "The deciding condition's message, or the portal's note on it, in local mode. Absent in-cluster: the controller does not remove secret values from its text."
           type: string
         since:
+          description: "When the deciding condition took its value. Absent while no condition records this state yet."
           type: string
           format: date-time
         retrying:

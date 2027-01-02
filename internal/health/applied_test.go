@@ -112,6 +112,32 @@ func TestReadApplied_ASuspensionThatIsOver(t *testing.T) {
 	}
 }
 
+// TestReadApplied_AStateHasOnlyATimeOfItsOwn: the time of a condition is not
+// the one of a state that the condition does not record yet.
+func TestReadApplied_AStateHasOnlyATimeOfItsOwn(t *testing.T) {
+	old := cond("Ready", "True", "ReconciliationSucceeded")
+	old["observedGeneration"] = int64(1)
+	for name, tc := range map[string]struct {
+		spec  map[string]any
+		ready map[string]any
+		want  AppliedState
+		timed bool
+	}{
+		"just suspended":     {map[string]any{"suspend": true}, old, AppliedStateSuspended, false},
+		"suspended":          {map[string]any{"suspend": true}, cond("Ready", "False", "Suspended"), AppliedStateSuspended, true},
+		"just taken over":    {map[string]any{"owner": "cli"}, old, AppliedStateManagedExternally, false},
+		"managed by the CLI": {map[string]any{"owner": "cli"}, cond("Ready", "Unknown", "ManagedExternally"), AppliedStateManagedExternally, true},
+		"just changed":       {nil, old, AppliedStateReconciling, false},
+		"applied":            {nil, cond("Ready", "True", "ReconciliationSucceeded"), AppliedStateApplied, true},
+	} {
+		obj := controllerObject("ModuleInstance", tc.spec, tc.ready)
+		obj.SetGeneration(2)
+		if got := ReadApplied(obj); got.State != tc.want || got.Since.IsZero() == tc.timed {
+			t.Errorf("%s: %s since %s, want %s with a time: %t", name, got.State, got.Since, tc.want, tc.timed)
+		}
+	}
+}
+
 func TestReadApplied_Synthetic(t *testing.T) {
 	tests := []struct {
 		name   string

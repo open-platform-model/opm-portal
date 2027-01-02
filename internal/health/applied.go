@@ -80,7 +80,8 @@ type Applied struct {
 	State   AppliedState
 	Reason  string
 	Message string
-	// Since is the deciding condition's last transition.
+	// Since is the deciding condition's last transition; zero where no
+	// condition records this state yet.
 	Since time.Time
 	// Retrying is set on a Failed state the controller is still retrying
 	// (Reconciling=True beside Ready=False).
@@ -113,7 +114,12 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 	notes := appliedNotes(conds)
 
 	if state, ok := deliberateState(u, ready); ok {
-		return fromCondition(state, ready, notes)
+		a := fromCondition(state, ready, notes)
+		if ready.Reason != string(state) {
+			// Somebody just chose it, and the condition is about what was before.
+			a.Since = time.Time{}
+		}
+		return a
 	}
 
 	switch {
@@ -130,17 +136,23 @@ func ReadApplied(u *unstructured.Unstructured) Applied {
 		return a
 	case reconciling.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateReconciling, reconciling, notes)
+	case !hasReady:
+		return Applied{State: AppliedStateUnknown, Message: "no Ready condition yet", Notes: notes}
+	}
+	return readyAlone(u, ready, notes)
+}
+
+// readyAlone is the state where only Ready, which did not fail, has a say.
+func readyAlone(u *unstructured.Unstructured, ready Condition, notes []Condition) Applied {
+	switch {
 	case ready.Status == metav1.ConditionUnknown:
 		return fromCondition(AppliedStateReconciling, ready, notes)
 	case ready.Status == metav1.ConditionTrue && older(u, ready):
 		return notLookedYet(u, ready, notes)
 	case ready.Status == metav1.ConditionTrue:
 		return fromCondition(AppliedStateApplied, ready, notes)
-	case !hasReady:
-		return Applied{State: AppliedStateUnknown, Message: "no Ready condition yet", Notes: notes}
-	default:
-		return fromCondition(AppliedStateUnknown, ready, notes)
 	}
+	return fromCondition(AppliedStateUnknown, ready, notes)
 }
 
 // deliberateState reports a state a person chose: the CLI owns the object,
@@ -202,6 +214,7 @@ func older(u *unstructured.Unstructured, c Condition) bool {
 // reports on it.
 func notLookedYet(u *unstructured.Unstructured, ready Condition, notes []Note) Applied {
 	a := fromCondition(AppliedStateReconciling, ready, notes)
+	a.Since = time.Time{}
 	a.Message = fmt.Sprintf("generation %d not reconciled yet; Ready=%s is for generation %d", u.GetGeneration(), ready.Status, ready.ObservedGeneration)
 	return a
 }

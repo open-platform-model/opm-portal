@@ -55,6 +55,9 @@ type Entry struct {
 
 // Input is everything one instance's health is computed from.
 type Input struct {
+	// Now is the time of the evaluation: a container that crashed again and
+	// again is well once it has run for a while.
+	Now     time.Time
 	Entries []Entry
 	// Children are runtime objects read below inventory workloads
 	// (ReplicaSets, Pods, Jobs). They feed health only through the Pod rule.
@@ -131,7 +134,7 @@ func Evaluate(in Input) Result {
 	objects := make([]ObjectResult, len(in.Entries))
 	byUID := make(map[types.UID]int, len(in.Entries))
 	for i := range in.Entries {
-		objects[i] = evaluateEntry(&in.Entries[i])
+		objects[i] = evaluateEntry(&in.Entries[i], in.Now)
 		if obj := in.Entries[i].Object; objects[i].Access == AccessOK && obj != nil {
 			byUID[obj.GetUID()] = i
 		}
@@ -149,7 +152,7 @@ func Evaluate(in Input) Result {
 	}
 }
 
-func evaluateEntry(e *Entry) ObjectResult {
+func evaluateEntry(e *Entry, now time.Time) ObjectResult {
 	res := ObjectResult{Ref: e.Ref, Access: e.Access, EvaluatedAt: e.EvaluatedAt, Live: e.Live}
 	switch {
 	case e.Ref.isSecret():
@@ -158,7 +161,7 @@ func evaluateEntry(e *Entry) ObjectResult {
 	case e.Access != AccessOK:
 		res.Health = ObjectHealth{State: Unknown, Message: "object could not be read"}
 	default:
-		res.Health = Object(e.Object)
+		res.Health = Object(e.Object, now)
 	}
 	return res
 }
@@ -172,7 +175,7 @@ func propagatePodRule(objects []ObjectResult, inventoryByUID map[types.UID]int, 
 		childByUID[c.GetUID()] = c
 	}
 	for _, pod := range in.Children {
-		broken, ok := brokenPod(pod)
+		broken, ok := brokenPod(pod, in.Now)
 		if !ok {
 			continue
 		}

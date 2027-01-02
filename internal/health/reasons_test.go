@@ -78,10 +78,12 @@ func TestExplain_EveryControllerReasonHasARow(t *testing.T) {
 			t.Errorf("reason %q has an empty meaning", r)
 		}
 	}
-	// The reasons of a Pod that cannot run are the kubelet's.
+	// The reasons of a Pod that cannot run are the kubelet's, and the one of a Pod without
+	// a node is the scheduler's.
 	for r := range brokenWaitingReasons {
 		want[r] = true
 	}
+	want[reasonUnschedulable] = true
 	for r := range reasonExplanations {
 		if !want[r] {
 			t.Errorf("explanation for %q names no reason that the controller or a Pod writes", r)
@@ -104,6 +106,8 @@ var failures = []string{
 	"CatalogUnresolved", "CatalogWrongKind", "ProvidesMismatch", "ProviderMismatch", "BuildIncompatible", "DuplicateClaim",
 	// Of a container that waits.
 	"ErrImagePull", "ImagePullBackOff", "CrashLoopBackOff", "CreateContainerConfigError", "InvalidImageName",
+	// Of a Pod without a node.
+	"Unschedulable",
 }
 
 // TestExplain_AFailureHasATitle: a page that says what is wrong begins with
@@ -417,4 +421,16 @@ func reasonConstants(t *testing.T, path string) []string {
 		}
 	}
 	return out
+}
+
+// TestObjectWords: an object that is not there has a sentence, and a reason that
+// the portal does not know has none, so that it is shown as it is.
+func TestObjectWords(t *testing.T) {
+	for reason, want := range map[string]string{
+		"NotFound": "An object is missing from the cluster", "CrashLoopBackOff": "A container starts and crashes again", "Glowing": "", "": "",
+	} {
+		if got, _ := ObjectWords(reason); got != want {
+			t.Errorf("%q reads %q, want %q", reason, got, want)
+		}
+	}
 }

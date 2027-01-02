@@ -161,14 +161,29 @@ func (k *inventoryKind) watchFor(namespace string) *watch {
 }
 
 // lookup reads one inventory object from the kind's informer, or from its
-// poller when the kind is not watched in the object's namespace.
+// poller when the kind is not watched in the object's namespace. The informers
+// hold only what has the label of an instance, so an object that they do not
+// hold is read by its name before it counts as missing: somebody can have taken
+// the label off, or applied the object again without it.
 func (m *Model) lookup(ctx context.Context, k *inventoryKind, ref health.Ref) heldObject {
 	if w := k.watchFor(ref.Namespace); w != nil {
 		if !w.synced() {
 			return heldObject{access: health.AccessNotReadable}
 		}
-		obj, _ := w.get(ref.Namespace, ref.Name)
-		return heldObject{object: obj, access: health.AccessOK, evaluatedAt: m.cfg.Now(), live: true}
+		now := m.cfg.Now()
+		if obj, ok := w.get(ref.Namespace, ref.Name); ok {
+			return heldObject{object: obj, access: health.AccessOK, evaluatedAt: now, live: true}
+		}
+		p := m.pollerFor(k)
+		if p == nil {
+			return heldObject{access: health.AccessNotReadable, evaluatedAt: now}
+		}
+		held := p.read(ctx, m, ref.Namespace, ref.Name)
+		if held.access == health.AccessOK && held.object == nil {
+			// Once it is made, the informer has it.
+			held.live, held.evaluatedAt = true, now
+		}
+		return held
 	}
 	p := m.pollerFor(k)
 	if p == nil {

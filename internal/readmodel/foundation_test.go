@@ -60,10 +60,11 @@ func TestNewRefusesAnIncompleteConfig(t *testing.T) {
 func TestStripKeepsHealth(t *testing.T) {
 	objs := loadF1(t)
 	objs = append(objs, loadList(t, applyFailedSample)...)
+	now := time.Now()
 	for _, o := range objs {
 		stripped := o.DeepCopy()
 		strip(stripped)
-		before, after := health.Object(o), health.Object(stripped)
+		before, after := health.Object(o, now), health.Object(stripped, now)
 		if before != after {
 			t.Errorf("%s %s/%s: health %+v before stripping, %+v after", o.GetKind(), o.GetNamespace(), o.GetName(), before, after)
 		}
