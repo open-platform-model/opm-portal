@@ -27,7 +27,13 @@ Vendored files live in `internal/ui/static/vendor/`. Each has its SHA-256 in `CH
 
 Upgrade one asset by replacing the file, its `CHECKSUMS` line and the name the layout template loads, all in one diff. A partial upgrade fails the tests.
 
-The portal has no frontend build step. CSS is hand-written.
+The portal has no frontend build step.
+
+## The look
+
+The look is Loom's design system in the theme Graphite (`docs/DESIGN.md`, D19). `static/vendor/loom/` holds its stylesheet, letters and icons as copies from one commit of loom-design, which its `CHECKSUMS` names. Nobody edits them: change the look in loom-design, then copy. The icons that Loom does not have come from Lucide, in `static/vendor/lucide/`.
+
+`static/portal.css` holds what the portal needs beside them. It names colours only by the variables of `loom.css`, and a test holds that. Use a class of Loom before you write one. A state is always the template `standing`: a circle with its word.
 
 ## Pages and goldens
 

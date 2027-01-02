@@ -28,30 +28,32 @@ Loom's `state.js` writes colours into style attributes, which the page policy fo
 and `portal.css` gives the colours by `data-state`. A copy of `state.js` under `testdata/loom/`
 holds the shapes in a test.
 
-### Two frames while the change is built
+### One frame
 
-A page that is rebuilt uses the template `layout`, `loom.css` and `portal.css`. Any other uses
-`layout-old` and `old.css`. A boosted link from one frame to the other gets `HX-Redirect`, so the
-browser loads the page whole. The open page names its frame in the header `OPM-Portal-Frame`. Its
-address does not tell it, because the sign-in page can stand at any address. The last section removes the old frame.
+The change was built page by page, and for that time the portal held two frames and two stylesheets. Now
+there is one of each: `layout.html` and `portal.css`, over the copy of `loom.css`.
 
 ### One group for each app
 
-Each app is in the first group that fits: something is wrong, not known, on its way, suspended, all
-is well. The function that decides this is the one source for the order of Installed, its filter
+Each app is in the first group that fits: something is wrong, not known, on its way, changed by
+hand, suspended, all is well. The function that decides this is the one source for the order of Installed, its filter
 State and the counts of Home.
 
 | Group | When |
 | --- | --- |
-| wrong | Controller is Failed or Stalled, Health is Degraded or Missing, or a claim is refused |
+| wrong | Controller is Failed or Stalled, Health is Degraded or Missing, a claim is refused, or the controller gave up undoing a change by hand |
 | unknown | Controller or Health is unknown, an object that counts for Health could not be read, or a claim that the reader may not read or whose verdict is unknown |
-| working | Controller is Reconciling, Health is Progressing, or a claim is pending |
+| working | Controller is Reconciling, Health is Progressing, a claim is pending, or it waits for another package |
+| changed | somebody changed an object by hand |
 | suspended | Controller is Suspended |
 | fine | everything else |
 
+Before anything of an app was applied, nobody can know its Health. So a first run is on its way and a
+suspended app is suspended, and neither is unknown.
+
 ### The filter State
 
-One field takes the place of the two fields Applied and Health. Its values are the five groups, then
+One field takes the place of the two fields Applied and Health. Its values are the groups, then
 the words of each state with the name of the state before them: `state=wrong`,
 `state=controller:Failed`, `state=health:Degraded`. The parameters `applied`, `health` and
 `provider` of old links still filter. They have no field, so each shows as a chip that can be removed.

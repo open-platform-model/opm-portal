@@ -121,4 +121,4 @@ In local mode, the portal's front door answers some requests before the read API
 | 403 | A `GET /launch` whose token is missing, wrong or already used, from a browser without the session. A browser with the session is sent on whatever the token. |
 | 405 | A `/launch` request with a method other than `GET`. |
 
-A `GET /launch` that is not refused answers `200` with the Platform page, under the new session; its script then moves the browser once to `/`. A request without the session cookie reaches the read API and is answered with `unauthenticated`.
+A `GET /launch` that is not refused answers `200` with Home, under the new session; its script then moves the browser once to `/`. A request without the session cookie reaches the read API and is answered with `unauthenticated`.

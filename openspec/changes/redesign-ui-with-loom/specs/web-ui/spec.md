@@ -168,6 +168,11 @@ Suspended, and All is well for everything else.
 - **WHEN** a package waits for another one, and nothing of it was applied so far
 - **THEN** it is in the group "On its way", although its Health is not known
 
+#### Scenario: A package suspended before its first install
+
+- **WHEN** a package is suspended, and nothing of it was applied so far
+- **THEN** it is in the group Suspended, although its Health is not known
+
 #### Scenario: An object that the reader may not read
 
 - **WHEN** the objects of an app that the reader may read are Healthy, and it may not read another one
@@ -1298,7 +1303,97 @@ Events of an app and its count SHALL follow the events of the app and of every o
 - **WHEN** the tab Events of podinfo is open and one of its Pods gets a new event
 - **THEN** the event stands in the table without a reload, and the count follows
 
+### Requirement: Text and signs can be told from their ground
+Text SHALL have a contrast ratio of at least 4.5:1 against what it stands on, and the line of a field and the
+lines of a circle at least 3:1, in the light and in the dark mode. A test SHALL compute the ratios from the colours of
+the copied stylesheet. Where the system forces its own colours, a state SHALL still be told by its shape and its word.
+Source: WCAG 2.2 AA, portal:D19.
+
+#### Scenario: A colour that cannot be read
+
+- **WHEN** a new copy of Loom's stylesheet brings a text colour below 4.5:1 on its ground
+- **THEN** the UI's test suite fails and names the pair and the mode
+
+### Requirement: An open family stands in a frame
+The boxes of an open family of configuration SHALL stand inside one frame, apart from the other boxes.
+
+#### Scenario: The roles of cert-manager
+
+- **WHEN** a browser opens the Graph tab of `cert-manager/cert-manager` with its family RBAC open
+- **THEN** one frame holds the objects of this family, and no other box
+
 ## MODIFIED Requirements
+
+### Requirement: Pages do not animate in
+
+No element SHALL animate when a page loads or a tab opens, whatever the user's motion preference.
+Source: the owner's decision of 2026-10-11, portal:D19.
+
+#### Scenario: A page loads
+
+- **WHEN** `/installed` loads with motion allowed
+- **THEN** no animation runs on any element inside `main`
+
+#### Scenario: No entrance rule remains
+
+- **WHEN** the stylesheet of the portal is checked
+- **THEN** the line of a slow request is the only thing in it that is animated
+
+### Requirement: A request open for a second shows a loading bar
+
+Once any request that the page script's htmx sends has been open for 1 second, the page SHALL
+show a 3 px line along its upper edge, still under `prefers-reduced-motion`. The line
+SHALL end when no such request is open. A request that ends in an error, an abort or a timeout
+SHALL end like a success, and a second end event of one request SHALL change nothing. The stream's
+background refreshes SHALL not show the line.
+
+#### Scenario: A request that ends in under a second
+
+- **WHEN** a boosted navigation answers in 300 ms
+- **THEN** no line appears
+
+#### Scenario: Two requests overlap
+
+- **WHEN** a request for the details and a boosted navigation are open and the first one ends first
+- **THEN** the line stays until the navigation ends
+
+#### Scenario: A request fails
+
+- **WHEN** a request that has shown the line ends in a server error
+- **THEN** the line is gone and the page shows its error
+
+#### Scenario: A refresh from the stream
+
+- **WHEN** a followed topic changes and the page re-renders its regions in the background for
+  4 seconds
+- **THEN** no line appears
+
+### Requirement: The red family marks only failures
+
+Red SHALL stand only for what is degraded, missing, failed, stuck or refused, for Warning events, and for a
+lost stream. Reasons, versions, kinds and other decoration SHALL not use it. A condition SHALL be shown by its
+`tone`, never by its status alone. Source: portal:D3:R1/R5/R6/R8, portal:D2:R3.
+
+#### Scenario: Decoration is not red
+
+- **WHEN** a page shows a reason, a version or a kind
+- **THEN** it does not use red
+
+#### Scenario: A condition is coloured by its tone
+
+- **WHEN** a page shows a condition
+- **THEN** its circle follows its `tone`, not its status alone
+
+### Requirement: Escape steps back one thing per press
+
+Escape SHALL step back one thing per press: an open menu, the details at the right, the full screen of the graph.
+Source: portal:D4:R5.
+
+#### Scenario: Escape steps back
+
+- **WHEN** the user has the graph in full screen, the details of an object open and a menu open, and presses
+  Escape three times
+- **THEN** the first press closes the menu, the second the details, and the third leaves full screen
 
 ### Requirement: The theme is chosen per browser
 
@@ -2331,3 +2426,78 @@ their place.
 
 **Reason**: The cards of the page of an app are gone. A calm part of the Overview tells each note.
 **Migration**: "The Overview tells calmly what is no fault".
+
+### Requirement: Applied and health are two badges, never one
+
+**Reason**: A state is a circle and a word now. The two are still never one.
+**Migration**: "A state is a circle with a word", "Controller and Health have one word for each state".
+
+### Requirement: A badge stands where visible text names its axis
+
+**Reason**: There are no badges. Each state has its name before it or above it.
+**Migration**: "A state is a circle with a word", "Controller and Health have one word for each state".
+
+### Requirement: The applied badge reads the controller's state words
+
+**Reason**: The states have words of their own, the same on every page.
+**Migration**: "Controller and Health have one word for each state".
+
+### Requirement: A partial or stale health is marked apart
+
+**Reason**: The words "partial" and "not live" stand beside the state, without a hatch.
+**Migration**: "A state is a circle with a word", "Controller and Health have one word for each state".
+
+### Requirement: Muted text meets WCAG 2.2 AA contrast in both themes
+
+**Reason**: The colours are Loom's.
+**Migration**: "Text and signs can be told from their ground".
+
+### Requirement: Text inputs and selects have a boundary of at least 3:1
+
+**Reason**: The fields are Loom's.
+**Migration**: "Text and signs can be told from their ground".
+
+### Requirement: Tone ink and link colours meet the same contrast floor
+
+**Reason**: There are no tones with an ink and a tint.
+**Migration**: "Text and signs can be told from their ground".
+
+### Requirement: Pages share one flat look
+
+**Reason**: The look is Loom's.
+**Migration**: "The look is Loom's design system, unchanged".
+
+### Requirement: Pages share one type scale and link colour
+
+**Reason**: The letters and their sizes are Loom's.
+**Migration**: "The look is Loom's design system, unchanged".
+
+### Requirement: Every colour is a token in both themes
+
+**Reason**: The colours are the variables of Loom's stylesheet.
+**Migration**: "The look is Loom's design system, unchanged".
+
+### Requirement: An info tip can be dismissed, hovered and opened by tap
+
+**Reason**: What stood in a tip stands on the page in words, so there are no tips.
+**Migration**: None.
+
+### Requirement: Badges, the state block and the info tip keep a border in forced-colours mode
+
+**Reason**: There are no badges, state blocks or tips.
+**Migration**: "Text and signs can be told from their ground".
+
+### Requirement: An open configuration group is drawn inside a dotted frame
+
+**Reason**: The line of the family itself folds it, so the frame needs no header and no control.
+**Migration**: "An open family stands in a frame", "A line opens and folds in place".
+
+### Requirement: The status block names why Ready is not True
+
+**Reason**: Home takes its place.
+**Migration**: "Home names everything that is wrong", "Home tells the state of the Platform".
+
+### Requirement: Unfulfilled provider contracts show as information
+
+**Reason**: The page Catalogs takes its place.
+**Migration**: "Catalogs names what no provider brings".

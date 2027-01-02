@@ -31,14 +31,14 @@ task build
 
 `serve` prints one link, `Open this link once to sign in: http://127.0.0.1:7878/launch?token=...`,
 and with `--open` opens it in your default browser. The link works once: it trades its token for
-a session cookie and answers with the Platform page. Stop the portal with Ctrl-C; restart it for
+a session cookie and answers with Home. Stop the portal with Ctrl-C; restart it for
 a new link.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--kubeconfig` | `$KUBECONFIG`, then `~/.kube/config` | the kubeconfig to read the cluster with |
 | `--context` | the current context | the kubeconfig context |
-| `--addr` | `127.0.0.1:7878` | the address to listen on; only loopback addresses are accepted. The fixed default keeps the browser's theme and filters across restarts. When the port is taken, `serve` stops before reading the kubeconfig; pass another port, or `127.0.0.1:0` for a free one |
+| `--addr` | `127.0.0.1:7878` | the address to listen on; only loopback addresses are accepted. The fixed default keeps the browser's mode and filters across restarts. When the port is taken, `serve` stops before reading the kubeconfig; pass another port, or `127.0.0.1:0` for a free one |
 | `--namespaces` | all | read ModuleInstances and ModulePackages only in these namespaces, for users who cannot list them cluster-wide |
 | `--open` | off | open the link in the default browser |
 
@@ -71,7 +71,7 @@ and the node's `/var/log/pods` keep copies, and anyone who may patch the Deploym
 token with a rollout restart: open the link right after deploying (a spent token is useless) and
 keep log, port-forward and patch access in `opm-portal` to the people meant to use it.
 
-The role also lists EndpointSlices, so the Service panel can show a ready count of endpoints. In
+The role also lists EndpointSlices, so the details of a Service can show a ready count of endpoints. In
 this mode, whoever holds the launch token sees that count for every inventory Service, whether or
 not they may list EndpointSlices themselves.
 
@@ -85,14 +85,15 @@ with `get`, `list` and `watch` on them to the `opm-portal-reader` ClusterRole in
 
 | Page | Shows |
 | --- | --- |
-| every page | a header naming the kubeconfig context, the user the portal reads as and the Kubernetes version, the live mark, and a Light, Dark or System theme menu |
-| `/` Platform | identity and the controller version, the status with its `Ready` and `ContractsFulfilled` reasons (unfulfilled contracts are information, not a failure), counts of what is installed by health and applied state that open Installed filtered, a **Providers** tab (each registration, its catalog, what it provides, the instance or package holding it, *accepted* and *active* apart, the verdict) and a **Catalogs** tab (subscribed, from a provider, or claimed only), conditions, and the recent events of the Platform and its providers |
-| `/installed` | every ModuleInstance and ModulePackage you may list in one table, filterable by search, kind, provider, uses, namespace, health, applied state, owner and module; filters stay in the address and your browser remembers them per cluster context. `/instances` and `/packages` redirect here |
-| `/instances/<ns>/<name>`, `/packages/<ns>/<name>` | cards for identity (with the applier ServiceAccount, and a package's interval and revision), **Applied** (reason, Reconciling, warnings of the last hour, one dot per recorded attempt, the history) and **Health** (counts by reason), then tabs: **Graph** (hover cards, spotlight, zoom, full screen, groups), **Resources** (objects and what the cluster made below them, filterable by reason), **Events**, **Logs** per container and **YAML** of any object; a **Provider** card and tab when the inventory holds a TransformerRegistration |
-| `/catalog?path=<catalog>` | one catalog as the Platform records it: origin, source, whether it resolved and why not, the registrations claiming it with their holders, recent events |
+| every page | a side with the cluster (its menu names the context, the cluster entry and the Kubernetes version), the pages, and who the portal reads as, with Light, Dark or As the computer; on a phone the pages stand in a bar at the lower edge |
+| `/` Home | what is wrong, each in a sentence with a button that opens it; how many apps are in which group, each count opening Installed with these apps; the Platform; what the controller recorded lately |
+| `/installed` | every ModuleInstance and ModulePackage you may list in one table, what is wrong first, filterable by name, state, namespace, module and more; the filters stay in the address and your browser remembers them per cluster context. `/instances` and `/packages` redirect here |
+| `/instances/<ns>/<name>`, `/packages/<ns>/<name>` | the two states, what is wrong in a sentence, and the tree of what the app is made of, with the details of each object (facts, events, YAML) at the right; then the tabs **Graph**, **Events**, **Logs**, **Conditions**, **Provider** when the app holds a claim, and **Versions** when it records earlier ones |
+| `/providers` | each claim with its catalog, the app that holds it and the verdict of the controller |
+| `/catalogs`, `/catalog?path=<catalog>` | the catalogs of the Platform and the contracts that no provider brings; one catalog with its contents, links to its documentation, and the apps that use it |
 
-Applied and Health are never merged: an instance whose rollout is broken shows **Applied** and
-**Degraded** side by side. Anything you may not read shows **locked**, with nothing about it
+**Controller** and **Health** are never merged: an instance whose rollout is broken shows Applied and
+Degraded side by side. Anything you may not read shows **locked**, with nothing about it
 beyond what the read API says. Events are recent activity: Kubernetes keeps them for about an
 hour. Pages update live over one stream per browser tab, and need no script to read (logs and
 live updates do).
