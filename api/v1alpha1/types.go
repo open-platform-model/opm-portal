@@ -265,8 +265,8 @@ type Instance struct {
 	History            []HistoryEntry `json:"history"`
 	LastApplied        Digests        `json:"lastApplied"`
 	Components         []Component    `json:"components"`
-	// Revisions are the versions the controller records, newest first;
-	// absent when it records none.
+	// Revisions are the versions that status.revisions records, newest
+	// first; absent when it records none.
 	Revisions []Revision `json:"revisions,omitempty"`
 }
 
@@ -279,7 +279,7 @@ const (
 	RestoreTooLarge      = "TooLarge"
 )
 
-// Revision is one version of an app that the controller applied. It never
+// Revision is one version of an app that was applied. It never
 // carries the settings of that version.
 type Revision struct {
 	Revision  int64      `json:"revision"`

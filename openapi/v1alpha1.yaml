@@ -357,7 +357,8 @@ paths:
         package:...>. Each topic carries one document, the one its GET returns: Platform,
         InstanceList, Instance, PackageList, Package or EventList, rendered for the caller. An
         activity: topic carries the events of the app and of everything below it, as its events
-        resource gives them with scope=all, read at most once in 5 seconds. A
+        resource gives them with scope=all. For those who follow it already they
+        are read at most once in 5 seconds. A
         registration's change reaches the instance and package topics, and the lists, of the
         owners whose inventory holds it, so their providerOf follows it;
         a change to an owner that holds or held a registration reaches platform, so heldBy
@@ -955,7 +956,7 @@ components:
           items:
             $ref: '#/components/schemas/Component'
         revisions:
-          description: "The versions the controller recorded in status.revisions, newest first; absent when it recorded none."
+          description: "The versions that status.revisions records, newest first; absent when it records none."
           type: array
           items:
             $ref: '#/components/schemas/Revision'

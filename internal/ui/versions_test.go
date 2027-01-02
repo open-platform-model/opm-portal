@@ -189,8 +189,16 @@ func TestWhetherOneCanGoBack(t *testing.T) {
 	}
 }
 
+// broughtBack is r as the way back to the version with the number from.
+func broughtBack(r v1.Revision, from int64) v1.Revision {
+	r.RestoredFrom = from
+	return r
+}
+
 // TestTheCommandToGoBack: for the newest version before the one that runs that
-// was healthy and that one can go back to. Without one there is no command.
+// was healthy and that one can go back to. Without one there is no command. A
+// version that somebody went back from is none, and neither is the one that
+// runs again.
 func TestTheCommandToGoBack(t *testing.T) {
 	runs := version(4, "v4", 1, true, v1.RestoreExact)
 	for name, tc := range map[string]struct {
@@ -203,6 +211,15 @@ func TestTheCommandToGoBack(t *testing.T) {
 		"none was healthy":       {[]v1.Revision{runs, version(3, "v3", 2, false, v1.RestoreExact)}, ""},
 		"none can be restored":   {[]v1.Revision{runs, version(3, "v3", 2, true, v1.RestoreTooLarge), version(2, "v2", 3, true, "")}, ""},
 		"only the one that runs": {[]v1.Revision{runs}, ""},
+		"3 was left for 1, 2 would do": {[]v1.Revision{broughtBack(runs, 1), version(3, "v3", 2, true, v1.RestoreExact),
+			version(2, "v2", 3, true, v1.RestoreExact), version(1, "v1", 4, true, v1.RestoreExact)}, "opm instance rollback podinfo 2 -n default"},
+		"3 was left for 2, which runs": {[]v1.Revision{broughtBack(runs, 2), version(3, "v3", 2, true, v1.RestoreExact),
+			version(2, "v2", 3, true, v1.RestoreExact)}, ""},
+		"3 is 1 again, and 2 was left": {[]v1.Revision{runs, broughtBack(version(3, "v1", 2, true, v1.RestoreTooLarge), 1),
+			version(2, "v2", 3, true, v1.RestoreExact), version(1, "v1", 4, true, v1.RestoreExact)}, "opm instance rollback podinfo 1 -n default"},
+		"2 was left, and brought again after that": {[]v1.Revision{version(5, "v5", 1, true, v1.RestoreExact), broughtBack(version(4, "v2", 2, false, v1.RestoreExact), 2),
+			broughtBack(version(3, "v1", 3, false, v1.RestoreExact), 1), version(2, "v2", 4, true, v1.RestoreExact), version(1, "v1", 5, false, v1.RestoreExact)}, "opm instance rollback podinfo 2 -n default"},
+		"nobody knows what came after 2": {[]v1.Revision{broughtBack(runs, 1), version(2, "v2", 3, true, v1.RestoreExact)}, "opm instance rollback podinfo 2 -n default"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := withVersions(t, tc.versions...)

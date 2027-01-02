@@ -72,7 +72,7 @@ inventory or of a runtime child below one, SHALL reach them.
 The stream SHALL serve `activity:instance:<namespace>/<name>` and `activity:package:<namespace>/<name>` with the document that the events
 resource of this app gives for `scope=all`, under the reads that the `events:` topic of the app needs. The document SHALL be made for each
 subscriber, and read again at each refresh and when the app or an object below it changes, but at most once in 5 seconds for all who follow
-it. No other object SHALL have such a topic.
+it already. No other object SHALL have such a topic.
 
 #### Scenario: A new event of a Pod
 

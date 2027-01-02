@@ -164,29 +164,32 @@ func prunesMeans(t *testing.T, kind string, spec, report any) *html.Node {
 }
 
 // TestTheDetailsSayWhatPrunesMeans: whether the objects go with the app, and
-// what stays in any case. Only a controller that reports its decision knows the
+// what stays all the same. Only a controller that reports its decision knows the
 // mark that keeps one object.
 func TestTheDetailsSayWhatPrunesMeans(t *testing.T) {
-	alwaysStays := []string{"volumes", "dataPolicy", "Delete", "Namespaces", "CRDs"}
+	// With no nothing is deleted, so dataPolicy has nothing to say.
+	stays := []string{"volumes", "dataPolicy", "Delete", "Namespaces", "CRDs"}
 	for name, tc := range map[string]struct {
 		kind         string
 		spec, report any
 		goes, keep   bool
 	}{
 		"a package, yes":                    {"ModulePackage", nil, decision(true, "Namespace"), true, true},
-		"a package, no":                     {"ModulePackage", nil, decision(false, "Namespace"), false, true},
-		"the decision counts, not the spec": {"ModulePackage", true, decision(false, "Namespace"), false, true},
+		"a package, no":                     {"ModulePackage", nil, decision(false, "Namespace"), false, false},
+		"the decision counts, not the spec": {"ModulePackage", true, decision(false, "Namespace"), false, false},
 		"an instance, yes":                  {"ModuleInstance", nil, decision(true, "Spec"), true, true},
-		"an instance, no":                   {"ModuleInstance", nil, decision(false, "Default"), false, true},
+		"an instance, no":                   {"ModuleInstance", nil, decision(false, "Default"), false, false},
 		"an older controller, yes":          {"ModulePackage", true, nil, true, false},
 		"an older controller, no":           {"ModulePackage", false, nil, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			side := prunesMeans(t, tc.kind, tc.spec, tc.report)
-			says(t, "the details", side, alwaysStays...)
 			words := wordsOf(side)
+			says(t, "the details", side, "new version")
 			if tc.goes {
-				says(t, "the details", side, "new version")
+				says(t, "the details", side, stays...)
+			} else {
+				saysNot(t, "the details", side, "dataPolicy")
 			}
 			if re := map[bool]*regexp.Regexp{true: objectsGo, false: objectsStay}[tc.goes]; !re.MatchString(words) {
 				t.Errorf("the details do not say whether the objects are deleted (%v): %s", tc.goes, words)

@@ -1445,10 +1445,13 @@ it, because it writes nothing (D1).
   reads "Undo failed".
 - R3: A package that waits for another one counts as on its way, and its page leads to the other
   one where the message names it.
-- R4: Who suspends an app is named: the app itself, its namespace, or both.
+- R4: Who suspends an app is named: the app itself, its namespace, or both. A word of the controller
+  about a suspension that is older than the spec of the app does not count, so nobody who resumed an
+  app is sent to its namespace.
 - R5: "Prunes" shows the value that counts and who decided it, as the controller wrote it.
 - R6: The tab Versions never shows the settings of a version (D8:R7) and says so. It offers the
-  command only for a version that was healthy and that the controller can restore.
+  command only for a version that was healthy and that can be built again, as `opm` chooses it: never
+  for the one that runs, and never for one that somebody went back from.
 
 **Alternatives considered:**
 

@@ -183,7 +183,7 @@ func ownerFacts(v *ownerView) []fact {
 }
 
 // prunesMeaning says what the value of "Prunes" means: whether the objects are
-// deleted with the app, and what stays in any case. The mark that keeps one
+// deleted with the app, and what stays all the same. The mark that keeps one
 // object is known only to a controller that reports its decision.
 func prunesMeaning(v *ownerView) string {
 	if v == nil {
@@ -203,10 +203,10 @@ func prunesMeaning(v *ownerView) string {
 	if spec == nil {
 		return ""
 	}
-	out := "Prunes is no: when the app is deleted, its objects stay, and so do those that a new version no longer has."
-	if *spec {
-		out = "Prunes is yes: OPM deletes the objects of the app with it, and those that a new version no longer has."
+	if !*spec {
+		return "Prunes is no: when the app is deleted, its objects stay, and so do those that a new version no longer has."
 	}
+	out := "Prunes is yes: OPM deletes the objects of the app with it, and those that a new version no longer has."
 	out += " Volumes stay unless spec.dataPolicy is Delete. Namespaces and CRDs always stay"
 	if decided != nil {
 		out += ", and so does an object with the annotation " + keepAnnotation

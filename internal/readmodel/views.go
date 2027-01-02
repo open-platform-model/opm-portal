@@ -116,12 +116,12 @@ type InstanceDetail struct {
 	History            []HistoryEntry
 	LastApplied        Digests
 	Components         []Component
-	// Revisions are the versions the controller records, newest first; none
-	// when it records none.
+	// Revisions are the versions that status.revisions records, newest first;
+	// none when it records none.
 	Revisions []Revision
 }
 
-// Revision is one version of an app that the controller applied. It never
+// Revision is one version of an app that was applied. It never
 // carries the settings of that version.
 type Revision struct {
 	Revision  int64

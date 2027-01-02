@@ -1187,7 +1187,8 @@ manages SHALL have none of them.
 ### Requirement: The Overview says who suspends an app
 Where the app itself does not ask for it, its namespace suspends it. Then the Controller state SHALL read "Suspended by the
 namespace", and the part SHALL say "The namespace <name> suspends this app" and name the annotation to take off. Where the app asks for it,
-the part SHALL say "This app is suspended" and name `spec.suspend`. Where the message names both, the part SHALL name both.
+the part SHALL say "This app is suspended" and name `spec.suspend`. Where the message names both, the part SHALL name both. A message that
+is not about the suspension SHALL be left out, because the controller has not looked since.
 
 #### Scenario: The namespace suspends the app
 
@@ -1198,6 +1199,11 @@ the part SHALL say "This app is suspended" and name `spec.suspend`. Where the me
 
 - **WHEN** it has `spec.suspend: true` and the message names the annotation too
 - **THEN** the part says that both have to go before the app goes on
+
+#### Scenario: The app was just resumed
+
+- **WHEN** `Ready=False/Suspended` is of an older generation than the instance, which has no `spec.suspend` any more
+- **THEN** the head reads "Applying", and nothing says that the namespace suspends the app
 
 ### Requirement: A package that waits leads to the other one
 For a package that waits with `DependenciesNotReady` or `DependencyNotHealthy`, the Controller state SHALL read "Waiting", and the part SHALL
@@ -1246,8 +1252,8 @@ name, the default of the controller, or any other word as written, marked as not
 
 ### Requirement: The details of an app say what "Prunes" means
 The details of the app itself SHALL say what its value of "Prunes" means: with "yes", that the controller deletes its objects with the app and those that a
-new version no longer has; with "no", that they stay. They SHALL say that volumes stay unless `dataPolicy` is `Delete`, and that Namespaces and CRDs always
-stay, and, only beside a decision of the controller, objects marked `opmodel.dev/keep` too. Source: portal:D2:R2.
+new version no longer has; with "no", that they stay. With "yes" they SHALL say that volumes stay unless `dataPolicy` is `Delete`, and that Namespaces and CRDs
+always stay, and, only beside a decision of the controller, objects marked `opmodel.dev/keep` too. Source: portal:D2:R2.
 
 #### Scenario: An app with a decision
 
@@ -1288,6 +1294,21 @@ portal does not know, it SHALL say "Not known". Below, the page SHALL show the c
 
 - **WHEN** no earlier version is healthy and `Exact`
 - **THEN** the page shows no command
+
+### Requirement: The command never leads to a version that was left
+The command on the tab Versions SHALL pass over the version that runs, and a version that somebody went back from, also where it stands in the list more than
+once: two entries are the same version where one was restored from the other, and the last time that it ran decides. Without another version there SHALL be
+no command.
+
+#### Scenario: Somebody went back from the newest one
+
+- **WHEN** version 4 runs and was restored from 1, and 3 and 2 were healthy and are `Exact`
+- **THEN** the command names 2, because somebody went back from 3
+
+#### Scenario: Only the one that was left
+
+- **WHEN** version 4 runs and was restored from 2, and there is only 3 besides
+- **THEN** there is no command
 
 ### Requirement: Packages and the events of objects follow live
 Installed, Home and the number in the side SHALL follow the packages as they follow the instances, each list only where the reader may read it. The tab

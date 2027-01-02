@@ -7,15 +7,14 @@ import (
 	v1 "github.com/open-platform-model/opm-portal/api/v1alpha1"
 )
 
-// The tab Versions of an instance: what the controller applied before, and how
-// to go back to it. Nothing here shows the settings of a version, because they
+// The tab Versions of an instance: what was applied before, and how to go back
+// to it. Nothing here shows the settings of a version, because they
 // can hold passwords.
 
 // versionsTab is the table, the newest version first.
 type versionsTab struct {
 	Rows []versionRow
-	// Command brings back the newest version before this one that was healthy,
-	// empty where there is none.
+	// Command brings back the version that goBackTo names, empty without one.
 	Command string
 }
 
@@ -38,14 +37,52 @@ func versionsOf(v *ownerView) *versionsTab {
 	t := &versionsTab{}
 	for i, r := range v.Instance.Revisions {
 		t.Rows = append(t.Rows, versionRow{Revision: r, Runs: i == 0, Back: wayBackTo(&r)})
-		if i > 0 && t.Command == "" && r.HealthyAt != nil && r.Restore == v1.RestoreExact {
-			t.Command = "opm instance rollback " + v.Name + " " + strconv.FormatInt(r.Revision, 10) + " -n " + v.Namespace
-		}
+	}
+	if n := goBackTo(v.Instance.Revisions); n != 0 {
+		t.Command = "opm instance rollback " + v.Name + " " + strconv.FormatInt(n, 10) + " -n " + v.Namespace
 	}
 	return t
 }
 
-// wayBackTo puts the word of the controller for a restore into the words of the
+// goBackTo is the number of the newest version that was healthy and that can be
+// built again, without the one that runs and without those that somebody went
+// back from: the command must not lead forward to what was just left. It chooses
+// as opm does without a number, 0 for none. The portal does not know the
+// settings of a version, so two versions are the same only where one brought the
+// other back.
+func goBackTo(list []v1.Revision) int64 {
+	// same is the first version that each one is the same as. An older version
+	// comes later in the list and has the smaller number.
+	same := map[int64]int64{}
+	for i := len(list) - 1; i >= 0; i-- {
+		n, from := list[i].Revision, list[i].RestoredFrom
+		switch first, known := same[from]; {
+		case from == 0:
+			same[n] = n
+		case known:
+			same[n] = first
+		default:
+			same[n] = from
+			same[from] = from
+		}
+	}
+	// passed says of each version met so far whether it is passed over. The last
+	// time that it ran decides: whoever applied it again after they left it
+	// wanted it.
+	passed := map[int64]bool{}
+	for i, r := range list {
+		first := same[r.Revision]
+		if _, met := passed[first]; !met {
+			passed[first] = i == 0 || list[i-1].RestoredFrom != 0 && list[i-1].Revision == r.Revision+1
+		}
+		if !passed[first] && r.HealthyAt != nil && r.Restore == v1.RestoreExact {
+			return r.Revision
+		}
+	}
+	return 0
+}
+
+// wayBackTo puts the recorded word for a restore into the words of the
 // page. A word that the portal does not know is shown and never means yes.
 func wayBackTo(r *v1.Revision) wayBack {
 	const no = "Not possible"
