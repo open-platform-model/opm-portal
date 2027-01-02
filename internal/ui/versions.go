@@ -46,10 +46,10 @@ func versionsOf(v *ownerView) *versionsTab {
 
 // goBackTo is the number of the newest version that was healthy and that can be
 // built again, without the one that runs and without those that somebody went
-// back from: the command must not lead forward to what was just left. It chooses
-// as opm does without a number, 0 for none. The portal does not know the
-// settings of a version, so two versions are the same only where one brought the
-// other back.
+// back from: the command must not lead forward to what was just left. 0 is for
+// none. opm without a number also compares the settings of the versions. The
+// portal does not know them, so here two versions are the same only where one
+// brought the other back.
 func goBackTo(list []v1.Revision) int64 {
 	// same is the first version that each one is the same as. An older version
 	// comes later in the list and has the smaller number.

@@ -1295,7 +1295,7 @@ portal does not know, it SHALL say "Not known". Below, the page SHALL show the c
 - **WHEN** no earlier version is healthy and `Exact`
 - **THEN** the page shows no command
 
-### Requirement: The command never leads to a version that was left
+### Requirement: The command passes over a version that was left
 The command on the tab Versions SHALL pass over the version that runs, and a version that somebody went back from, also where it stands in the list more than
 once: two entries are the same version where one was restored from the other, and the last time that it ran decides. Without another version there SHALL be
 no command.
