@@ -311,6 +311,24 @@ func TestAllIsWellSaysWhatWasLeftOut(t *testing.T) {
 	if got := note(apitest.AllowAll); got != "" {
 		t.Errorf("for who reads everything the note is %q, want none", got)
 	}
+
+	// The controller lacks the right to compare one of them.
+	const hand = "1 of them not compared, so a change by hand would not show"
+	objs := withCondition(t, apitest.F1(t), "ModuleInstance", "Drifted", "Unknown", "DriftCheckForbidden", "may not patch")
+	for want, rule := range map[string]apitest.Rule{
+		hand: apitest.AllowAll, "4 of them without their Pods, which could not be read; " + hand: apitest.DenyResources("pods"),
+	} {
+		_, tallies := homeAt(t, newSite(t, objs, rule), "/").tallies()
+		if got := wordsOf(firstNode(tallies["fine"], isTag("small"))); got != want {
+			t.Errorf("the note is %q, want %q", got, want)
+		}
+	}
+	// A change that is only seen late was looked for.
+	late := withCondition(t, apitest.F1(t), "ModuleInstance", "Drifted", "False", "WatchForbidden", "may not watch")
+	_, tallies := homeAt(t, newSite(t, late, apitest.AllowAll), "/").tallies()
+	if small := firstNode(tallies["fine"], isTag("small")); small != nil {
+		t.Errorf("an app whose changes are seen late is counted: %q", wordsOf(small))
+	}
 }
 
 // TestFlappingStandsBesideDegraded: on Home, in Installed, at the top of the app,

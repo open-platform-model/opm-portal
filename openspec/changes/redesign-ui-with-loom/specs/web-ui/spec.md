@@ -162,12 +162,18 @@ recorded. Source: portal:D3:R5.
 - **THEN** its details say that it was read 20 seconds ago, and the details of an object that is followed live say nothing of this
 
 ### Requirement: "All is well" says what was left out
-On Home, the line "All is well" SHALL say how many of its apps were judged without their Pods.
+On Home, the line "All is well" SHALL say how many of its apps were judged without their Pods, and how many the controller
+could not compare with what it applied (`Drifted=Unknown`).
 
 #### Scenario: A reader without Pods
 
 - **WHEN** the reader may not read Pods, and 4 of 6 apps that are well have some
 - **THEN** the line reads "All is well", "4 of them without their Pods, which could not be read" and 6
+
+#### Scenario: An app that the controller may not compare
+
+- **WHEN** one app that is well has `Drifted=Unknown/DriftCheckForbidden`
+- **THEN** it counts as well, and the line says "1 of them not compared, so a change by hand would not show"
 
 ### Requirement: Every app is in one group
 Every app SHALL be in the first of these groups that fits. Something is wrong: Controller is Failed or Stuck, Health is Degraded

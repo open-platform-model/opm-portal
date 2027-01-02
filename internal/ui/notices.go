@@ -182,6 +182,13 @@ func changedByHand(r v1.Reconcile) bool {
 	return c != nil && c.Status == conditionTrue
 }
 
+// notCompared says that the controller could not find out whether an object
+// differs from what it applied.
+func notCompared(r v1.Reconcile) bool {
+	c := driftOf(r)
+	return c != nil && c.Status != conditionTrue && c.Status != conditionFalse
+}
+
 // givenUp says that the controller does not put such a change back any more.
 func givenUp(r v1.Reconcile) bool { return changedByHand(r) && driftOf(r).Reason == reasonUndoGivenUp }
 

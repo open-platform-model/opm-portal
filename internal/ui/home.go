@@ -146,20 +146,35 @@ func (o *homeReads) groupsOf() groupsView {
 	return v
 }
 
-// without says how many of the apps that are well were judged without their
-// Pods. Nobody would be well for a reader without that right if they counted as
-// not known, so the number says it instead.
+// without says what is not known of the apps that are well: how many were judged
+// without their Pods, and how many the controller could not compare with what it
+// applied. Nobody would be well for a reader without the right to Pods if they
+// counted as not known, so the number says it instead.
 func (o *homeReads) without(g group) string {
-	n := 0
-	for i := range o.apps {
-		if a := &o.apps[i]; a.Group == g && a.Health.Partial {
-			n++
-		}
-	}
-	if g != groupFine || n == 0 {
+	if g != groupFine {
 		return ""
 	}
-	return fmt.Sprintf("%d of them without %s Pods, which could not be read", n, plural(n, "its", "their"))
+	pods, compared := 0, 0
+	for i := range o.apps {
+		a := &o.apps[i]
+		if a.Group != g {
+			continue
+		}
+		if a.Health.Partial {
+			pods++
+		}
+		if notCompared(a.Reconcile) {
+			compared++
+		}
+	}
+	var out []string
+	if pods > 0 {
+		out = append(out, fmt.Sprintf("%d of them without %s Pods, which could not be read", pods, plural(pods, "its", "their")))
+	}
+	if compared > 0 {
+		out = append(out, fmt.Sprintf("%d of them not compared, so a change by hand would not show", compared))
+	}
+	return strings.Join(out, "; ")
 }
 
 // --- The Platform ---

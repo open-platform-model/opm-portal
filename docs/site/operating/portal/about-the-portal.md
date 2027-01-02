@@ -29,7 +29,7 @@ Each instance and package, an app for short, carries two values side by side, an
 
 Home lists everything that is wrong: an app that failed or is stuck, one that does not run well, a refused claim, the Platform itself. Each row has a sentence, the message of the cluster and a button that opens it. The number of these rows stands beside Home on every page. A line says what you may not read, so a fault can be missing there.
 
-Below it, Home counts the apps in groups. An app is in the first group that fits: Something is wrong, Not known, On its way, Changed by hand, Suspended, All is well. When you may not read Pods, the line All is well says how many of its apps were judged without them. A press on a count opens Installed with exactly those apps. Beside the groups stands the Platform with its state, its versions, its catalogs and its providers, and below them what the controller recorded lately.
+Below it, Home counts the apps in groups. An app is in the first group that fits: Something is wrong, Not known, On its way, Changed by hand, Suspended, All is well. When you may not read Pods, the line All is well says how many of its apps were judged without them. It also says how many the controller could not compare with what it applied, because a change by hand would not show there. A press on a count opens Installed with exactly those apps. Beside the groups stands the Platform with its state, its versions, its catalogs and its providers, and below them what the controller recorded lately.
 
 ### Installed, Providers and Catalogs
 
