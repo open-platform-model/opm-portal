@@ -27,8 +27,8 @@ info:
     the controller wrote is absent, because the controller does not remove secret values from it:
     every condition (a registration's included), reconcile, history and registration message,
     the note of every event the controller reported (reportingController opm-controller, or none
-    on an event about an opmodel.dev object), the health message of an opmodel.dev object and
-    the messages in an opmodel.dev Object's status are left out. Reasons, states, tone, meaning,
+    on an event about an opmodel.dev object), the health message of an opmodel.dev object,
+    the message of effectivePrune and the messages in an opmodel.dev Object's status are left out. Reasons, states, tone, meaning,
     nextStep, history outcomes and provider standings stay, and so does other writers' text:
     the kubelet's and other controllers' event notes, and the health message of a rendered
     workload.
@@ -814,6 +814,11 @@ components:
           $ref: '#/components/schemas/Reconcile'
         health:
           $ref: '#/components/schemas/Health'
+        prune:
+          description: "spec.prune as written; absent when the instance does not set it, never a default."
+          type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         inventoryCount:
           type: integer
         inventoryRevision:
@@ -895,6 +900,11 @@ components:
           $ref: '#/components/schemas/Reconcile'
         health:
           $ref: '#/components/schemas/Health'
+        prune:
+          description: "spec.prune as written; absent when the instance does not set it, never a default."
+          type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         inventoryCount:
           type: integer
         inventoryRevision:
@@ -967,6 +977,8 @@ components:
         prune:
           description: "spec.prune as written; absent when the package does not set it, never a default."
           type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -981,6 +993,21 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProviderClaim'
+    EffectivePrune:
+      type: object
+      description: "Whether the controller deletes the objects, and what decided it, as the controller reported it in status.prune. Absent when it reported none, as an older controller does, and for an instance the CLI owns, whose objects the controller does not delete. prune says what the object itself sets."
+      required: [value, from]
+      properties:
+        value:
+          description: "true: the controller deletes the objects when the package or instance is deleted, and those a new version no longer has. Namespaces, CRDs and objects marked opmodel.dev/keep always stay, and PersistentVolumeClaims unless spec.dataPolicy is Delete."
+          type: boolean
+        from:
+          description: "Spec: spec.prune. Namespace: the annotation opmodel.dev/prune on the object's own namespace. Default: the controller's own default."
+          x-extensible-enum: [Spec, Namespace, Default]
+          type: string
+        message:
+          description: "The controller's message about a value of the annotation that is not allowed, as it wrote it, in local mode. Absent when there is none. Absent in-cluster: the controller does not remove secret values from its text."
+          type: string
     SourceArtifact:
       type: object
       description: "What a ModulePackage's last reconcile fetched, as the controller recorded it in status.source. The fetch URL is not served."
@@ -1061,6 +1088,8 @@ components:
         prune:
           description: "spec.prune as written; absent when the package does not set it, never a default."
           type: boolean
+        effectivePrune:
+          $ref: '#/components/schemas/EffectivePrune'
         reconcile:
           $ref: '#/components/schemas/Reconcile'
         health:
@@ -1643,7 +1672,7 @@ components:
           $ref: '#/components/schemas/ObjectRef'
         object:
           type: object
-          description: The object as the cluster serves it, less what is never served. In-cluster, an opmodel.dev object has no message in status.conditions or status.history.
+          description: The object as the cluster serves it, less what is never served. In-cluster, an opmodel.dev object has no message in status.conditions, status.history or status.prune.
           additionalProperties: true
     TopicChange:
       type: object

@@ -17,6 +17,7 @@
         "version": "v2.0.5"
       },
       "owner": "controller",
+      "prune": true,
       "reconcile": {
         "state": "Applied",
         "reason": "ReconciliationSucceeded",
@@ -74,6 +75,7 @@
         "version": "v0.1.1"
       },
       "owner": "controller",
+      "prune": true,
       "reconcile": {
         "state": "Applied",
         "reason": "ReconciliationSucceeded",
@@ -118,6 +120,7 @@
         "version": "v0.1.1"
       },
       "owner": "controller",
+      "prune": true,
       "reconcile": {
         "state": "Applied",
         "reason": "ReconciliationSucceeded",
@@ -172,6 +175,7 @@
         "version": "v0.1.12"
       },
       "owner": "controller",
+      "prune": true,
       "reconcile": {
         "state": "Applied",
         "reason": "ReconciliationSucceeded",

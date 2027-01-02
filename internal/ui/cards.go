@@ -128,7 +128,3 @@ func attempts(n int) string {
 func healthTotal(c v1.HealthCounts) int {
 	return c.Healthy + c.Progressing + c.Degraded + c.Missing + c.Unknown
 }
-
-// --- Provider ---
-
-// --- Identity ---

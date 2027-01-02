@@ -685,7 +685,7 @@ is shown in both modes.
 - R4: The portal's documentation states that values rendered into non-Secret objects are visible
   to anyone who may read those objects, in the portal as in `kubectl`.
 - R5: In-cluster, no API document, stream event or page carries message text the controller or the
-  kernel wrote (condition, history and registration messages, the notes of events whose
+  kernel wrote (condition, history, registration and prune messages, the notes of events whose
   `reportingController` is `opm-controller`, the reconcile message built from them, and the
   messages in an OPM object's health and raw status); reasons are shown. An event that names no
   reporting controller and regards an OPM object is treated as the controller's. The kubelet's and

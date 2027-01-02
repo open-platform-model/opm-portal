@@ -56,7 +56,7 @@
 {{- end}}
 
 {{define "app-fact" -}}
-{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}
+{{if .Time}}{{template "time" .Time}}{{else if .Uses}}<ul class="uses">{{range .Uses}}<li><span class="mono">{{template "contract" .}}</span>{{if .By}}<small>brought by {{range $i, $a := .By}}{{if $i}}, {{end}}{{if $a.Href}}<a class="link" href="{{$a.Href}}">{{$a.Text}}</a>{{else}}<span class="mono">{{$a.Text}}</span>{{end}}{{end}}</small>{{end}}</li>{{end}}</ul>{{else if .Links}}{{$k := .Key}}{{range $i, $l := .Links}}{{if $i}}, {{end}}<a class="link mono" href="{{$l.Href}}"{{with $k}} data-focus-key="{{.}}" data-then="details"{{end}}>{{$l.Text}}</a>{{end}}{{else if .Muted}}<span class="muted">{{.Text}}</span>{{else if .Mono}}{{template "breakable" .Text}}{{else}}{{.Text}}{{end}}{{with .Note}}<small>{{.}}</small>{{end}}{{with .Message}}<small class="whole">{{.}}</small>{{end}}
 {{- end}}
 
 {{define "named-icon" -}}

@@ -306,6 +306,8 @@ type appFact struct {
 	Key string
 	// Uses are the contracts that the app uses.
 	Uses []usedContract
+	// Note says more about the text, and Message is the controller's, below it.
+	Note, Message string
 }
 
 // usedContract is a contract that the app uses, with the apps that bring it
@@ -338,6 +340,9 @@ func aboutOf(v *ownerView, root string, ln appLinks) []appFact {
 	case v.Instance != nil:
 		in := v.Instance
 		out = append(out, textFact("Module", in.Module.Path, notRecorded, true), textFact("Version", in.Module.Version, notRecorded, true))
+		if e := in.EffectivePrune; e != nil {
+			out = append(out, prunesFact("instance", v.Namespace, in.Prune, e))
+		}
 		account, applied, uses = in.ServiceAccountName, in.LastAppliedAt, in.RenderContracts
 		managed = managedBy(in.Owner)
 	case v.Package != nil:
@@ -350,7 +355,7 @@ func aboutOf(v *ownerView, root string, ln appLinks) []appFact {
 			textFact("Source", sourceText(p), notRecorded, true),
 			textFact("Path", p.Path, notRecorded, true),
 			textFact("Interval", intervalText(p), notRecorded, false),
-			textFact("Prunes", yesNo(p.Prune), notRecorded, false),
+			prunesFact("package", v.Namespace, p.Prune, p.EffectivePrune),
 			textFact("Revision", rev, notRecorded, true),
 			dependsFact(v))
 		account, applied = p.ServiceAccountName, p.LastAppliedAt
@@ -437,11 +442,53 @@ func managedBy(owner string) string {
 	return owner + " (not known)"
 }
 
-func yesNo(b *bool) string {
-	switch {
-	case b == nil:
-		return ""
-	case *b:
+// prunesFact says whether the objects of an app are deleted with it: the value
+// that counts, and what decided it. Without a decision of the controller it is
+// spec.prune alone.
+func prunesFact(kind, namespace string, spec *bool, decided *v1.EffectivePrune) appFact {
+	if decided == nil {
+		if spec == nil {
+			return textFact("Prunes", "", notRecorded, false)
+		}
+		return textFact("Prunes", yesNo(*spec), "", false)
+	}
+	return appFact{Label: "Prunes", Text: yesNo(decided.Value), Note: decidedBy(kind, namespace, spec, decided), Message: decided.Message}
+}
+
+// decidedBy names what decided whether an app prunes, and adds what the app
+// itself says where that is the other value, since that is what surprises.
+//
+// Of the sources the portal knows, only a no of the namespace overrules what
+// an app says. Any other difference means that the app was changed and the
+// controller has not looked yet, and the note says "now".
+func decidedBy(kind, namespace string, spec *bool, decided *v1.EffectivePrune) string {
+	note, says := "", ", this "+kind+" now says "
+	switch decided.From {
+	case v1.PruneFromSpec:
+		note = "decided by this " + kind
+		if spec == nil {
+			note += ", which no longer sets it"
+		}
+		says = ", which now says "
+	case v1.PruneFromNamespace:
+		note = "decided by the namespace " + namespace
+		if !decided.Value {
+			says = ", this " + kind + " says "
+		}
+	case v1.PruneFromDefault:
+		note = "the default of the controller"
+	default:
+		note = "decided by " + decided.From + " (not known)"
+		says = ", this " + kind + " says "
+	}
+	if spec != nil && *spec != decided.Value {
+		note += says + yesNo(*spec)
+	}
+	return note
+}
+
+func yesNo(b bool) string {
+	if b {
 		return yesWord
 	}
 	return "no"
