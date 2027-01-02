@@ -186,7 +186,7 @@ func complete(g *v1.Graph, v *ownerView, wanted wantedObject) {
 			if !wanted(o.Ref, o.Health) && len(below) == 0 {
 				continue
 			}
-			add(g.Root, edgeHasComponent, v1.GraphNode{ID: comp, Kind: kindComponent, Label: firstOf(c.Name, "(no component)"), Health: &v1.GraphHealth{State: c.Health.State, Partial: c.Health.Partial}})
+			add(g.Root, edgeHasComponent, v1.GraphNode{ID: comp, Kind: kindComponent, Label: firstOf(c.Name, "(no component)"), Health: &v1.GraphHealth{State: c.Health.State, Partial: c.Health.Partial, Flapping: c.Health.Flapping}})
 			add(comp, edgeOwns, v1.GraphNode{
 				ID: objectNodeID(o.Ref), Kind: kindObject, Label: o.Ref.Name, Ref: &o.Ref, Access: o.Access, Missing: o.Health.State == healthMissing,
 				Health: graphHealthOf(o.Health), ChildrenUnread: o.ChildrenUnread, Keep: o.Keep,
@@ -227,7 +227,7 @@ func chainsTo(children []v1.RuntimeChild, wanted wantedObject) []*v1.RuntimeChil
 }
 
 func graphHealthOf(h *v1.ObjectHealth) *v1.GraphHealth {
-	return &v1.GraphHealth{State: h.State, Reason: h.Reason, Message: h.Message}
+	return &v1.GraphHealth{State: h.State, Reason: h.Reason, Message: h.Message, Flapping: h.Flapping}
 }
 
 // healthReasons counts the objects of the app by the reason of their health.
@@ -442,6 +442,7 @@ func nodeStanding(n *v1.GraphNode) *standing {
 		return &s
 	case n.Health != nil:
 		s := objectStanding(n.Health.State)
+		s.Flaps = flaps(n.Health.State, n.Health.Flapping)
 		if n.Health.Counts != nil {
 			s = s.of(*n.Health.Counts)
 		}

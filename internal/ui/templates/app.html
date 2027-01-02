@@ -8,7 +8,7 @@
 <nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Follow}}<span class="count" id="count-{{.Name}}" data-follow="{{.Follow}}">{{with .Count}}{{.}}{{end}}</span>{{end}}</a>{{end}}</nav>
 <div class="stack overview" hx-swap="outerHTML show:none">
 {{if eq .Tab "graph"}}{{template "graph" .}}
-{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}{{if not .Lines.Problem}}<p class="note">What the controller warned of while it rendered stands only here, so older warnings are gone.</p>{{end}}</section>
+{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}{{if not .Lines.Problem}}<p class="note">Warnings from rendering are recorded only as events, so older ones are gone.</p>{{end}}</section>
 {{else if .Logs}}{{template "logs" .}}
 {{else if .Versions}}{{template "versions" .}}
 {{else if .Tables}}{{template "app-conditions" .}}
@@ -54,7 +54,7 @@
 {{- end}}
 
 {{define "tree-line" -}}
-<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{if .Keep}} {{template "pin"}}{{end}}{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{end}}{{end}}</a></li>
+<li class="d{{.Depth}}" data-node="{{.ID}}" data-depth="{{.Depth}}"{{if .Current}} aria-current="true"{{end}}><a class="what" href="{{.Href}}" data-focus-key="{{.Key}}"{{if .Group}} aria-expanded="{{.Open}}"{{else}} data-then="details"{{end}}>{{template "named-icon" .Icon}}<span class="words">{{if .Component}}<span class="said">Component </span>{{end}}{{if and .Kind (not .Group)}}<span class="kind">{{.Kind}}</span> {{end}}<span class="name">{{template "breakable" .Name}}</span>{{if .Keep}} {{template "pin"}}{{end}}{{with .Small}} <small>{{.}}</small>{{end}}</span>{{if .Locked}}<span class="standing locked" title="{{.Locked}}">{{template "icon/lock" 18}}<span>Locked</span></span>{{else}}{{with .State}}<span class="standing" data-state="{{.Circle}}">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span>{{if .Flaps}}{{template "flapping"}}{{end}}</span>{{end}}{{end}}</a></li>
 {{- end}}
 
 {{define "app-fact" -}}
@@ -91,7 +91,7 @@
 {{with .Message}}<p class="notice whole"{{if $.Bad}} data-by="error"{{end}}>{{.}}</p>{{end}}
 <dl class="facts">
   {{with .Ref}}{{with .Namespace}}<dt>Namespace</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Group}}<dt>API group</dt><dd class="mono">{{.}}</dd>{{end}}{{end}}
-  {{with .Health}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{if .Partial}}<dt>Partial</dt><dd>Some objects could not be read and were left out.</dd>{{end}}{{if .NotLive}}<dt>Not live</dt><dd>Some objects are read again from time to time.</dd>{{end}}{{end}}
+  {{with .Health}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{if .Partial}}<dt>Partial</dt><dd>Some objects could not be read and were left out.</dd>{{end}}{{end}}{{with .Reread}}<dt>Not live</dt><dd>{{if .One}}It is not followed live. It was read {{else}}Some objects are not followed live. The oldest was read {{end}}{{template "time" .At}}.</dd>{{end}}
   {{if .Root}}{{with .Reconcile}}{{with .Reason}}<dt>Reason</dt><dd class="mono">{{.}}</dd>{{end}}{{with .Message}}<dt>Message</dt><dd class="whole">{{.}}</dd>{{end}}{{end}}{{end}}
   {{range .Facts}}<dt>{{.Label}}</dt><dd{{if .Mono}} class="mono"{{end}}>{{if .Mono}}{{template "breakable" .Value}}{{else}}{{.Value}}{{end}}</dd>{{end}}
   {{if .Renders}}<dt>Objects</dt><dd>{{range .Renders}}<span class="line">{{.}}</span>{{end}}</dd>{{end}}

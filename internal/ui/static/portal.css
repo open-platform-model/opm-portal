@@ -97,6 +97,7 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .apps a:not(.row-link){position:relative;z-index:1}
 .row-link:focus-visible{outline:0}
 .apps small{display:block;line-height:17px;color:var(--muted)}
+.apps .stated .flaps{margin-left:25px}
 .named{display:flex;align-items:center;gap:12px}
 .names{min-width:0}
 .names .claim::before{content:"·" / "";margin:0 .15em 0 0}
@@ -144,6 +145,8 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .tally{display:flex;align-items:center;gap:10px;min-height:36px;border-top:1px solid var(--hair)}
 .tally:first-of-type{border-top:0}
 .tally:hover span{text-decoration:underline}
+.tally>span{flex:none}
+.tally small{line-height:18px;color:var(--muted)}
 .tally b{margin-left:auto;font-variant-numeric:tabular-nums}
 #groups .locked{padding-top:10px;border-top:1px solid var(--hair);font-size:var(--second);line-height:20px}
 .more-of>summary{width:max-content}
@@ -188,7 +191,7 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .tree .what:hover .name{text-decoration:underline;text-underline-offset:3px}
 .tree .words{min-width:0;overflow-wrap:anywhere;line-height:20px}
 .tree :is(.kind,small){color:var(--muted)}
-.pin{display:inline-flex;align-items:center;gap:3px;margin-left:4px;font-size:var(--small);font-weight:400;line-height:16px;color:var(--muted);white-space:nowrap}
+.pin,.flaps{display:inline-flex;align-items:center;gap:3px;margin-left:4px;font-size:var(--small);font-weight:400;line-height:16px;color:var(--muted);white-space:nowrap}
 .tree :is(.d0,[aria-expanded]) .name{font-weight:600}
 .tree .d1{padding-left:34px}
 .tree .d2{padding-left:60px}
@@ -197,6 +200,9 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
 .tree .d5{padding-left:138px}
 .tree .standing{flex:none;margin-left:auto;flex-direction:row-reverse;font-size:var(--second);font-weight:400;color:var(--muted)}
 .tree .standing[data-state=error]{font-weight:600;color:var(--error)}
+/* The line runs from right to left: the circle, the mark, the word. */
+.tree .standing>.flaps{order:1}
+.tree .standing:has(>.flaps)>span:not(.flaps){order:2}
 .tree li[aria-current]{position:relative;border-radius:var(--round-2);background:var(--act-tint);box-shadow:0 0 0 1px var(--act)}
 
 /* ---------- the graph ---------- */
@@ -263,6 +269,9 @@ body.is-loading::before{content:"";position:fixed;z-index:50;inset:0 0 auto;heig
   .wide-left{grid-template-columns:minmax(0,1fr)}
   :is(.trouble,.calm)>.row{grid-column:2}
   .app-head .end{flex-basis:100%;margin-left:0;padding-top:8px}
+  .tree .standing:has(>.flaps){display:grid;grid-template-columns:auto 18px;justify-items:end;column-gap:7px}
+  .tree .standing:has(>.flaps)>svg{grid-area:1/2}
+  .tree .standing>.flaps{grid-row:2;margin:0}
   .tree .d1{padding-left:22px}
   .tree .d2{padding-left:36px}
   .tree .d3{padding-left:50px}

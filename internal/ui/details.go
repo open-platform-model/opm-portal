@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"sigs.k8s.io/yaml"
 
@@ -37,6 +38,8 @@ type detailsView struct {
 	// Page is the page of another app that stands in the graph of this one.
 	Page   link
 	Follow string
+	// Reread is when something that is not followed live was read.
+	Reread *reread
 	// LeftOut: the app has the object, and the graph has more boxes than it
 	// draws.
 	LeftOut bool
@@ -76,6 +79,7 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 	}
 	d.Standings = d.standings(v, n)
 	d.leadOn(v, n)
+	d.Reread = v.rereadOf(g, n)
 	d.tabs(d.ofItsOwn(n), asked, ln)
 	switch d.View {
 	case viewEvents:
@@ -88,6 +92,36 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// reread is when the portal itself read something that it does not follow live.
+// This is the one time on a page, beside the one of a lost stream, that the
+// cluster did not record: without it nobody sees that the reading got stuck
+// (portal:D3:R5).
+type reread struct {
+	At *time.Time
+	// One: it is the time of this object. Else it is the oldest of several.
+	One bool
+}
+
+// rereadOf is nil where all that the node stands for is followed live.
+func (v *ownerView) rereadOf(g *v1.Graph, n *v1.GraphNode) *reread {
+	var out *reread
+	for i := range v.Components {
+		c := &v.Components[i]
+		whole := n.ID == g.Root || n.ID == componentNodeID(g.Root, c.Name)
+		for j := range c.Objects {
+			o := &c.Objects[j]
+			one := objectNodeID(o.Ref) == n.ID
+			if !whole && !one || o.Live || o.Access != v1.AccessOK || o.EvaluatedAt == nil {
+				continue
+			}
+			if out == nil || o.EvaluatedAt.Before(*out.At) {
+				out = &reread{At: o.EvaluatedAt, One: one}
+			}
+		}
+	}
+	return out
 }
 
 // leadOn sets where an object that is there leads: a package that this app waits

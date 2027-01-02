@@ -108,8 +108,10 @@ type tally struct {
 	// Circle is empty for the group that has a pencil.
 	Circle string
 	Word   string
-	N      int
-	Href   string
+	// Note says what the number leaves open.
+	Note string
+	N    int
+	Href string
 }
 
 // groupsView is how many apps are in each group.
@@ -137,11 +139,27 @@ func (o *homeReads) groupsOf() groupsView {
 			continue
 		}
 		v.Tallies = append(v.Tallies, tally{
-			Group: g.Group, Circle: groupCircles[g.Group], Word: g.Word, N: n,
+			Group: g.Group, Circle: groupCircles[g.Group], Word: g.Word, Note: o.without(g.Group), N: n,
 			Href: installedFilters.Path + "?" + url.Values{"state": {string(g.Group)}}.Encode(),
 		})
 	}
 	return v
+}
+
+// without says how many of the apps that are well were judged without their
+// Pods. Nobody would be well for a reader without that right if they counted as
+// not known, so the number says it instead.
+func (o *homeReads) without(g group) string {
+	n := 0
+	for i := range o.apps {
+		if a := &o.apps[i]; a.Group == g && a.Health.Partial {
+			n++
+		}
+	}
+	if g != groupFine || n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d of them without %s Pods, which could not be read", n, plural(n, "its", "their"))
 }
 
 // --- The Platform ---

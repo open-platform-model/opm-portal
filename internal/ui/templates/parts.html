@@ -8,7 +8,7 @@
 {{/* standing is a circle with its word. The word says the state, so a screen
      reader skips the circle. */}}
 {{define "standing" -}}
-<span class="stated" data-axis="{{.Axis}}"><span class="axis">{{.Name}}</span><span class="standing">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{with .Notes}}<small>{{.}}</small>{{end}}</span>
+<span class="stated" data-axis="{{.Axis}}"><span class="axis">{{.Name}}</span><span class="standing">{{template "circle" circle .Circle 18 true}}<span title="{{.Title}}">{{.Word}}</span></span>{{if .Flaps}}{{template "flapping"}}{{end}}{{with .Notes}}<small>{{.}}</small>{{end}}</span>
 {{- end}}
 
 {{/* could-not-read says why a list or a document is missing. */}}
@@ -79,7 +79,7 @@
     {{end}}</tbody>
   </table>
   </div>
-  {{else if .Partial}}<div class="empty"><b>No app that you may read uses it</b></div>
+  {{else if .Partial}}<div class="empty"><b>No app that {{.Who}} uses it</b></div>
   {{else}}<div class="empty"><b>No app uses it yet</b></div>{{end}}
   {{end}}
   <p class="note users-note">Packages, and apps that the CLI applies, do not record what they use, so they cannot stand here.{{if and .Partial (not .Locked) (not .Problem)}} The list may be incomplete: {{.Missing}}.{{end}}</p>
@@ -166,6 +166,11 @@
 {{/* pin marks an object that OPM never deletes. */}}
 {{define "pin" -}}
 <span class="pin" data-mark="keep" title="OPM never deletes it">{{template "icon/pin" 14}}stays</span>
+{{- end}}
+
+{{/* flapping marks what crashes again and again, also while it is up. */}}
+{{define "flapping" -}}
+<span class="flaps" data-mark="flapping" title="It crashes again and again, and can be up at this moment">{{template "icon/activity" 14}}flapping</span>
 {{- end}}
 
 {{define "time" -}}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -287,5 +288,105 @@ func TestTheHintAboveALog(t *testing.T) {
 		if got.Text != want || (want != "") != strings.Contains(got.Href, "tab=events") {
 			t.Errorf("%q: %q leading to %q, want %q", reason, got.Text, got.Href, want)
 		}
+	}
+}
+
+// --- what is well only as far as one can see ---
+
+// TestAllIsWellSaysWhatWasLeftOut: a reader without Pods has apps that are well,
+// and the number says for how many nobody looked below the workloads.
+func TestAllIsWellSaysWhatWasLeftOut(t *testing.T) {
+	note := func(rule apitest.Rule) string {
+		_, tallies := homeAt(t, newSite(t, apitest.F1(t), rule), "/").tallies()
+		for group, a := range tallies {
+			if small := firstNode(a, isTag("small")); small != nil && group != "fine" {
+				t.Errorf("the group %s has a note: %q", group, wordsOf(small))
+			}
+		}
+		return wordsOf(firstNode(tallies["fine"], isTag("small")))
+	}
+	if got := note(apitest.DenyResources("pods")); got != "4 of them without their Pods, which could not be read" {
+		t.Errorf("without Pods the note is %q", got)
+	}
+	if got := note(apitest.AllowAll); got != "" {
+		t.Errorf("for who reads everything the note is %q, want none", got)
+	}
+}
+
+// TestFlappingStandsBesideDegraded: on Home, in Installed, at the top of the app,
+// in its tree and in the details, also for who only hears the page.
+func TestFlappingStandsBesideDegraded(t *testing.T) {
+	s := newSite(t, apitest.F1WithCommerce(t, false), apitest.AllowAll)
+	marks := func(n *html.Node) (out []string) {
+		for _, m := range descendants(n, func(n *html.Node) bool { return attr(n, "data-mark") == "flapping" }) {
+			out = append(out, wordsOf(m))
+			if firstNode(m, isTag("svg")) == nil {
+				t.Errorf("the mark %q has no icon", wordsOf(m))
+			}
+		}
+		return out
+	}
+	one := []string{"flapping"}
+	const key = "instance/" + apitest.CommerceNamespace + "/" + apitest.CommerceName
+	if got := marks(homeAt(t, s, "/").need(t, key)); !slices.Equal(got, one) {
+		t.Errorf("Home marks the app with %q", got)
+	}
+	if got := marks(parsed(t, s.get(t, "/installed").body)); !slices.Equal(got, one) {
+		t.Errorf("Installed has the marks %q, want the one of the app that crashes", got)
+	}
+	o := overviewAt(t, s, shopPage)
+	if got := marks(o.head); !slices.Equal(got, one) {
+		t.Errorf("the head has the marks %q", got)
+	}
+	// The component, its Deployment and the Pod. Its ReplicaSet says nothing.
+	if got := marks(o.tree); len(got) != 3 {
+		t.Errorf("the tree has %d marks, want 3", len(got))
+	}
+	_, side := detailsAt(t, s, shopPage, shopPod, "")
+	if got := marks(side); !slices.Equal(got, one) {
+		t.Errorf("the details of the Pod have the marks %q", got)
+	}
+	if b := levelAt(t, s, graphTab(shopPage)).box(t, shopComp("payments")); !strings.Contains(attr(b.a, "aria-label"), "Degraded, flapping") {
+		t.Errorf("the box of the component is called %q", attr(b.a, "aria-label"))
+	}
+	if flaps(healthMissing, true) || flaps(healthDegraded, false) {
+		t.Error("the mark stands beside something else than an app that is degraded by a crash loop")
+	}
+}
+
+// TestHowOldAReadingIs: the portal says when it read what it does not follow, and
+// nothing about the rest.
+func TestHowOldAReadingIs(t *testing.T) {
+	older, newer := ago(4*time.Minute), ago(20*time.Second)
+	polled := map[string]time.Time{"Service": older, "Deployment": newer}
+	s := mount(t, rewriting(t, apitest.New(t, apitest.F1(t), apitest.AllowAll), func(p string, doc map[string]any) {
+		if p != "/instances/default/podinfo" {
+			return
+		}
+		eachMap(doc["components"], func(m map[string]any) {
+			if ref, ok := m["ref"].(map[string]any); ok {
+				if at, ok := polled[fmt.Sprint(ref["kind"])]; ok {
+					m["live"], m["evaluatedAt"] = false, at
+				}
+			}
+		})
+	}))
+	for name, tc := range map[string]struct {
+		node, says string
+		at         time.Time
+	}{
+		"the app":       {"mi:default/podinfo", "The oldest was read", older},
+		"an object":     {"obj:_/Service/default/podinfo-podinfo", "It was read", older},
+		"what is newer": {"obj:apps/Deployment/default/podinfo-podinfo", "It was read", newer},
+	} {
+		_, side := detailsAt(t, s, podinfoPage, tc.node, "")
+		got := factsIn(side)["not live"]
+		if !strings.Contains(got, tc.says) || !slices.Contains(timesIn(side), tc.at.UTC().Format(time.RFC3339)) {
+			t.Errorf("%s: says %q with the times %q, want %q and %s", name, got, timesIn(side), tc.says, tc.at)
+		}
+	}
+	_, side := detailsAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), podinfoPage, "mi:default/podinfo", "")
+	if got, is := factsIn(side)["not live"]; is {
+		t.Errorf("an app that is followed live says %q", got)
 	}
 }

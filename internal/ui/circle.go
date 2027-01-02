@@ -91,6 +91,8 @@ type standing struct {
 	Word       string
 	Title      string
 	Notes      string
+	// Flaps: a container crashes again and again, so it can be up now.
+	Flaps bool
 }
 
 // axisWord is what one value of an axis is called and drawn as.
@@ -201,14 +203,22 @@ func healthStanding(h v1.Health) standing {
 		notes = append(notes, "not live")
 	}
 	s := standing{Axis: "health", Name: "Health", Circle: w.Circle, Word: w.Word, Title: title, Notes: strings.Join(notes, ", ")}
+	s.Flaps = flaps(h.State, h.Flapping)
 	return s.of(h.Counts)
 }
+
+// flaps says whether the mark stands beside the state. It belongs to Degraded:
+// beside Missing it would say something about what is not there.
+func flaps(state string, flapping bool) bool { return flapping && state == healthDegraded }
 
 // said is the word with what it leaves out, for a name that only a screen
 // reader gets: the circle says it to the eye.
 func (s standing) said() string {
 	if s.Circle == circleUnknown && s.Word != notKnown {
 		return s.Word + ", partial"
+	}
+	if s.Flaps {
+		return s.Word + ", flapping"
 	}
 	return s.Word
 }

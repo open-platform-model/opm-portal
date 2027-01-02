@@ -198,7 +198,8 @@ func settled(q url.Values, g *v1.Graph) url.Values {
 }
 
 // keepOf is the query of a live update: what is open, what was closed, the
-// components in their order, and whether the app folds.
+// components and families in their order, and whether the app folds. What stands
+// in an open family comes after it, and that is how the graph knows it.
 func keepOf(q url.Values, g *v1.Graph) string {
 	if g.Folding == nil {
 		return ""
@@ -214,7 +215,7 @@ func keepOf(q url.Values, g *v1.Graph) string {
 		out["close"] = c
 	}
 	for i := range g.Nodes {
-		if n := &g.Nodes[i]; n.Kind == kindComponent {
+		if n := &g.Nodes[i]; n.Kind == kindComponent || isConfigGroup(n.ID) {
 			out.Add("first", n.ID)
 		}
 	}
