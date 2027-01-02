@@ -34,7 +34,9 @@ type detailsView struct {
 	// object.
 	InGraph string
 	Part    link
-	Follow  string
+	// Page is the page of another app that stands in the graph of this one.
+	Page   link
+	Follow string
 	// LeftOut: the app has the object, and the graph has more boxes than it
 	// draws.
 	LeftOut bool
@@ -73,10 +75,8 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		return d
 	}
 	d.Standings = d.standings(v, n)
+	d.leadOn(v, n)
 	d.tabs(d.ofItsOwn(n), asked, ln)
-	if n.Ref != nil && isPod(*n.Ref) && !n.Missing {
-		d.Log = logHref(v, n.Ref.Name)
-	}
 	switch d.View {
 	case viewEvents:
 		var q url.Values
@@ -88,6 +88,18 @@ func (h *Handler) details(r *http.Request, v *ownerView, g *v1.Graph, id string,
 		d.YAML = h.yamlOf(r, v.Base, *n.Ref)
 	}
 	return d
+}
+
+// leadOn sets where an object that is there leads: a package that this app waits
+// for to its page, and a Pod to its log.
+func (d *detailsView) leadOn(v *ownerView, n *v1.GraphNode) {
+	switch {
+	case n.Ref == nil || n.Missing:
+	case n.Kind == packageKind.Topic && !d.Root:
+		d.Page = link{Text: n.Ref.Name, Href: packageKind.base(n.Ref.Namespace, n.Ref.Name)}
+	case isPod(*n.Ref):
+		d.Log = logHref(v, n.Ref.Name)
+	}
 }
 
 // standings are the two states of the app itself, and the one of anything else.

@@ -519,6 +519,7 @@ type run struct {
 	Circle, Word string
 	Action       string
 	Objects      string
+	Number       int64
 	// At is when the run ended, else when it began; nil where the cluster
 	// recorded neither.
 	At      *time.Time
@@ -530,7 +531,7 @@ func pastRuns(history []v1.HistoryEntry) []run {
 	out := make([]run, 0, len(history))
 	for i := range history {
 		e := &history[i]
-		rn := run{Circle: circleUnknown, Word: notKnown, Action: e.Action, At: e.FinishedAt, Message: e.Message}
+		rn := run{Circle: circleUnknown, Word: notKnown, Action: e.Action, Number: e.Sequence, At: e.FinishedAt, Message: e.Message}
 		switch e.Outcome {
 		case outcomeOK:
 			rn.Circle, rn.Word = circleDone, outcomeOK

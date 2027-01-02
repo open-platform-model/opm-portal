@@ -478,10 +478,11 @@ func TestBrowserApp(t *testing.T) {
 // 300 ms) and writes the frames the script posts until it asks to drop.
 // The page's refresh fetch (a GET asking for exactly text/html) is counted
 // and answered by mode: ok, hold (until released), abort (the connection
-// is reset), 500, 503 (the cluster does not answer) or 401.
+// is reset), 500, 503 (the cluster does not answer), 401 or 404.
 //
 //	POST /ctl/send?frame=...   write one frame      POST /ctl/drop     end the connection
 //	POST /ctl/refuse?on=1|0    refuse connections   POST /ctl/fetch?mode=...
+//	POST /ctl/session?on=0|1   whether the read API knows the session of the browser
 //	POST /ctl/release          release one held fetch
 //	POST /ctl/render?mode=...  what the pages show: ok (F1), broken (the image-break capture),
 //	                           unread (F1 without the right to list Pods), scaled (F1 and a second Pod of podinfo, before the first),
@@ -495,7 +496,7 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 	var (
 		mu      sync.Mutex
 		frames  = make(chan string, 16)
-		refuse  atomic.Bool
+		refuse  atomic.Int32 // the status that refuses a stream; 401 also as after a restart of the portal
 		streams atomic.Int32
 		fetches atomic.Int32
 		mode    atomic.Value
@@ -526,7 +527,7 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 				}
 			case "abort":
 				panic(http.ErrAbortHandler)
-			case "500", "503", "401":
+			case "500", "503", "401", "404":
 				code, _ := strconv.Atoi(mode.Load().(string))
 				http.Error(w, "refused by the test", code)
 				return
@@ -537,8 +538,8 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 	return serveSiteWith(t, apitest.F1(t), func() time.Time { return apitest.Now }, wrap, func(mux *http.ServeMux) {
 		mux.HandleFunc("GET "+apiBase+"/stream", func(w http.ResponseWriter, r *http.Request) {
 			n := streams.Add(1)
-			if refuse.Load() {
-				w.WriteHeader(http.StatusServiceUnavailable)
+			if status := refuse.Load(); status != 0 {
+				w.WriteHeader(int(status))
 				return
 			}
 			mu.Lock()
@@ -586,7 +587,15 @@ func serveStaleSite(t *testing.T, more ...map[any]http.Handler) string {
 			frames <- ""
 		})
 		mux.HandleFunc("POST /ctl/refuse", func(_ http.ResponseWriter, r *http.Request) {
-			refuse.Store(r.URL.Query().Get("on") == "1")
+			refuse.Store(map[string]int32{"1": http.StatusServiceUnavailable}[r.URL.Query().Get("on")])
+		})
+		mux.HandleFunc("POST /ctl/session", func(_ http.ResponseWriter, r *http.Request) {
+			refuse.Store(map[string]int32{"0": http.StatusUnauthorized}[r.URL.Query().Get("on")])
+		})
+		mux.HandleFunc("GET "+apiBase, func(w http.ResponseWriter, _ *http.Request) {
+			if refuse.Load() == http.StatusUnauthorized {
+				w.WriteHeader(http.StatusUnauthorized)
+			}
 		})
 		mux.HandleFunc("POST /ctl/fetch", func(_ http.ResponseWriter, r *http.Request) {
 			mode.Store(r.URL.Query().Get("mode"))

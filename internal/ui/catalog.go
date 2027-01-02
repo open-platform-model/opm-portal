@@ -411,6 +411,9 @@ type catalogClaim struct {
 	Name     string
 	Href     string
 	Standing standing
+	// Names is the app that it names as its provider, when that one does not
+	// hold it.
+	Names string
 	// Partial: an app that holds it may be missing.
 	Partial bool
 }
@@ -418,7 +421,7 @@ type catalogClaim struct {
 func (c *catalogRead) about() catalogAbout {
 	a := catalogAbout{Version: c.row.Version, From: fromOf(&c.row), Locked: c.claimsLocked(), UsedHref: c.tab(tabUsers)}
 	for _, reg := range c.regs {
-		cl := catalogClaim{Name: reg.Name, Standing: claimNamed(claimOf(reg)), Partial: reg.HeldByPartial}
+		cl := catalogClaim{Name: reg.Name, Standing: claimNamed(claimOf(reg)), Names: namesOther(reg), Partial: reg.HeldByPartial}
 		if len(reg.HeldBy) > 0 {
 			h := holderOf(reg.HeldBy[0])
 			cl.Name, cl.Href = h.Text, h.Href

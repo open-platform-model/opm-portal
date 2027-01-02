@@ -8,7 +8,7 @@
 <nav class="tabs" aria-label="Views" hx-swap="outerHTML show:none">{{range .Tabs}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}{{if .Follow}}<span class="count" id="count-{{.Name}}" data-follow="{{.Follow}}">{{with .Count}}{{.}}{{end}}</span>{{end}}</a>{{end}}</nav>
 <div class="stack overview" hx-swap="outerHTML show:none">
 {{if eq .Tab "graph"}}{{template "graph" .}}
-{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}</section>
+{{else if .Lines}}<section class="stack" id="events" aria-label="Events" data-follow="{{.Follow}}">{{template "events" .Lines}}{{if not .Lines.Problem}}<p class="note">What the controller warned of while it rendered stands only here, so older warnings are gone.</p>{{end}}</section>
 {{else if .Logs}}{{template "logs" .}}
 {{else if .Versions}}{{template "versions" .}}
 {{else if .Tables}}{{template "app-conditions" .}}
@@ -36,7 +36,7 @@
     </section>
     <section class="sheet" id="history" aria-labelledby="history-h" data-follow="{{.Topic}}">
       <h2 class="heading" id="history-h">History</h2>
-      {{with .Runs}}<ol class="list runs">{{range .}}<li><span class="grow"><span class="standing">{{template "circle" circle .Circle 18 true}}<b>{{.Word}}</b></span><small>{{with .Action}}{{.}}{{end}}{{with .Objects}}, {{.}}{{end}}{{if .At}}, {{template "time" .At}}{{end}}</small>{{with .Message}}<small class="whole">{{.}}</small>{{end}}</span></li>{{end}}</ol>
+      {{with .Runs}}<ol class="list runs">{{range .}}<li><span class="grow"><span class="standing">{{template "circle" circle .Circle 18 true}}<b>{{.Word}}</b></span><small>{{with .Action}}{{.}}{{end}}{{with .Objects}}, {{.}}{{end}}{{with .Number}}, run {{.}}{{end}}{{if .At}}, {{template "time" .At}}{{end}}</small>{{with .Message}}<small class="whole">{{.}}</small>{{end}}</span></li>{{end}}</ol>
       {{else}}<p class="note">No run is recorded.</p>{{end}}
     </section>
   </div>
@@ -76,7 +76,7 @@
   {{else if .Locked}}<div class="notice" data-locked="object">{{template "icon/lock" 18}}<p>{{.LockedText}}</p></div>
   {{else}}
   {{with .Standings}}<div class="states">{{range .}}{{template "standing" .}}{{end}}</div>{{end}}
-  {{if or .Log .InGraph .Part.Text}}<p class="row">{{with .InGraph}}<a class="button quiet small" href="{{.}}" data-in-graph>{{template "icon/waypoints" 16}}Show in the graph</a>{{end}}{{with .Log}}<a class="button quiet small" href="{{.}}">{{template "icon/file-text" 16}}Log</a>{{end}}{{if .Part.Text}}<a class="button quiet small" href="{{.Part.Href}}" data-component data-then="details">{{template "icon/box" 16}}Component {{.Part.Text}}</a>{{end}}</p>{{end}}
+  {{if or .Log .InGraph .Part.Text .Page.Href}}<p class="row">{{with .Page.Href}}<a class="button quiet small" href="{{.}}">{{template "icon/package" 16}}Open {{$.Page.Text}}</a>{{end}}{{with .InGraph}}<a class="button quiet small" href="{{.}}" data-in-graph>{{template "icon/waypoints" 16}}Show in the graph</a>{{end}}{{with .Log}}<a class="button quiet small" href="{{.}}">{{template "icon/file-text" 16}}Log</a>{{end}}{{if .Part.Text}}<a class="button quiet small" href="{{.Part.Href}}" data-component data-then="details">{{template "icon/box" 16}}Component {{.Part.Text}}</a>{{end}}</p>{{end}}
   {{with .Tabs}}<nav class="tabs" aria-label="Details">{{range .}}<a href="{{.Href}}" data-focus-key="view:{{.Name}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</nav>{{end}}
   {{if eq .View "events"}}{{template "details-events" .Events}}
   {{else if eq .View "yaml"}}{{template "details-yaml" .YAML}}

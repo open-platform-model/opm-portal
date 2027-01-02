@@ -723,6 +723,9 @@ var groupCases = []struct {
 	// Nothing of it is there yet, so nobody misses its health.
 	{pkg("a", "waits-before-the-first-install", "Reconciling", "Unknown", waitsFor("DependencyNotHealthy"), notInstalled), "working"},
 	{pkg("a", "first-install", "Reconciling", "Unknown", notInstalled), "working"},
+	// Its objects go one after the other.
+	{app("a", "goes-away", "Reconciling", "Missing", deleting, claims(claim(verdictRefused, false))), "working"},
+	{app("a", "deletion-blocked", "Stalled", "Missing", func(it *v1.InstanceSummary) { it.Reconcile.Reason = "DeletionBlocked" }), "wrong"},
 	{pkg("a", "nothing-said-yet", "Unknown", "Unknown", notInstalled), "unknown"},
 	{app("a", "changed", "Applied", "Healthy", drifts("True", "DriftDetected")), "changed"},
 	{app("a", "changed-and-suspended", "Suspended", "Healthy", bySpec, drifts("True", "DriftDetected")), "changed"},
@@ -746,6 +749,9 @@ var groupCases = []struct {
 	{app("a", "seen-late", "Applied", "Healthy", drifts("False", "WatchForbidden")), "fine"},
 	{app("a", "not-compared", "Applied", "Healthy", drifts("Unknown", "DriftCheckForbidden")), "fine"},
 }
+
+// deleting is an app whose deletion goes on.
+func deleting(it *v1.InstanceSummary) { it.Reconcile.Reason = "DeletionInProgress" }
 
 // groupNames are the six groups in their order, with their words.
 var groupNames = []struct{ value, words string }{

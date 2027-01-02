@@ -393,7 +393,7 @@ func build(ctx context.Context, c cluster, o serveOptions, bound netip.AddrPort,
 		return nil, err
 	}
 	logDenied(log, model.Denied())
-	p, err := wire(c, model, bound, log)
+	p, err := wire(c, model, bound, o.namespaces, log)
 	if err != nil {
 		model.Stop()
 		return nil, err
@@ -421,7 +421,10 @@ func logDenied(log *slog.Logger, denied []readmodel.DeniedScope) {
 	}
 }
 
-func wire(c cluster, model *readmodel.Model, bound netip.AddrPort, log *slog.Logger) (*portal, error) {
+// topicsPerStream is how many topics one page may follow.
+const topicsPerStream = 32
+
+func wire(c cluster, model *readmodel.Model, bound netip.AddrPort, namespaces []string, log *slog.Logger) (*portal, error) {
 	logsProducer, err := logs.New(logs.Config{
 		Source:     logs.ClientSource(c.cs),
 		Reach:      model,
@@ -451,7 +454,9 @@ func wire(c cluster, model *readmodel.Model, bound netip.AddrPort, log *slog.Log
 			s, err := gate.Authenticate(r)
 			return api.Principal{Identity: s.Identity, Session: s.Key, Expires: s.Expires}, err
 		},
-		Producers:  stream.Mux{stream.KindLog: logsProducer},
+		Producers: stream.Mux{stream.KindLog: logsProducer},
+		// A page follows two lists for each of the namespaces.
+		Stream:     stream.Options{MaxTopicsPerStream: topicsPerStream + 2*len(namespaces)},
 		Logger:     log,
 		Connection: c.conn,
 	})
@@ -459,7 +464,7 @@ func wire(c cluster, model *readmodel.Model, bound netip.AddrPort, log *slog.Log
 		return nil, err
 	}
 	logsProducer.SetPublisher(srv.Broker())
-	pages, err := ui.New(ui.Config{API: srv, APIBase: api.Prefix + "/clusters/" + api.DefaultCluster, Logger: log})
+	pages, err := ui.New(ui.Config{API: srv, APIBase: api.Prefix + "/clusters/" + api.DefaultCluster, Namespaces: namespaces, Logger: log})
 	if err != nil {
 		srv.Close()
 		return nil, err

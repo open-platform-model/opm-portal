@@ -36,7 +36,13 @@ func newInClusterSite(t testing.TB, objs []*unstructured.Unstructured, rule apit
 
 func mount(t testing.TB, srv http.Handler) *site {
 	t.Helper()
-	h, err := New(Config{API: srv, Now: func() time.Time { return apitest.Now }})
+	return mountGiven(t, srv)
+}
+
+// mountGiven serves the pages of a portal that keeps to these namespaces.
+func mountGiven(t testing.TB, srv http.Handler, namespaces ...string) *site {
+	t.Helper()
+	h, err := New(Config{API: srv, Namespaces: namespaces, Now: func() time.Time { return apitest.Now }})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

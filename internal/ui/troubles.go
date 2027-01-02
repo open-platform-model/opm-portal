@@ -38,9 +38,12 @@ const (
 
 // troubles lists what is wrong with an app: what the controller could not do,
 // what it could not put back, then what does not run, then each claim that was refused. It is empty for an
-// app that is fine, on its way or not known.
+// app that is fine, on its way, being deleted or not known.
 func troubles(v *ownerView, g *v1.Graph, ln appLinks) []trouble {
 	var out []trouble
+	if goesAway(v.Reconcile) {
+		return nil
+	}
 	if r := v.Reconcile; r.State == stateFailed || r.State == stateStalled {
 		out = append(out, controllerTrouble(v, g, ln))
 	}
@@ -220,6 +223,10 @@ func healthTrouble(v *ownerView, ln appLinks) (t trouble, ok bool) {
 	}
 	c := &causes[0]
 	t.Title, t.Reason, t.Next, t.Message = c.health.Title, c.health.Reason, c.health.NextStep, c.health.Message
+	if c.health.State == healthMissing {
+		// The cluster says nothing about what it does not have.
+		t.Message = "The " + c.ref.Kind + " " + c.ref.Name + " is not there."
+	}
 	if c.health.Reason == "" {
 		t.Notes = append(t.Notes, "The cluster gives no reason.")
 	}

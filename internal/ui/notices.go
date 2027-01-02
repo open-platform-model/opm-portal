@@ -32,6 +32,7 @@ const (
 	aboutNotCompared = "not-compared"
 	aboutSuspended   = "suspended"
 	aboutWaits       = "waits"
+	aboutGoesAway    = "goes-away"
 )
 
 // suspendMark is the annotation with which a namespace suspends its apps.
@@ -39,12 +40,14 @@ const suspendMark = "opmodel.dev/suspend"
 
 // notices lists what is no fault: why the controller does nothing now, then
 // what it says about changes by hand. An app of the CLI has none, because the
-// controller only records it.
+// controller only records it, and of one that is being deleted only that counts.
 func notices(v *ownerView, ln appLinks) []notice {
 	var out []notice
 	switch r := v.Reconcile; {
 	case r.State == stateManaged:
 		return nil
+	case goesAway(r):
+		return []notice{goesAwayNotice(v, ln)}
 	case r.State == stateSuspended:
 		out = append(out, suspendedNotice(v))
 	case waits(r):
@@ -83,6 +86,18 @@ func suspendedNotice(v *ownerView) notice {
 		n.Next = "To resume, set spec.suspend to false. Where the namespace " + v.Namespace + " has the annotation " + suspendMark + ", take that off too."
 	}
 	return n
+}
+
+// goesAwayNotice says that the app is being deleted, and so why objects of it
+// are missing.
+func goesAwayNotice(v *ownerView, ln appLinks) notice {
+	r := v.Reconcile
+	return notice{
+		About: aboutGoesAway, Circle: circleWork, Title: "This app is being deleted", Message: r.Message, Reason: r.Reason, Since: r.Since,
+		Says:   "The controller deletes its objects and waits until they are gone. An object that is missing now is no fault.",
+		Next:   "Nothing, unless it takes long. Then look at the objects that are still there: a finalizer can hold one.",
+		Events: ln.events(),
+	}
 }
 
 // waitsNotice names the package that this one waits for, when the message
@@ -173,6 +188,12 @@ func givenUp(r v1.Reconcile) bool { return changedByHand(r) && driftOf(r).Reason
 // waits says that a package waits for another one.
 func waits(r v1.Reconcile) bool {
 	return r.State == stateReconciling && (r.Reason == "DependenciesNotReady" || r.Reason == "DependencyNotHealthy")
+}
+
+// goesAway says that an app is being deleted and that nothing holds that up. A
+// deletion that does not end is Stalled.
+func goesAway(r v1.Reconcile) bool {
+	return r.State == stateReconciling && r.Reason == "DeletionInProgress"
 }
 
 // shownObject opens the first object of the app that message names, as `Kind

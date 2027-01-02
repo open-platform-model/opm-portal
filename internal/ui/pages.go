@@ -42,10 +42,10 @@ type eventsView struct {
 
 // signIn answers a request the read API did not authenticate.
 func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, http.StatusUnauthorized, "message", page{Title: "Sign in", Main: message{
+	h.render(w, r, http.StatusUnauthorized, "message", page{Title: "Sign in", NoSession: true, Main: message{
 		Heading: "You are not signed in",
-		Text: "This browser holds no live session for this portal. Open the launch link opm-portal serve printed, " +
-			"or restart it for a new one.",
+		Text: "This browser holds no live session for this portal. Open the newest link that opm-portal serve printed, " +
+			"or start it again for a new one.",
 		Code: v1.CodeUnauthenticated,
 	}})
 }

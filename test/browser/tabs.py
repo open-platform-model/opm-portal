@@ -13,7 +13,7 @@ contrast    Every text has 4.5 to 1, in light and in dark, on each of the tabs a
 log         The log of the first container follows by itself. Its lines come in with their numbers, as text
             also where they look like markup, and the state reads "Live". Who reads the end stays at the end;
             who scrolled up stays there. A live change of the page leaves the log, its place and the focus
-            alone. Lines that are left out are named. The end of the log takes "Live" away, and the word
+            alone, and a field in use its choices. Lines that are left out are named. The end of the log takes "Live" away, and the word
             says why it ended: "Ended" stands only where the container is done.
 buttons     "Before the restart" follows the other log and back, and the wrap breaks long lines. Each says
             whether it is pressed, and works with the keyboard.
@@ -65,6 +65,9 @@ SHOWN = """() => {
         focused: document.activeElement === pre, same: pre === window.__pre, markup: pre.querySelectorAll("b, img, script").length,
     };
 }"""
+
+
+PICKED = "() => { const o = document.querySelector('#logs select[name=log]').selectedOptions[0]; return o ? o.value + ' ' + o.textContent.trim() : ''; }"
 
 
 # Each text of the page that is paler than 4.5 to 1 on what it stands on.
@@ -272,6 +275,21 @@ class Run:
             self.ctl("render", mode="ok")
         self.changed()
         self.until(lambda: page.locator("#logs select[name=log] option").count() == options, "the field without the second Pod")
+        # Who has the field open keeps its choices, because new ones would close it. They come once it is left.
+        try:
+            page.locator("#logs select[name=log]").focus()
+            self.ctl("render", mode="scaled")
+            with page.expect_response(lambda r: "tab=logs" in r.url):
+                self.changed()
+            page.wait_for_timeout(300)
+            self.check(page.locator("#logs select[name=log] option").count() == options, "a field in use keeps its choices")
+            page.evaluate("(s) => document.querySelector(s).focus()", LINES)
+            self.changed()
+            self.until(lambda: page.locator("#logs select[name=log] option").count() > options, "the second Pod in the field that was left")
+        finally:
+            self.ctl("render", mode="ok")
+        self.changed()
+        self.until(lambda: page.locator("#logs select[name=log] option").count() == options, "the field without the second Pod again")
         # While the Pods cannot be read, nobody knows whether this one is gone.
         try:
             self.ctl("render", mode="unread")
@@ -283,6 +301,7 @@ class Run:
             self.ctl("render", mode="ok")
         self.changed()
         self.until(lambda: page.locator('#logs [data-locked="pods"]').count() == 0, "the Pods to be there again")
+        picked = page.evaluate(PICKED)
         # The sample of the broken rollout has other Pods only.
         try:
             self.ctl("render", mode="broken")
@@ -291,6 +310,7 @@ class Run:
             page.wait_for_timeout(300)
             after = page.evaluate(SHOWN)
             self.check(kept(after) and after["word"] == "The Pod is gone", f"a rollout offers the new Pod, and the log of the old one stays and says {after and after['word']!r}")
+            self.check(page.evaluate(PICKED) == picked, f"the field still names the Pod whose log it is ({page.evaluate(PICKED)})")
         finally:
             self.ctl("render", mode="ok")
         # A Pod that comes back under its name has a log again.
@@ -355,9 +375,12 @@ class Run:
         self.say(topic, "late, of the first")
         page.wait_for_timeout(200)
         self.check(page.evaluate(SHOWN)["texts"] == ["of the other"], "a late line of the first does not come into it")
-        page.locator("main nav.tabs a", has_text="Events").first.click()
+        page.locator("main nav.tabs a", has_text="Events").first.focus()
+        page.keyboard.press("Enter")
         self.until(lambda: page.locator("#events").count() == 1 and other not in held(), "the page to let the log go on another tab")
         self.check(self.same(), "on another tab no log is followed")
+        self.until(lambda: page.evaluate("document.activeElement.getAttribute('aria-current')") == "page", "the focus on the tab that was pressed")
+        self.check(page.evaluate("document.activeElement.textContent").startswith("Events"), "after a press on a tab the focus is on it, so the keyboard goes on from there")
 
     def events(self):
         page = self.open(PATH + "?tab=events")

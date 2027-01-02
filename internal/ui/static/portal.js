@@ -485,7 +485,9 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ add: add, remove: remove })
     }).then(function (res) {
-      if (!res.ok && !expired) {
+      if (res.status === 401 && !expired) {
+        signedOut();
+      } else if (!res.ok && !expired) {
         postFailed = true;
         setStream("lost", "Topics refused");
       } else if (res.ok && postFailed) {
@@ -556,10 +558,15 @@
   var everOpened = false;
   var connected = true;
   var postFailed = false;
+  var streamState = "live";
+  var streamWord = "";
 
-  // state: "live" | "lost" | "expired" | "signedout". word is the live
-  // mark's text ("Reconnecting"); it also ends a lost banner.
+  // state: "live" | "lost" | "expired" | "signedout" | "gone". word is the live
+  // mark's text ("Reconnecting"); it also ends a lost banner. "gone" is a page
+  // whose app is not there any more: the stream is fine, and the page is old.
   function setStream(state, word) {
+    streamState = state;
+    streamWord = word;
     lost = state !== "live";
     setLive(state === "live", word);
     showBanner(state, word);
@@ -572,6 +579,53 @@
     }
   }
 
+  function signedOut() {
+    resyncing = false;
+    setStream("signedout", "Signed out");
+  }
+
+  // askSession finds out whether a stream that does not come back was refused:
+  // a portal that was started again knows no session of before. The stream
+  // itself does not say why it was not opened.
+  var asking = false;
+  function askSession() {
+    if (asking) {
+      return;
+    }
+    asking = true;
+    fetch(streamBase.replace(/\/stream$/, ""), { credentials: "same-origin", headers: { "Accept": "application/json" } }).then(function (res) {
+      if (res.status === 401 && lost && !expired) {
+        signedOut();
+      }
+    }).catch(function () {
+      // Nobody answers, so the page goes on trying.
+    }).then(function () {
+      asking = false;
+    });
+  }
+
+  // What the line above the page begins with, and how it ends.
+  function leadOf(state) {
+    switch (state) {
+      case "expired":
+        return "Session expired. ";
+      case "signedout":
+        return "Signed out. ";
+      case "gone":
+        return /^\/(instances|packages)\//.test(location.pathname) ? "This app is not there any more. " : "What this page shows is not there any more. ";
+    }
+    return "";
+  }
+  function tailOf(state, word) {
+    switch (state) {
+      case "lost":
+        return " " + word + ".";
+      case "signedout":
+        return " Open the newest link that opm-portal serve printed.";
+    }
+    return "";
+  }
+
   function pad2(n) {
     return (n < 10 ? "0" : "") + n;
   }
@@ -580,7 +634,8 @@
     if (!banner) {
       return;
     }
-    if (state === "live") {
+    // A page that only says something, such as how to sign in, shows no data.
+    if (state === "live" || document.querySelector("#main [data-no-data]")) {
       banner.hidden = true;
       banner.removeAttribute("data-state");
     } else {
@@ -588,10 +643,10 @@
       var tail = banner.querySelector(".rb-word");
       var when = banner.querySelector("time");
       if (lead) {
-        lead.textContent = state === "expired" ? "Session expired. " : (state === "signedout" ? "Signed out. " : "");
+        lead.textContent = leadOf(state);
       }
       if (tail) {
-        tail.textContent = state === "lost" ? " " + word + "." : "";
+        tail.textContent = tailOf(state, word);
       }
       if (when) {
         // The time partial's form: the instant in datetime, the same instant
@@ -801,7 +856,16 @@
         // The session is gone; a fetch answered so is not tried again.
         resyncing = false;
         if (!expired) {
-          setStream("signedout", "Signed out");
+          signedOut();
+        }
+        return null;
+      }
+      if (res.status === 404 && url === location.pathname + location.search) {
+        // What the page shows was deleted while it was open. It stays to be
+        // read, and the next render that succeeds ends this.
+        resyncing = false;
+        if (!expired) {
+          setStream("gone", "Not there any more");
         }
         return null;
       }
@@ -851,7 +915,7 @@
       followLogs();
       lookAt(view);
       refocus(focused);
-      if (isResync && epoch === resyncEpoch && connected && !expired) {
+      if ((isResync && epoch === resyncEpoch || streamState === "gone") && connected && !expired) {
         settleLive();
       }
     }).catch(function () {
@@ -1135,6 +1199,10 @@
         unanswered.add(data.topic);
         noAnswer(data.topic);
       }
+      if (data.code === "not_found" && data.topic.indexOf("log:") !== 0) {
+        // It was deleted, and the page says so once it is read again.
+        changed(data.topic);
+      }
     });
 
     // The session ended. The extension closes the stream on this event
@@ -1150,10 +1218,14 @@
   }
 
   body.addEventListener("htmx:sseError", function () {
-    if (!expired) {
-      connected = false;
-      resyncing = false;
+    if (expired) {
+      return;
+    }
+    connected = false;
+    resyncing = false;
+    if (streamState !== "signedout") {
       setStream("lost", "Reconnecting");
+      askSession();
     }
   });
   // The connection opened. After a loss it is not yet true: the mark and the
@@ -1166,7 +1238,15 @@
   });
 
   // A boosted navigation swaps #main: move the stream to the new page.
-  document.addEventListener("htmx:afterSettle", function () {
+  document.addEventListener("htmx:afterSettle", function (evt) {
+    if (isMainSettle(evt)) {
+      if (streamState === "gone" && connected) {
+        // It was said of the page before.
+        settleLive();
+      } else if (lost) {
+        showBanner(streamState, streamWord);
+      }
+    }
     sync();
     sayLive();
     rememberFilters();

@@ -31,7 +31,7 @@
   <h2 id="missing-h">No provider brings {{if .Missing}}{{if eq (len .Missing) 1}}this contract{{else}}these contracts{{end}}{{else}}some contracts{{end}} yet</h2>
   {{with .Missing}}<ul>{{range .}}<li class="mono" data-contract="{{.Full}}">{{template "contract" .}}</li>{{end}}</ul>{{end}}
   <p>An app that needs {{if eq (len .Missing) 1}}it{{else}}one of them{{end}} waits until a provider does. No other app is held up.</p>
-  {{if .Message}}{{if .Missing}}<details><summary class="link">What the controller says{{template "icon/chevron-down" 16}}</summary><p class="whole">{{.Message}}</p></details>{{else}}<p class="whole">{{.Message}}</p>{{end}}{{end}}
+  {{if .Message}}{{if .Missing}}<details id="missing-says"><summary class="link">What the controller says{{template "icon/chevron-down" 16}}</summary><p class="whole">{{.Message}}</p></details>{{else}}<p class="whole">{{.Message}}</p>{{end}}{{end}}
 </div></section>{{end}}</div>
 </div>
 {{end}}{{end}}

@@ -8,6 +8,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -849,6 +850,7 @@ func TestAnObjectThatIsMissing(t *testing.T) {
 	}
 	o := overviewAt(t, s, podinfoPage)
 	checkShows(t, o.troubleBy(t, "health"), "Show the Service", nodeService)
+	says(t, "what is missing", o.troubleBy(t, "health"), "The Service podinfo-podinfo is not there")
 	if circle, word := o.line(t, nodeService).state(); circle != "error" || word != "Missing" {
 		t.Errorf("the line of the missing Service reads %q with the circle %q", word, circle)
 	}
@@ -1343,6 +1345,9 @@ func TestTheHistoryTellsEachRun(t *testing.T) {
 		circle, word := attr(firstNode(runs[i], isCircle), "data-state"), wordsOf(firstNode(runs[i], withClass("standing")))
 		if circle != want.circle || word == "" || (want.word != "" && word != want.word) || (want.word == "" && strings.Contains(word, "Failed")) {
 			t.Errorf("run %d reads %q with the circle %q, want %q with %q", i+1, word, circle, want.word, want.circle)
+		}
+		if number := "run " + strconv.Itoa(9-i); !strings.Contains(wordsOf(runs[i]), number) {
+			t.Errorf("run %d has no number: %s", i+1, wordsOf(runs[i]))
 		}
 		if !strings.Contains(wordsOf(runs[i]), want.message) {
 			t.Errorf("run %d lacks its message: %s", i+1, wordsOf(runs[i]))

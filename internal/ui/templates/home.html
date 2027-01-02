@@ -4,6 +4,7 @@
 {{with .Wrong}}
 <section class="needs" id="wrong" aria-labelledby="wrong-h"{{if .Known}} data-count="{{len .Rows}}"{{end}} data-follow="{{.Follow}}">
   <header><h2 id="wrong-h">{{.Title}}</h2>{{with .Beside}}<span>{{.}}</span>{{end}}</header>
+  {{with .Unread.Given}}<p class="locked" data-scope="namespaces"><span>This portal reads only the apps in {{.}}, as <span class="mono">--namespaces</span> says.</span></p>{{end}}
   {{template "unread-lists" .Unread}}
   {{if .PlatformLocked}}<p class="locked" data-locked="platform">{{template "icon/lock" 18}}<span>You may not read the Platform, so a fault of it does not stand here.</span></p>{{end}}
   {{if .ClaimsLocked}}<p class="locked" data-locked="claims">{{template "icon/lock" 18}}<span>You may not list the claims of providers, so a refused one that no app holds does not stand here.</span></p>{{end}}
@@ -67,8 +68,8 @@
 
 {{/* unread-lists names the lists that could not be read. */}}
 {{define "unread-lists" -}}
-{{if .InstancesLocked}}<p class="locked" data-locked="instances">{{template "icon/lock" 18}}<span>Module instances are locked: you may not list them in all namespaces.</span></p>{{end}}
-{{- if .PackagesLocked}}<p class="locked" data-locked="packages">{{template "icon/lock" 18}}<span>Module packages are locked: you may not list them in all namespaces.</span></p>{{end}}
+{{if or .InstancesLocked .InstancesNot}}<p class="locked" data-locked="instances">{{template "icon/lock" 18}}<span>Module instances are locked: you may not list them in {{with .InstancesNot}}{{.}}{{else}}all namespaces{{end}}.</span></p>{{end}}
+{{- if or .PackagesLocked .PackagesNot}}<p class="locked" data-locked="packages">{{template "icon/lock" 18}}<span>Module packages are locked: you may not list them in {{with .PackagesNot}}{{.}}{{else}}all namespaces{{end}}.</span></p>{{end}}
 {{- with .InstancesProblem}}<p class="locked" data-unread="instances">{{template "icon/triangle-alert" 18}}<span>The module instances could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
 {{- with .PackagesProblem}}<p class="locked" data-unread="packages">{{template "icon/triangle-alert" 18}}<span>The module packages could not be read. <span class="mono">{{.Code}}</span></span></p>{{end}}
 {{- end}}

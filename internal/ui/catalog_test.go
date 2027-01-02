@@ -175,6 +175,12 @@ func TestWhatNoProviderBrings(t *testing.T) {
 	if !strings.Contains(foldedIn(n), message) || strings.Count(wordsOf(n), message) != 1 {
 		t.Errorf("the message of the controller is not folded: %s", wordsOf(n))
 	}
+	// Without an id a live update closes it again.
+	for _, e := range descendants(n, isTag("details")) {
+		if attr(e, "id") == "" {
+			t.Error("the message folds without an id")
+		}
+	}
 	if hasAttr(n, "role") || firstNode(n, func(e *html.Node) bool { return isCircle(e) && attr(e, "data-state") == "error" }) != nil {
 		t.Error("what waits is told as an error")
 	}

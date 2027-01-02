@@ -4,7 +4,7 @@ Usage: python3 stale.py <browser> <site URL> <server now, RFC 3339>
 
 The site (serveStaleSite in cmd/opm-portal/browser_test.go) is the UI over the F1 capture with a stream
 the script drives (frames, a drop, refused connections) and a page fetch it controls (ok, hold, abort,
-500, 503, 401), over POST /ctl/*. The page clock is Playwright's, set 601 s ahead of the server's and paused
+500, 503, 401, 404), over POST /ctl/*. The page clock is Playwright's, set 601 s ahead of the server's and paused
 before the load, so the page's skew is exact and run_for moves time by a known amount.
 Checks, each printing one line, exit 1 on the first failure:
 
@@ -28,6 +28,10 @@ Checks, each printing one line, exit 1 on the first failure:
    page cannot be read (503), and the banner and the mark say "The cluster does not answer". A heartbeat
    tries again. When the page can be read, the banner goes and the topic is asked for again. A topic
    that closes while the page can be read, and the closed topic of events, show no banner.
+8. The portal was started again and knows no session: the stream is refused, and the mark and the banner say
+   "Signed out" and where the new link is, and stay so. When the session is known again, the page is live.
+9. The app of an open page was deleted (404): the banner says so and the page stays. It ends when the app is
+   there again, and when the reader goes to another page.
 
 The page is Home. What a change does to the details of an object is held by app.py, and the words beside
 the title of Home by home.py.
@@ -58,6 +62,8 @@ STATE = """() => {
         role: b.getAttribute("role"), live: b.getAttribute("aria-live"),
     };
 }"""
+
+SIGNED_OUT = r"Signed out\. Showing data read (just now|\d+s ago)\. Open the newest link that opm-portal serve printed\."
 
 # Where the element with this id stands, or the one with the focus: below what covers the top of the page,
 # which is the banner while it shows, and in the viewport.
@@ -158,7 +164,7 @@ class Run:
         sec = (browser_ms + (self.served_ms - self.load_ms)) // 1000
         return datetime.fromtimestamp(sec, tz=timezone.utc)
 
-    def new_page(self, path=PATH, width=1280, height=800):
+    def new_page(self, path=PATH, width=1280, height=800, ready="#wrong[data-follow]"):
         if self.page is not None:
             self.page.context.close()
         ctx = self.browser.new_context(viewport={"width": width, "height": height})
@@ -166,11 +172,12 @@ class Run:
         # Every drop below is a clean end of the connection; the browser retries after 300 ms.
         self.ctl("fetch", mode="ok")
         self.ctl("refuse", on=0)
+        self.ctl("session", on=1)
         self.ctl("render", mode="ok")
         self.page.clock.install(time=self.start)
         self.page.clock.pause_at(self.start + timedelta(seconds=1))
         self.page.goto(self.base + path)
-        self.page.wait_for_selector("#wrong[data-follow]")
+        self.page.wait_for_selector(ready)
         self.until(lambda: self.page.evaluate(STATE)["mark"] == "Live", "the mark to read Live")
         self.page.clock.run_for(100)
         self.page.evaluate(WATCH)
@@ -274,6 +281,72 @@ def no_answer(r: Run) -> bool:
     if not r.until(lambda: asked("instances") == before + 1, "the topic to be asked for again", step_ms=100):
         return False
     return r.check(page.evaluate(STATE)["mark"] == "Live", "the cluster is back: the mark reads 'Live', and the topic is followed again")
+
+
+def signed_out(r: Run) -> bool:
+    """8. The portal was started again."""
+    page = r.new_page()
+    page.clock.run_for(1000)
+    fetches = r.state()[1]
+    r.ctl("session", on=0)
+    r.ctl("drop")
+    if not r.until(lambda: page.evaluate(STATE)["mark"] == "Signed out", "the mark to read Signed out", step_ms=100):
+        return False
+    streams = r.state()[0]
+    # The stream is tried again, and that does not bring "Reconnecting" back.
+    if not r.until(lambda: r.state()[0] > streams, "the stream to be tried again", timeout=30, step_ms=500):
+        return False
+    page.wait_for_timeout(300)
+    s = page.evaluate(STATE)
+    if not r.check(s["mark"] == "Signed out" and not s["hidden"] and re.fullmatch(SIGNED_OUT, s["text"]) is not None, f"after a restart: {s['text']!r}"):
+        return False
+    if not r.check(r.state()[1] == fetches, "the page was not read again meanwhile"):
+        return False
+    r.ctl("session", on=1)
+    if not r.until(lambda: page.evaluate(STATE)["hidden"], "the page to be live with the new session", timeout=90, step_ms=500):
+        return False
+    s = page.evaluate(STATE)
+    return r.check(s["mark"] == "Live", f"with the new session the mark reads {s['mark']!r}")
+
+
+def gone(r: Run) -> bool:
+    """9. The app was deleted while its page is open."""
+    app = "/instances/default/podinfo"
+
+    def changed():
+        r.ctl("send", frame="event: delete\ndata: " + json.dumps({"topic": "instance:default/podinfo"}))
+        page.wait_for_timeout(300)
+        page.clock.run_for(500)
+
+    page = r.new_page(app, ready="#tree")
+    page.clock.run_for(20_000)
+    words = page.locator("#tree").inner_text()
+    r.ctl("fetch", mode="404")
+    changed()
+    if not r.until(lambda: not page.evaluate(STATE)["hidden"], "the banner", step_ms=100):
+        return False
+    s = page.evaluate(STATE)
+    if not r.check(re.fullmatch(r"This app is not there any more\. Showing data read \d+s ago\.", s["text"]) is not None and s["mark"] == "Not there any more",
+                   f"the app was deleted: {s['text']!r}, the mark reads {s['mark']!r}"):
+        return False
+    r.beat()
+    page.clock.run_for(40_000)
+    t = page.evaluate(STATE)
+    if not r.check(t["datetime"] == s["datetime"] and page.locator("#tree").inner_text() == words, "a heartbeat does not make the page new, and the page stays"):
+        return False
+    r.ctl("fetch", mode="ok")
+    changed()
+    if not r.until(lambda: page.evaluate(STATE)["hidden"], "the banner to go once the app is back", step_ms=100):
+        return False
+    if not r.check(page.evaluate(STATE)["mark"] == "Live", "the page of an app that is back is live"):
+        return False
+    r.ctl("fetch", mode="404")
+    changed()
+    if not r.until(lambda: not page.evaluate(STATE)["hidden"], "the banner", step_ms=100):
+        return False
+    page.locator("#nav a[href='/']").last.click()
+    page.wait_for_selector("#wrong[data-follow]")
+    return r.until(lambda: page.evaluate(STATE)["hidden"] and page.evaluate(STATE)["mark"] == "Live", "Home to be live", step_ms=100)
 
 
 def steps(r: Run) -> bool:
@@ -401,7 +474,7 @@ def steps(r: Run) -> bool:
     if not r.until(lambda: page.evaluate(STATE)["mark"] == "Signed out", "the mark to read Signed out", step_ms=100):
         return False
     s = page.evaluate(STATE)
-    if not r.check(re.fullmatch(r"Signed out\. Showing data read \d+s ago\.", s["text"]) is not None and not s["hidden"],
+    if not r.check(re.fullmatch(SIGNED_OUT, s["text"]) is not None and not s["hidden"],
                    f"a 401 keeps the banner: {s['text']!r}"):
         return False
     r.beat()
@@ -411,7 +484,7 @@ def steps(r: Run) -> bool:
                    f"a heartbeat after the 401 makes no new fetch ({r.state()[1] - fetches0} in all)"):
         return False
 
-    if not no_answer(r):
+    if not no_answer(r) or not signed_out(r) or not gone(r):
         return False
 
     # 6. The scrolled reader and the focus.

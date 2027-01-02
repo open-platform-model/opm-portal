@@ -91,9 +91,6 @@ func eventChoices(owner v1.ObjectRef, items []v1.Event) []eventChoice {
 
 // eventLinesOf is the tab Events of an app. It filters the feed that the page
 // has read, with no second read.
-//
-// The stream tells of the events of the app itself and not of those of its
-// objects, so a line about an object comes in when the page is read again next.
 func eventLinesOf(v *ownerView, q url.Values) *eventList {
 	items, owner := v.Events.Items, v.ownerRef()
 	resource := filterParam{Name: "resource", Label: "Resource", Any: "All of them", Values: []string{}, Text: map[string]string{}}
@@ -199,7 +196,7 @@ type logHint struct {
 
 // noLogReasons are the reasons under which a container has not started, so
 // there is no log yet.
-var noLogReasons = []string{"ContainerCreating", "ErrImagePull", "ImagePullBackOff", "InvalidImageName", "CreateContainerConfigError", "Pending"}
+var noLogReasons = []string{"ContainerCreating", "ErrImagePull", "ImagePullBackOff", "InvalidImageName", "CreateContainerConfigError", "Pending", "Unschedulable"}
 
 const (
 	crashLoop = "CrashLoopBackOff"

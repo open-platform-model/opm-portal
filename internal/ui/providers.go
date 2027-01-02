@@ -51,8 +51,11 @@ type providerLine struct {
 	Name, Namespace, Href string
 	Held                  bool
 	// Partial: the reader may not read every app that holds it.
-	Partial  bool
-	Others   []holderLink
+	Partial bool
+	Others  []holderLink
+	// Names is the app that the claim names as its provider, when none that
+	// holds it is that one.
+	Names    string
 	Standing standing
 	// Why is the reason of a claim that is not in order, and Used by how many
 	// apps it is used, empty where that is not known.
@@ -137,6 +140,7 @@ func providerLineOf(r *providerRow, uses *usesRead, in []catalogs.Use) providerL
 		l.Name, l.Namespace, l.Href, l.Held = first.Name, first.Namespace, r.Holders[0].Href, true
 		l.Others = r.Holders[1:]
 	}
+	l.Names = namesOther(reg)
 	if l.Nothing != "" {
 		return l
 	}
@@ -175,25 +179,13 @@ func holderOf(ref v1.ObjectRef) holderLink {
 type providerRow struct {
 	v1.Registration
 	Holders []holderLink
-	// RefElsewhere: spec.providerRef names a ModuleInstance no holder is,
-	// so both are shown (portal:D15, portal:D4:R2).
-	RefElsewhere bool
-	// NameHref is the first holder's Provider tab, "" when nothing holds it.
-	NameHref string
 }
 
 func providerRows(p *v1.Platform, f map[string]string) (rows []providerRow, total int) {
 	for i := range p.Registrations {
 		r := providerRow{Registration: p.Registrations[i]}
-		r.RefElsewhere = r.Provider != nil
 		for _, ref := range r.HeldBy {
 			r.Holders = append(r.Holders, holderOf(ref))
-			if r.Provider != nil && ref.Kind == r.Provider.Kind && ref.Namespace == r.Provider.Namespace && ref.Name == r.Provider.Name {
-				r.RefElsewhere = false
-			}
-		}
-		if len(r.Holders) > 0 {
-			r.NameHref = r.Holders[0].Href
 		}
 		total++
 		if matchesProvider(&r, f) {
@@ -201,6 +193,18 @@ func providerRows(p *v1.Platform, f map[string]string) (rows []providerRow, tota
 		}
 	}
 	return rows, total
+}
+
+// namesOther is the app that spec.providerRef names, empty where that one holds
+// the claim: when the two disagree, both are shown (portal:D15, portal:D4:R2).
+func namesOther(reg *v1.Registration) string {
+	p := reg.Provider
+	if p == nil || slices.ContainsFunc(reg.HeldBy, func(h v1.ObjectRef) bool {
+		return h.Kind == p.Kind && h.Namespace == p.Namespace && h.Name == p.Name
+	}) {
+		return ""
+	}
+	return p.Namespace + "/" + p.Name
 }
 
 func matchesProvider(r *providerRow, f map[string]string) bool {

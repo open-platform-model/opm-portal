@@ -13,7 +13,7 @@
     <tbody data-keep-order>
     {{range .Rows}}
     <tr data-key="claim/{{.Registration}}">
-      <th scope="row"><span class="named"><span class="type">{{template "icon/plug" 18}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="claim/{{.Registration}}">{{.Name}}</a><small>{{if .Held}}{{.Namespace}}{{range .Others}}, <a class="link" href="{{.Href}}">{{.Text}}</a>{{end}}{{else if .Partial}}held by an app that you may not read{{else}}no app holds this claim{{end}}</small></span></span></th>
+      <th scope="row"><span class="named"><span class="type">{{template "icon/plug" 18}}</span><span class="names"><a class="row-link" href="{{.Href}}" data-focus-key="claim/{{.Registration}}">{{.Name}}</a><small>{{if .Held}}{{.Namespace}}{{range .Others}}, <a class="link" href="{{.Href}}">{{.Text}}</a>{{end}}{{else if .Partial}}held by an app that you may not read{{else}}no app holds this claim{{end}}{{with .Names}}<span class="line">It names {{.}} as its provider</span>{{end}}</small></span></span></th>
       <td>{{template "standing" .Standing}}{{with .Why}}<small class="under mono">{{.}}</small>{{end}}{{with .Used}}<small class="under">{{.}}</small>{{end}}</td>
       <td class="using" data-label="Brings">{{if .Nothing}}<span class="muted">{{.Nothing}}</span>{{else}}{{range .Brings}}<span class="mono line">{{template "contract" .}}</span>{{end}}{{end}}</td>
       <td class="from" data-label="With the catalog"><a class="link mono" href="{{.CatalogHref}}">{{template "breakable" .Catalog}}</a><small>{{.Version}}</small></td>

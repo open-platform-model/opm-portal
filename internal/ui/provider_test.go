@@ -234,6 +234,16 @@ func TestWhetherThePlatformTookTheCatalogIn(t *testing.T) {
 	}
 }
 
+// TestAClaimThatNamesAnotherApp: who the claim names stands beside who holds
+// it, when the two are not the same (portal:D15).
+func TestAClaimThatNamesAnotherApp(t *testing.T) {
+	s := newSite(t, apitest.F1(t), apitest.AllowAll)
+	says(t, "a refused claim that no app holds", lineOf(t, s, "/providers", claimOfNobody), "no app holds this claim", "It names default/refused-claim-fixture as its provider")
+	says(t, "its catalog", findByID(parsed(t, s.get(t, catalogPage(refusedCatalog)).body), "about"), "It names default/refused-claim-fixture as its provider")
+	saysNot(t, "a claim held by the app that it names", lineOf(t, s, "/providers", "claim/"+backupClaim), "names")
+	saysNot(t, "its catalog", findByID(parsed(t, s.get(t, catalogPage(backupCatalog)).body), "about"), "names")
+}
+
 // TestAProviderWithTwoClaims: each has its own part.
 func TestAProviderWithTwoClaims(t *testing.T) {
 	api := apitest.New(t, apitest.F1(t), apitest.AllowAll)

@@ -330,14 +330,14 @@ func TestHomeSaysWhichClusterAndWhetherItIsLive(t *testing.T) {
 // --- what is wrong ---
 
 // TestHomeOnF1: the package without its source, and then the refused claim
-// that no app holds, which leads to the claims.
+// that no app holds, which leads to its catalog.
 func TestHomeOnF1(t *testing.T) {
 	h := homeAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), "/")
 	checkWrong(t, "F1", h, packageKey, claimOfNobody)
 	row := h.need(t, claimOfNobody)
 	says(t, "the refused claim", row, refusedClaim, "no app holds")
-	if got, err := url.Parse(openOf(t, row)); err != nil || got.Path != "/providers" {
-		t.Errorf("the refused claim leads to %q, want /providers", openOf(t, row))
+	if got, err := url.Parse(openOf(t, row)); err != nil || got.Path != "/catalog" || got.Query().Get("path") != refusedCatalog {
+		t.Errorf("the refused claim leads to %q, want its catalog", openOf(t, row))
 	}
 	if got := headingOf(row); got == "" || got == "CatalogUnresolved" {
 		t.Errorf("the row of the claim begins with %q, want a sentence", got)
@@ -921,6 +921,62 @@ func TestHomeCountsWhatMayBeRead(t *testing.T) {
 			says(t, name+": the lock", lockOn(h.groups), tc.names)
 		}
 	}
+}
+
+// TestHomeOfAPortalThatKeepsToNamespaces: started with --namespaces, for
+// somebody who may list the apps only there. Home reads those, says that it
+// covers only them, and follows them live.
+func TestHomeOfAPortalThatKeepsToNamespaces(t *testing.T) {
+	rule := onlyInDefault("moduleinstances", "modulepackages")
+	given := func(t *testing.T, namespaces ...string) *site {
+		return mountGiven(t, apitest.New(t, apitest.F1Broken(t), rule), namespaces...)
+	}
+	topics := func(h home) []string { return strings.Fields(attr(h.main, "data-topics")) }
+
+	s := given(t, "default")
+	h := homeAt(t, s, "/")
+	checkWrong(t, "one namespace", h, podinfoKey, claimOfNobody)
+	checkTallies(t, "one namespace", s, h, map[string]int{"wrong": 1, "working": 0, "changed": 0, "suspended": 0, "fine": 2})
+	says(t, "one namespace", h.wrong, "reads only the apps in default, as --namespaces says")
+	if lockOn(h.groups) != nil {
+		t.Errorf("a lock stands at the groups: %s", wordsOf(h.groups))
+	}
+	for _, topic := range []string{"instances:default", "packages:default"} {
+		if !slices.Contains(topics(h), topic) {
+			t.Errorf("Home follows %q, want %s too", topics(h), topic)
+		}
+	}
+	if slices.Contains(topics(h), "instances") {
+		t.Errorf("Home follows %q, and the stream refuses the list of every namespace", topics(h))
+	}
+	if got := listed(t, s, "/installed"); len(got) != 3 {
+		t.Errorf("Installed lists %q, want the three apps of the namespace", got)
+	}
+
+	// One of the two may not be read.
+	h = homeAt(t, given(t, "default", "web"), "/")
+	checkWrong(t, "a namespace without rights", h, podinfoKey, claimOfNobody)
+	says(t, "a namespace without rights", h.wrong, "reads only the apps in default and web", "Module instances are locked: you may not list them in web.", "in what you may read")
+	if slices.Contains(topics(h), "instances:web") {
+		t.Errorf("Home follows %q, and the stream refuses the namespace web", topics(h))
+	}
+
+	// Nothing is wrong, in these.
+	h = homeAt(t, mountGiven(t, apitest.New(t, calmF1(t), apitest.AllowAll), "default"), "/")
+	if got := h.heading(); got != "Nothing is wrong in the namespaces that the portal reads" {
+		t.Errorf("the heading is %q", got)
+	}
+	// None of them may be read, or they do not answer.
+	for name, s := range map[string]*site{
+		"no rights": given(t, "web"),
+		"no answer": mountGiven(t, failing(apitest.New(t, calmF1(t), apitest.AllowAll), "/instances", "/packages"), "default", "web"),
+	} {
+		if h := homeAt(t, s, "/"); !strings.Contains(h.heading(), "not known") {
+			t.Errorf("%s: the heading is %q, want that it is not known", name, h.heading())
+		}
+	}
+	empty := mountGiven(t, apitest.New(t, calmF1(t), apitest.AllowAll), "nothing-here").get(t, "/installed")
+	says(t, "Installed with nothing in it", findByID(parsed(t, empty.body), "main"), "There is no ModuleInstance and no ModulePackage in nothing-here.")
 }
 
 // --- Lately ---

@@ -4,10 +4,11 @@
 {{template "filters" .Form}}
 <section class="stack" id="list" aria-label="Installed" data-follow="{{.Follow}}">
   {{if .UsesSet}}<p class="notice">Packages are not included, and neither are apps that the CLI applies: they do not record what they use.</p>{{end}}
+  {{with .Given}}<p class="notice" data-scope="namespaces"><span>This portal reads only the apps in {{.}}, as <span class="mono">--namespaces</span> says.</span></p>{{end}}
   {{with .InstancesProblem}}{{template "could-not-read" .}}{{end}}
-  {{if .InstancesLocked}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Module instances are locked.</b> You may not list them in {{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}</p></div>{{end}}
+  {{if or .InstancesLocked .InstancesNot}}<div class="notice" data-locked="instances">{{template "icon/lock" 18}}<p><b>Module instances are locked.</b> You may not list them in {{if .InstancesNot}}{{.InstancesNot}}.{{else}}{{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}{{end}}</p></div>{{end}}
   {{with .PackagesProblem}}{{template "could-not-read" .}}{{end}}
-  {{if .PackagesLocked}}<div class="notice" data-locked="packages">{{template "icon/lock" 18}}<p><b>Module packages are locked.</b> You may not list them in {{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}</p></div>{{end}}
+  {{if or .PackagesLocked .PackagesNot}}<div class="notice" data-locked="packages">{{template "icon/lock" 18}}<p><b>Module packages are locked.</b> You may not list them in {{if .PackagesNot}}{{.PackagesNot}}.{{else}}{{with .Namespace}}the namespace <span class="mono">{{.}}</span>{{else}}all namespaces at once{{end}}.{{if not .Namespace}} Name a namespace that you may read.{{end}}{{end}}</p></div>{{end}}
   {{if .Rows}}
   <div class="sheet table apps">
   <table>
@@ -28,7 +29,7 @@
   {{else if .Filters.Active}}
   <div class="empty"><b>Nothing matches</b><a class="link" href="{{.Filters.Clear}}" data-filters-explicit data-clear-filters="installed">Clear the filters</a></div>
   {{else if not .Unread}}
-  <div class="empty"><b>Nothing is installed</b>There is no ModuleInstance and no ModulePackage{{with .Scope}} that {{.}}{{end}}.</div>
+  <div class="empty"><b>Nothing is installed</b>There is no ModuleInstance and no ModulePackage{{with .Where}} {{.}}{{end}}.</div>
   {{end}}
 </section>
 </div>

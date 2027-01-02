@@ -97,12 +97,15 @@ func (h *Handler) readUses(r *http.Request, namespaces []string) usesRead {
 	var all v1.InstanceList
 	prob := h.fetch(r, "/instances", nil, &all)
 	switch {
-	case prob == nil && all.Access == v1.AccessOK:
+	case prob == nil && all.Access == v1.AccessOK && len(h.cfg.Namespaces) == 0:
 		return usesRead{items: all.Items, whole: true, topics: []string{topicInstances}}
 	case prob != nil && prob.Code != v1.CodeForbidden:
 		return usesRead{problem: prob}
 	}
 	out := usesRead{locked: true}
+	for _, ns := range h.cfg.Namespaces {
+		namespaces = appendUnique(namespaces, ns)
+	}
 	for _, ns := range namespaces {
 		var list v1.InstanceList
 		if h.fetch(r, "/instances", nsQuery(ns), &list) == nil && list.Access == v1.AccessOK {

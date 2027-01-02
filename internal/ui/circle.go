@@ -112,6 +112,7 @@ var (
 		{wordUnknown, notKnown, circleUnknown},
 		{stateReconciling, "Applying", circleWork},
 		{saysWaiting, "Waiting", circleWork},
+		{saysDeleting, "Being deleted", circleWork},
 		{stateSuspended, stateSuspended, circleStopped},
 		{saysByNamespace, "Suspended by the namespace", circleStopped},
 		{stateManaged, "By the CLI", circleDone},
@@ -131,6 +132,7 @@ var (
 const (
 	saysUndoFailed  = "UndoFailed"
 	saysWaiting     = "Waiting"
+	saysDeleting    = "Deleting"
 	saysByNamespace = "SuspendedByNamespace"
 )
 
@@ -144,6 +146,8 @@ func controllerSays(r v1.Reconcile, asked bool) string {
 		return saysUndoFailed
 	case waits(r):
 		return saysWaiting
+	case goesAway(r):
+		return saysDeleting
 	case r.State == stateSuspended && !asked:
 		return saysByNamespace
 	}

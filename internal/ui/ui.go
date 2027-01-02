@@ -39,6 +39,9 @@ type Config struct {
 	// APIBase is the path of the cluster the pages read. Default
 	// /api/v1alpha1/clusters/default.
 	APIBase string
+	// Namespaces are the namespaces that the portal was told to keep to. Empty
+	// means all of them.
+	Namespaces []string
 	// Now is the clock relative times are shown against. Default time.Now.
 	Now func() time.Time
 	// Logger receives operational logs. Default: discarded.
@@ -194,6 +197,9 @@ type page struct {
 	Canonical string
 	Path      string
 	StreamURL string
+	// NoSession: the reader is not signed in, so no stream is opened, which
+	// would be refused again and again.
+	NoSession bool
 	Main      any
 	// Faults is how many things are wrong, which stands beside Home, and
 	// SideFollow are the topics of that number.
@@ -215,15 +221,14 @@ type header struct {
 	Cluster string
 	// Entry is the name of the kubeconfig's cluster entry, only when it adds
 	// something: the source is a kubeconfig, the document carries a name and
-	// the name differs from Cluster (portal:D18:R1). Empty otherwise, and
-	// the pill then reads as it always did.
+	// the name differs from Cluster (portal:D18:R1). Empty otherwise.
 	Entry string
 	// Context keys what the browser remembers: the context name, or
 	// in-cluster.
 	Context string
 	// InCluster is true when the portal reads with the Pod's own credentials:
-	// there is no kubeconfig context, so the pill's tip does not call the
-	// mode one.
+	// there is no kubeconfig context, so the menu of the cluster does not
+	// call the mode one.
 	InCluster bool
 	Username  string
 	Version   string

@@ -312,8 +312,8 @@ func TestAFoldedClaimDoesNotLookWell(t *testing.T) {
 	}
 }
 
-// TestTheGraphOfAPackage: the source says whether it is ready and why not, a
-// package that another one waits for has no state, and nothing is applied.
+// TestTheGraphOfAPackage: the source says whether it is ready and why not, and
+// nothing is applied.
 func TestTheGraphOfAPackage(t *testing.T) {
 	g := levelAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), graphTab(packagePage))
 	if got := g.ids(); len(got) != 2 || got[1] != nodeSource {
@@ -332,17 +332,25 @@ func TestTheGraphOfAPackage(t *testing.T) {
 	if got := strings.ToLower(wordsOf(levelAt(t, newSite(t, apitest.F1(t), apitest.AllowAll), graphTab(podinfoPage)).sheet)); strings.Contains(got, "nothing is applied") {
 		t.Error("the graph of an app with objects says that nothing is applied")
 	}
+}
 
+// TestThePackageThatAnotherWaitsFor has a box without a state, and its details
+// lead to its page.
+func TestThePackageThatAnotherWaitsFor(t *testing.T) {
 	waits := newSite(t, packageWith(t, func(spec map[string]any) {
 		spec["dependsOn"] = []any{map[string]any{"name": "podinfo-base"}}
 	}), apitest.AllowAll)
-	g = levelAt(t, waits, graphTab(packagePage))
+	g := levelAt(t, waits, graphTab(packagePage))
 	n := 0
 	for _, b := range g.boxes() {
 		if !strings.Contains(attr(b.a, "aria-label"), "podinfo-base") {
 			continue
 		}
 		n++
+		side := findByID(parsed(t, waits.get(t, attr(b.a, "href")).body), "details")
+		if firstNode(side, func(e *html.Node) bool { return e.Data == "a" && attr(e, "href") == "/packages/pkg/podinfo-base" }) == nil {
+			t.Errorf("the details of the package it depends on do not lead to its page: %s", wordsOf(side))
+		}
 		if hasAttr(b.a, "data-state") || firstNode(b.a, isCircle) != nil {
 			t.Errorf("the package it depends on has the state %q, which nobody read", b.state())
 		}

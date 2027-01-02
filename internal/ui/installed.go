@@ -151,6 +151,10 @@ type installedView struct {
 	// Scope says what the total counts when it is not every row: "in
 	// default", "you may read".
 	Scope string
+	// Given names the namespaces that the portal keeps to, and InstancesNot and
+	// PackagesNot those of them in which the caller may not list the kind.
+	Given                     string
+	InstancesNot, PackagesNot string
 	// Follow are the stream topics of the list and of its count.
 	Follow string
 	// input is what the page supplies to its filter form: the choices and
@@ -181,6 +185,17 @@ func (v *installedView) Count() string {
 		s += " " + v.Scope
 	}
 	return s
+}
+
+// Where says where there is nothing, when that is not the whole cluster.
+func (v *installedView) Where() string {
+	switch {
+	case v.Given != "":
+		return "in " + v.Given
+	case strings.HasPrefix(v.Scope, "you"):
+		return "that " + v.Scope
+	}
+	return v.Scope
 }
 
 // Namespace is the namespace the page is filtered by.
@@ -220,15 +235,22 @@ type installedReads struct {
 	pkgProb   *v1.Problem
 	// only is the namespace that the rows are kept to when scoped.
 	only string
-	// wide: both lists were read for every namespace. scoped: at least one
-	// kind was read in the filtered namespace instead.
+	// wide: both lists were read for every namespace that the portal reads.
+	// scoped: at least one kind was read in the filtered namespace instead.
 	wide, scoped bool
+	// given are the namespaces that the portal keeps to, when it was told to.
+	// Of each kind it says in which of them the reader may not list it.
+	given            []string
+	instNot, pkgsNot []string
 }
 
 // readInstalled reads both lists for every namespace. Where a kind is
 // forbidden for every namespace and the filter names one, that kind is read
 // in the namespace, which is the read the page made before (installed-23).
 func (h *Handler) readInstalled(r *http.Request, ns string) installedReads {
+	if len(h.cfg.Namespaces) > 0 {
+		return h.readGiven(r)
+	}
 	var rd installedReads
 	atOnce(
 		func() { rd.instProb = h.fetch(r, "/instances", nil, &rd.instances) },
@@ -250,22 +272,84 @@ func (h *Handler) readInstalled(r *http.Request, ns string) installedReads {
 	return rd
 }
 
+// readGiven reads both lists in each of the namespaces that the portal keeps to.
+// A reader with rights in only these may not list a kind for every namespace.
+func (h *Handler) readGiven(r *http.Request) installedReads {
+	given := h.cfg.Namespaces
+	insts, pkgs := make([]v1.InstanceList, len(given)), make([]v1.PackageList, len(given))
+	instProbs, pkgProbs := make([]*v1.Problem, len(given)), make([]*v1.Problem, len(given))
+	reads := make([]func(), 0, 2*len(given))
+	for i, ns := range given {
+		reads = append(reads,
+			func() { instProbs[i] = h.fetch(r, "/instances", nsQuery(ns), &insts[i]) },
+			func() { pkgProbs[i] = h.fetch(r, "/packages", nsQuery(ns), &pkgs[i]) },
+		)
+	}
+	atOnce(reads...)
+
+	rd := installedReads{given: given}
+	for i, ns := range given {
+		switch locked, prob := lockedList(instProbs[i], insts[i].Access); {
+		case prob != nil:
+			rd.instProb = prob
+		case locked:
+			rd.instNot = append(rd.instNot, ns)
+		default:
+			rd.instances.Items = append(rd.instances.Items, insts[i].Items...)
+		}
+		switch locked, prob := lockedList(pkgProbs[i], pkgs[i].Access); {
+		case prob != nil:
+			rd.pkgProb = prob
+		case locked:
+			rd.pkgsNot = append(rd.pkgsNot, ns)
+		default:
+			rd.packages.Items = append(rd.packages.Items, pkgs[i].Items...)
+		}
+	}
+	rd.instances.Access, rd.packages.Access = accessOf(given, rd.instNot), accessOf(given, rd.pkgsNot)
+	// A list with a hole in it that nobody expects is no list.
+	if rd.instProb != nil {
+		rd.instances = v1.InstanceList{}
+	}
+	if rd.pkgProb != nil {
+		rd.packages = v1.PackageList{}
+	}
+	rd.wide = rd.instProb == nil && rd.pkgProb == nil && len(rd.instNot)+len(rd.pkgsNot) == 0
+	return rd
+}
+
+// accessOf is the access to a kind that may not be listed in the namespaces not.
+func accessOf(given, not []string) string {
+	if len(not) == len(given) {
+		return v1.AccessForbidden
+	}
+	return v1.AccessOK
+}
+
 // listTopics are the stream topics of the two lists, of the one namespace when
 // the rows are kept to it. A list that the reader may not read has none, because
 // the stream refuses it.
 func (rd *installedReads) listTopics() []string {
 	var out []string
-	add := func(topic string) {
-		if rd.scoped {
-			topic += ":" + rd.only
+	add := func(topic string, not []string) {
+		switch {
+		case len(rd.given) > 0:
+			for _, ns := range rd.given {
+				if !slices.Contains(not, ns) {
+					out = append(out, topic+":"+ns)
+				}
+			}
+		case rd.scoped:
+			out = append(out, topic+":"+rd.only)
+		default:
+			out = append(out, topic)
 		}
-		out = append(out, topic)
 	}
 	if !listForbidden(rd.instProb, rd.instances.Access) {
-		add(topicInstances)
+		add(topicInstances, rd.instNot)
 	}
 	if !listForbidden(rd.pkgProb, rd.packages.Access) {
-		add(topicPackages)
+		add(topicPackages, rd.pkgsNot)
 	}
 	return out
 }
@@ -325,10 +409,11 @@ func (h *Handler) installedPage(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Namespaces = len(namespaces)
 	v.UsesSet = fv["uses"] != ""
-	v.Scope = v.scope(rd.scoped, ns)
+	v.Scope, v.Given = v.scope(rd.scoped, ns), inWords(rd.given)
+	v.InstancesNot, v.PackagesNot = inWords(rd.instNot), inWords(rd.pkgsNot)
 	v.input = installedInput(all, installedReadable{
-		instances: v.InstancesProblem == nil && !v.InstancesLocked,
-		packages:  v.PackagesProblem == nil && !v.PackagesLocked,
+		instances: v.InstancesProblem == nil && !v.InstancesLocked && len(rd.instNot) == 0,
+		packages:  v.PackagesProblem == nil && !v.PackagesLocked && len(rd.pkgsNot) == 0,
 		instNote:  unreadableWord(v.InstancesProblem),
 		pkgNote:   unreadableWord(v.PackagesProblem),
 		wide:      rd.wide,

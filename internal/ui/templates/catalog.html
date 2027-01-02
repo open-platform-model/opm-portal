@@ -30,7 +30,7 @@
     {{with .About}}<dl class="facts">
       <dt>Version</dt><dd class="mono">{{with .Version}}{{.}}{{else}}<span class="muted">not recorded</span>{{end}}</dd>
       <dt>Comes from</dt><dd>{{template "from" .From}}</dd>
-      {{if .Locked}}<dt>Claims</dt><dd>{{template "icon/lock" 16}} Locked</dd>{{else if .Claims}}<dt>{{if eq (len .Claims) 1}}Claim{{else}}Claims{{end}}</dt><dd>{{range .Claims}}<span class="line"><span class="standing">{{template "circle" circle .Standing.Circle 18 true}}<span title="{{.Standing.Title}}">{{.Standing.Word}}</span></span> {{if .Href}}<a class="link" href="{{.Href}}">{{template "breakable" .Name}}</a>{{else}}<span class="mono">{{template "breakable" .Name}}</span>{{end}}{{if .Partial}} <small>and an app that you may not read</small>{{end}}</span>{{end}}</dd>{{end}}
+      {{if .Locked}}<dt>Claims</dt><dd>{{template "icon/lock" 16}} Locked</dd>{{else if .Claims}}<dt>{{if eq (len .Claims) 1}}Claim{{else}}Claims{{end}}</dt><dd>{{range .Claims}}<span class="line"><span class="standing">{{template "circle" circle .Standing.Circle 18 true}}<span title="{{.Standing.Title}}">{{.Standing.Word}}</span></span> {{if .Href}}<a class="link" href="{{.Href}}">{{template "breakable" .Name}}</a>{{else}}<span class="mono">{{template "breakable" .Name}}</span>{{end}}{{if .Partial}} <small>and an app that you may not read</small>{{end}}{{with .Names}} <small>It names {{.}} as its provider.</small>{{end}}</span>{{end}}</dd>{{end}}
       {{with .Holds}}<dt>Holds</dt><dd>{{range .}}<span class="line">{{.}}</span>{{end}}</dd>{{end}}
       <dt>Used by</dt><dd>{{if .Used}}<a class="link" href="{{.UsedHref}}">{{.Used}}</a>{{else}}<span class="muted">Not known: {{$c.Contents.Missing}}</span>{{end}}</dd>
     </dl>{{end}}

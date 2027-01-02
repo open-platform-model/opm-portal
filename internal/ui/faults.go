@@ -153,7 +153,7 @@ func claimFault(reg *v1.Registration) faultRow {
 		}
 	}
 	f := faultRow{
-		Key: "claim/" + reg.Name, Whose: whose, Standings: []standing{claimNamed(claimOf(reg))}, Href: "/providers", What: "the providers",
+		Key: "claim/" + reg.Name, Whose: whose, Standings: []standing{claimNamed(claimOf(reg))}, Href: catalogHref(reg.Catalog), What: "the catalog " + reg.Catalog,
 	}
 	f.tell(&t)
 	return f
@@ -236,19 +236,24 @@ type faultsView struct {
 type unreadLists struct {
 	InstancesLocked, PackagesLocked   bool
 	InstancesProblem, PackagesProblem *v1.Problem
+	// Given names the namespaces that the portal keeps to, and InstancesNot and
+	// PackagesNot those of them in which the reader may not list the kind.
+	Given                     string
+	InstancesNot, PackagesNot string
 }
 
 // Any says that a list is missing.
 func (u unreadLists) Any() bool {
-	return u.InstancesLocked || u.PackagesLocked || u.InstancesProblem != nil || u.PackagesProblem != nil
+	return u.InstancesLocked || u.PackagesLocked || u.InstancesProblem != nil || u.PackagesProblem != nil || u.InstancesNot+u.PackagesNot != ""
 }
 
 // BothLocked says that the reader may list neither kind in all namespaces. It
-// can still be allowed to in one.
-func (u unreadLists) BothLocked() bool { return u.InstancesLocked && u.PackagesLocked }
+// can still be allowed to in one, unless the portal keeps to some that it was
+// given.
+func (u unreadLists) BothLocked() bool { return u.InstancesLocked && u.PackagesLocked && u.Given == "" }
 
 func (o *homeReads) unread() unreadLists {
-	var u unreadLists
+	u := unreadLists{Given: inWords(o.given), InstancesNot: inWords(o.instNot), PackagesNot: inWords(o.pkgsNot)}
 	u.InstancesLocked, u.InstancesProblem = lockedList(o.instProb, o.instances.Access)
 	u.PackagesLocked, u.PackagesProblem = lockedList(o.pkgProb, o.packages.Access)
 	return u
@@ -260,6 +265,15 @@ func lockedList(p *v1.Problem, access string) (bool, *v1.Problem) {
 		return false, p
 	}
 	return p != nil || access != v1.AccessOK, nil
+}
+
+// inWords joins names to a list, such as "a, b and c".
+func inWords(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	last := len(names) - 1
+	return strings.Join(names[:last], ", ") + " and " + names[last]
 }
 
 // noPlatform says that the cluster has no Platform, which is no fault.
@@ -310,6 +324,8 @@ func (v *faultsView) part() string {
 		return "in what you may read"
 	case v.Partial > 0:
 		return "in what could be read"
+	case v.Unread.Given != "":
+		return "in the namespaces that the portal reads"
 	}
 	return ""
 }

@@ -132,7 +132,7 @@ func TestTheLiveMarkIsWorded(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := regexp.MustCompile(`(?:setLive\((?:true|false|ok)|setStream\("[a-z]+"), "([^"]*)"\)`).FindAllStringSubmatch(string(script), -1)
-	want := []string{"Live", "Not live", "Reconnecting", "Offline", "Signed out", "Topics refused", "Session expired, reload"}
+	want := []string{"Live", "Not live", "Reconnecting", "Offline", "Signed out", "Topics refused", "Session expired, reload", "Not there any more"}
 	seen := map[string]bool{}
 	for _, c := range calls {
 		seen[c[1]] = true
@@ -140,7 +140,7 @@ func TestTheLiveMarkIsWorded(t *testing.T) {
 			t.Errorf("portal.js sets the live mark to %q, which is not one of the worded states", c[1])
 		}
 	}
-	for _, w := range []string{"Live", "Reconnecting", "Offline", "Signed out", "Topics refused", "Session expired, reload"} {
+	for _, w := range []string{"Live", "Reconnecting", "Offline", "Signed out", "Topics refused", "Session expired, reload", "Not there any more"} {
 		if !seen[w] {
 			t.Errorf("portal.js never sets the live mark to %q", w)
 		}

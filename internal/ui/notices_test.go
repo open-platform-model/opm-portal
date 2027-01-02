@@ -439,3 +439,25 @@ func TestAnAppOfTheCLIHasNoCalmPart(t *testing.T) {
 	}
 	checkState(t, shownState(o.head, "controller"), "Controller", "done", "By the CLI", "")
 }
+
+// TestAnAppThatIsBeingDeleted: its objects go one after the other, so what is
+// missing is no fault, on its page, in Installed and on Home.
+func TestAnAppThatIsBeingDeleted(t *testing.T) {
+	const message = "deleting: 1 object is left"
+	objs := slices.DeleteFunc(apitest.F1(t), func(o *unstructured.Unstructured) bool {
+		return o.GetKind() == "Deployment" && o.GetName() == "podinfo-podinfo"
+	})
+	objs = withCondition(t, objs, "ModuleInstance", "Ready", "False", "DeletionInProgress", message)
+	s := newSite(t, objs, apitest.AllowAll)
+	o := overviewAt(t, s, podinfoPage)
+	checkState(t, shownState(o.head, "controller"), "Controller", "work", "Being deleted", "")
+	if got := o.by(); len(got) != 0 {
+		t.Errorf("an app that is being deleted is told as something wrong: %q", got)
+	}
+	part := onlyNotice(t, o, "goes-away")
+	checkCalm(t, part, podinfoPage, "This app is being deleted", message)
+	says(t, "the part", part, "missing now is no fault", "finalizer")
+	if row := rowOf(t, s, podinfoKey); row.group != "working" {
+		t.Errorf("the app is in the group %q, want \"On its way\"", row.group)
+	}
+}

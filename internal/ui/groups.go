@@ -51,6 +51,11 @@ func (g group) rank() int {
 // portal sees running, and the claims the app holds. It is the one place that
 // decides it: the order of Installed and its filter both ask here.
 func groupOf(a *installedRow) group {
+	if goesAway(a.Reconcile) {
+		// Its objects go one after the other, so what is missing or ends now is
+		// no fault.
+		return groupWorking
+	}
 	health, _ := wordOf(healthWords, a.Health.State)
 	signs := append(make([]string, 0, 2+len(a.ProviderOf)), controllerStanding(a.Reconcile, a.Suspended).Circle)
 	// Before the first apply there is nothing whose health could be known.

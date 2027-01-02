@@ -292,11 +292,9 @@ htmx.ajax("GET", p, opts);`,
 	}
 }
 
-// TestInstalledTooltipAndSourceEscapeClusterText: the provider tooltip is
-// built from the registration's reason, and the source cell shows the
-// package's recorded revision and digest; both are cluster text, shown
-// escaped and never as markup (SR11). The tooltip of a refused claim is the
-// only one that carries a reason.
+// TestInstalledRowEscapesClusterText: the source of a package in its row, with
+// the recorded revision and digest, is cluster text, shown escaped and never as
+// markup (SR11).
 func TestInstalledRowEscapesClusterText(t *testing.T) {
 	objs := apitest.F1PackageHolder(t)
 	for _, o := range objs {
